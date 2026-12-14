@@ -88,3 +88,20 @@ func (s *SnapshotEntry) Close() error {
 	}
 	return err
 }
+
+// IdentityAfterRename reads the original handle, not the destination path.
+// NTFS tunneling can restore an old name's creation time on rename. The
+// volume and file index must remain stable while we hold this handle open.
+func (s *SnapshotEntry) IdentityAfterRename() (string, error) {
+	if err := s.parent.Revalidate(); err != nil {
+		return "", err
+	}
+	now, err := windowsFileInfo(s.file)
+	if err != nil {
+		return "", err
+	}
+	if now.VolumeSerialNumber != s.initial.VolumeSerialNumber || now.FileIndexHigh != s.initial.FileIndexHigh || now.FileIndexLow != s.initial.FileIndexLow {
+		return "", fmt.Errorf("staged file ID changed during publication")
+	}
+	return windowsIdentity(now)
+}

@@ -65,6 +65,11 @@ func (b *batch) perform(op plan.Intent) (plan.ObservedOutput, error) {
 	if prepared.Object.Kind != op.Kind || op.Kind == "link" && prepared.Object.Target != op.Value || op.Kind != "link" && prepared.Object.ContentSHA256 != op.Value {
 		return empty, fmt.Errorf("staged output differs from plan: %s", stage)
 	}
+	publishedID, release, err := pinStage(stage, prepared.Object.Identity, op.Kind == "copy")
+	if err != nil {
+		return empty, err
+	}
+	defer release()
 	if err = verify(); err != nil {
 		return empty, err
 	}
@@ -90,6 +95,10 @@ func (b *batch) perform(op plan.Intent) (plan.ObservedOutput, error) {
 		return empty, err
 	}
 	actual, err := observe(path, op.Kind == "copy")
+	if err != nil {
+		return empty, err
+	}
+	prepared.Object.Identity, err = publishedID()
 	if err != nil {
 		return empty, err
 	}
