@@ -47,7 +47,12 @@ type Inventory struct {
 	Warnings          []string        `json:"warnings"`
 }
 
+// SkipManaged is used only when listing independent items for a one-time import.
+// A nil filter keeps normal source promotion strict.
+type SkipManaged func(root, relative string, entry fs.DirEntry, data []byte) bool
+
 type Options struct {
+	Skip                SkipManaged
 	IncludeAgents       bool
 	RequireAgentName    bool
 	CopilotAgentSuffix  bool
@@ -90,6 +95,9 @@ func Inspect(rootPath string, options Options) (Inventory, error) {
 			if entry.Name() == ".DS_Store" {
 				continue
 			}
+			if options.Skip != nil && options.Skip(rootPath, path.Join(dir, entry.Name()), entry, nil) {
+				continue
+			}
 			file, fallback, issue := sourcePath(root, dir, entry, options)
 			if issue != "" {
 				result.Issues = append(result.Issues, Issue{Path: path.Join(dir, entry.Name()), Reason: issue})
@@ -102,6 +110,9 @@ func Inspect(rootPath string, options Options) (Inventory, error) {
 			}
 			if err != nil {
 				return Inventory{}, fmt.Errorf("%s: %w", file, err)
+			}
+			if options.Skip != nil && options.Skip(rootPath, file, entry, data) {
+				continue
 			}
 			if markdown.GeneratedMarker(data) {
 				return Inventory{}, fmt.Errorf("%s: generated harness-sync definition cannot be used as an authored source", file)

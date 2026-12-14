@@ -6,15 +6,14 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
 
 	"harness-sync/internal/inspection"
-	"harness-sync/internal/legacy"
 	"harness-sync/internal/pi"
+	"harness-sync/internal/prompt"
 	"harness-sync/internal/state"
 	"harness-sync/internal/syncer"
 )
@@ -22,9 +21,15 @@ import (
 // Main is the user-facing entry point. Keep diagnostic commands on their
 // own parser so an incomplete inspection cannot become a write request.
 func Main(args []string, stdout, stderr io.Writer) int {
+	return mainWithUI(args, stdout, stderr, prompt.Terminal(stdout))
+}
+
+func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 	if len(args) > 0 {
 		switch args[0] {
-		case "source", "version", "--version", "legacy-inspect", "detect":
+		case "source":
+			return sourceCommand(args[1:], stdout, stderr, ui)
+		case "version", "--version", "legacy-inspect", "detect":
 			return Run(args, stdout, stderr)
 		case "inventory":
 			return Run(append([]string{"--dry-run"}, args[1:]...), stdout, stderr)
@@ -44,47 +49,53 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("hs sync", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), `Usage: hs [sync] [options]
-  hs                     Sync installed targets from the chosen source
+		printOptions(fs, `Usage: hs [sync] [options]
+  hs                     Choose a default or use a different source once
   hs --dry-run           Preview the same operations without writes
   hs --status            Check for drift without writes
-  hs detect --json       Inspect installation candidates
-  hs source show | set HARNESS | reset
+  hs detect              List automatic and manual candidates
+  hs source show | set [HARNESS] | reset
+  hs --import-from NAME  Bring authored items into the saved default
   hs inventory --help    Source and restricted destination diagnostics
   hs legacy-inspect --source-root DIR --home DIR [--json]
-  hs version [--json]
-Options:`)
-		fs.PrintDefaults()
+  hs version [--json]`)
 	}
+	fs.StringVar(&f.importFrom, "import-from", "", "copy independent definitions into the saved default")
 	fs.StringVar(&f.source, "source", "", "one-run source override")
 	fs.StringVar(&f.root, "source-root", "", "source config root")
 	fs.StringVar(&f.state, "state-dir", "", "absolute ownership and backup directory")
-	fs.Var(&f.targets, "target", "select a target (repeatable; defaults to installed candidates)")
-	fs.Var(&f.named, "target-root-for", "HARNESS=ABSOLUTE_DIR (repeatable)")
+	fs.Var(&f.targets, "target", "select a destination (repeatable)")
+	fs.Var(&f.named, "target-root-for", "override a destination config root (repeatable)")
 	fs.StringVar(&f.targetRoot, "target-root", "", "absolute root for a single --target")
 	fs.StringVar(&f.skillRoot, "target-skills-root", "", "override Codex shared skill directory")
 	fs.BoolVar(&f.dry, "dry-run", false, "show the proposed sync without writing")
 	fs.BoolVar(&f.status, "status", false, "read-only check; exit 3 for drift or conflict")
 	fs.BoolVar(&f.prune, "prune", false, "remove only stale verified managed outputs")
-	fs.BoolVar(&f.prepare, "prepare-pi-agents", false, "write Pi agent definitions without verified extension support")
-	fs.BoolVar(&f.bootstrap, "bootstrap", false, "explicitly install/check the Pi extension and prepare agents")
-	fs.BoolVar(&f.migrate, "migrate-python", false, "explicitly migrate matching Python links after stopping the old writer")
+	fs.BoolVar(&f.prepare, "prepare-pi-agents", false, "write Pi agents without verifying the extension")
+	fs.BoolVar(&f.bootstrap, "bootstrap", false, "install/check the Pi extension and prepare agents")
+	fs.BoolVar(&f.migrate, "migrate-python", false, "convert matching Python links after stopping old jobs")
 	fs.BoolVar(&f.copy, "copy-skills", false, "use copies for new skills (default on Windows)")
 	fs.BoolVar(&f.switchSource, "switch-source", false, "confirm a source change and retarget owned links")
+	fs.BoolVar(&f.verbose, "verbose", false, "show every operation, conflict and warning")
 	fs.BoolVar(&f.machine, "json", false, "emit JSON")
-	fs.BoolVar(&f.machine, "report", false, "emit JSON")
+	fs.BoolVar(&f.machine, "report", false, "alias for --json")
 	fs.IntVar(&f.workers, "workers", 4, "maximum concurrent destinations (1-8)")
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
+	if code, done := parseOptions(fs, args, stdout); done {
+		return code
 	}
-	if fs.NArg() != 0 || f.status && f.dry || f.status && f.bootstrap || f.workers < 1 || f.workers > 8 {
+	if f.status && f.dry || f.status && f.bootstrap || f.workers < 1 || f.workers > 8 {
 		fs.Usage()
 		return 2
 	}
+	if !f.machine {
+		f.ui = ui
+		f.out = stdout
+	}
 	report, err := f.run()
+	if errors.Is(err, prompt.ErrCanceled) || errors.Is(err, syncer.ErrCanceled) || report.Status == "canceled" {
+		fmt.Fprintln(stdout, "Canceled.")
+		return 130
+	}
 	if err != nil {
 		report.Status = "error"
 		report.Errors = []string{err.Error()}
@@ -93,7 +104,7 @@ Options:`)
 	if f.machine {
 		err = json.NewEncoder(stdout).Encode(report)
 	} else {
-		err = printSync(stdout, report)
+		err = printSummary(stdout, report, f.verbose)
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -103,11 +114,15 @@ Options:`)
 }
 
 type syncFlags struct {
-	source, root, state, targetRoot, skillRoot                                   string
-	targets                                                                      targetNames
-	named                                                                        rootOverrides
-	dry, status, prune, prepare, bootstrap, migrate, copy, switchSource, machine bool
-	workers                                                                      int
+	verbose                                                bool
+	ui                                                     prompt.UI
+	out                                                    io.Writer
+	source, root, state, targetRoot, skillRoot, importFrom string
+	targets                                                targetNames
+	named                                                  rootOverrides
+	dry, status, prune, prepare, bootstrap                 bool
+	migrate, copy, switchSource, machine                   bool
+	workers                                                int
 }
 
 func (f syncFlags) run() (syncer.Report, error) {
@@ -125,6 +140,14 @@ func (f syncFlags) run() (syncer.Report, error) {
 	if err != nil {
 		return r, err
 	}
+	explicit := f.source != ""
+	first, err := f.choose(dir, pref)
+	if err != nil {
+		return r, err
+	}
+	if f.importFrom != "" {
+		return f.importItems(dir, pref, r)
+	}
 	source, err := state.ResolveSource(pref, f.source)
 	if err != nil {
 		return r, err
@@ -133,6 +156,20 @@ func (f syncFlags) run() (syncer.Report, error) {
 	targets, warnings, err := f.selectTargets(source)
 	if err != nil {
 		return r, err
+	}
+	if source != pref.Source && pref.Source != "" {
+		var filtered []inspection.Target
+		for _, target := range targets {
+			if target.Name != pref.Source {
+				filtered = append(filtered, target)
+				continue
+			}
+			if len(f.targets) > 0 || len(f.named) > 0 {
+				return r, fmt.Errorf("use --import-from %s to bring items into your saved default", source)
+			}
+			warnings = append(warnings, "saved default protected; use --import-from "+source+" to bring items back")
+		}
+		targets = filtered
 	}
 	r.Warnings = warnings
 	prepare := f.prepare || f.bootstrap
@@ -150,50 +187,75 @@ func (f syncFlags) run() (syncer.Report, error) {
 	if !hasPi && prepare {
 		return r, fmt.Errorf("Pi preparation requires a Pi target")
 	}
-	var input inspection.Request
 	var inv preview
-	inventory := inventoryOptions{Root: f.root, StateRoot: dir, Targets: targets, PreparePi: prepare, Status: f.status, Prune: f.prune && !f.status, SyncInput: &input}
-	if err := inspectSelected(&inv, source, inventory); err != nil {
+	inventory := inventoryOptions{Root: f.root, StateRoot: dir, Targets: targets, PreparePi: prepare, Status: f.status, Prune: f.prune && !f.status}
+	input, excluded, err := syncInventory(&inv, source, inventory)
+	if err != nil {
 		return r, err
 	}
+	saveChoice := func(report syncer.Report) error {
+		if err := f.confirm(report, first, len(input.Portability.Shared), len(input.Agents)); err != nil {
+			if errors.Is(err, prompt.ErrCanceled) {
+				return syncer.ErrCanceled
+			}
+			return err
+		}
+		if first && !f.dry && !f.status {
+			choice, err := state.NewPreference(source)
+			if err != nil {
+				return err
+			}
+			if err = syncer.SetSourceIfCurrent(dir, choice, pref); err != nil {
+				return err
+			}
+			pref = choice
+			fmt.Fprintln(f.out, "Default saved. Change it with hs source set.")
+		}
+		return nil
+	}
 	if len(targets) == 0 {
+		if first && !f.dry {
+			if err := saveChoice(r); err != nil {
+				return r, err
+			}
+		}
 		r.Status = "no_targets"
 		r.Warnings = append(warnings, "No installed targets selected. Use --target HARNESS to select explicitly.")
 		return r, nil
 	}
-	opts := syncer.Options{Input: input, DryRun: f.dry, Workers: f.workers, Copy: f.copy, Switch: f.switchSource, Migrate: f.migrate, Bootstrap: f.bootstrap}
+	opts := syncer.Options{Input: input, ExcludedInputs: excluded, DryRun: f.dry, Workers: f.workers, Copy: f.copy, Switch: f.switchSource, Migrate: f.migrate, Bootstrap: f.bootstrap}
+	if f.ui != nil && !explicit && !f.status && !f.machine {
+		opts.Confirm = func(report syncer.Report) error {
+			if !first && f.source == "" && (!report.SourceChanged || f.switchSource) {
+				return nil
+			}
+			return saveChoice(report)
+		}
+	}
 	opts.Revalidate = func() error {
-		if f.source == "" {
+		if !explicit || pref.Source != "" {
 			latest, err := state.ReadPreference(dir)
 			if err != nil || latest != pref {
 				return fmt.Errorf("source preference changed; retry")
 			}
 		}
-		var checked inspection.Request
-		invOpts := inventory
-		invOpts.SyncInput = &checked
-		if err := inspectSelected(&preview{}, source, invOpts); err != nil {
+		checked, skip, err := syncInventory(&preview{}, source, inventory)
+		if err != nil {
 			return err
 		}
-		if !reflect.DeepEqual(input, checked) {
+		if !reflect.DeepEqual(input, checked) || !reflect.DeepEqual(excluded, skip) {
 			return fmt.Errorf("source definitions changed; retry sync")
 		}
 		return nil
 	}
-	if f.migrate {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return r, err
+	if f.migrate || source == "opencode" && hasPythonManifest(inv.Root) {
+		roots, rootErr := pythonRoots(inv.Root)
+		if rootErr != nil && f.migrate {
+			return r, rootErr
 		}
-		codex, err := resolveCodexRoot("")
-		if err != nil {
-			return r, err
+		if rootErr == nil {
+			opts.LegacyRoots = roots
 		}
-		piRoot, err := resolvePiRoot("")
-		if err != nil {
-			return r, err
-		}
-		opts.LegacyRoots = legacy.Roots{Source: inv.Root, Home: home, Codex: codex, Pi: piRoot}
 	}
 	r = syncer.Run(opts)
 	r.Warnings = append(warnings, r.Warnings...)
@@ -255,29 +317,4 @@ func (f syncFlags) selectTargets(source string) ([]inspection.Target, []string, 
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].Name < result[j].Name })
 	return result, warnings, nil
-}
-
-func printSync(out io.Writer, r syncer.Report) error {
-	var s strings.Builder
-	fmt.Fprintf(&s, "%s: %s from %s to %v (%d planned, %d completed)\n", r.Mode, r.Status, r.Source, r.Targets, len(r.Operations), len(r.Completed))
-	for _, op := range r.Operations {
-		fmt.Fprintf(&s, "  %s %s %s: %q\n", op.Target, op.Action, op.Kind, op.Destination)
-	}
-	for _, path := range r.Stale {
-		fmt.Fprintf(&s, "  stale at preflight: %q\n", path)
-	}
-	for _, c := range r.Conflicts {
-		fmt.Fprintf(&s, "  conflict %q: %s\n", c.Destination, c.Reason)
-	}
-	if r.Backup != "" {
-		fmt.Fprintf(&s, "Backup: %q\n", r.Backup)
-	}
-	for _, w := range r.Warnings {
-		fmt.Fprintln(&s, "Note:", w)
-	}
-	for _, msg := range r.Errors {
-		fmt.Fprintln(&s, "Error:", msg)
-	}
-	_, err := io.WriteString(out, s.String())
-	return err
 }

@@ -48,7 +48,7 @@ func TestSyncLifecycle(t *testing.T) {
 	base := syntheticHome(t)
 	source := filepath.Join(base, ".config/opencode")
 	target := filepath.Join(base, ".claude")
-	args := []string{"--target", "claude-code"}
+	args := []string{"--source", "opencode", "--target", "claude-code"}
 	if got := runSync(t, 0, append(args, "--dry-run")...); got.Status != "planned" || len(got.Operations) != 2 {
 		t.Fatal(got)
 	}
@@ -105,7 +105,7 @@ func TestSyncLifecycle(t *testing.T) {
 
 func TestSyncParallelAndForeign(t *testing.T) {
 	base := syntheticHome(t)
-	args := []string{"--prepare-pi-agents"}
+	args := []string{"--source", "opencode", "--prepare-pi-agents"}
 	for _, name := range []string{"claude-code", "codex", "pi", "gemini", "copilot", "devin-local", "cursor"} {
 		args = append(args, "--target", name)
 	}
@@ -142,7 +142,7 @@ func TestSyncParallelAndForeign(t *testing.T) {
 
 func TestSyncCopiesAndPrune(t *testing.T) {
 	base := syntheticHome(t)
-	args := []string{"--target", "claude-code", "--copy-skills"}
+	args := []string{"--source", "opencode", "--target", "claude-code", "--copy-skills"}
 	source := filepath.Join(base, ".config/opencode/skills/example")
 	target := filepath.Join(base, ".claude/skills/example")
 	runSync(t, 0, args...)
@@ -166,7 +166,7 @@ func TestSyncCopiesAndPrune(t *testing.T) {
 func TestSyncPreferenceSwitchAndPending(t *testing.T) {
 	base := syntheticHome(t)
 	args := []string{"--target", "cursor"}
-	runSync(t, 0, args...)
+	runSync(t, 0, append(args, "--source", "opencode")...)
 	if err := os.MkdirAll(filepath.Join(base, ".claude/skills/example"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestSyncPreferenceSwitchAndPending(t *testing.T) {
 	if err = os.WriteFile(filepath.Join(dir, "sync-pending.json"), []byte("interrupted"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if got := runSync(t, 3, append(args, "--switch-source")...); got.Status != "error" {
+	if got := runSync(t, 3, append(args, "--source", "opencode", "--switch-source")...); got.Status != "error" {
 		t.Fatal(got)
 	}
 }

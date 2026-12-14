@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"harness-sync/internal/mdsource"
 	"harness-sync/internal/model"
 	"harness-sync/internal/securefs"
 )
@@ -29,10 +30,10 @@ var validName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // Inspect reads the canonical plural directories. hasBinary must only look up
 // prerequisites, never execute them.
 func Inspect(rootPath string, hasBinary func(string) bool) (Inventory, Portability, error) {
-	return inspect(rootPath, hasBinary, nil)
+	return inspect(rootPath, hasBinary, nil, nil)
 }
 
-func inspect(rootPath string, hasBinary func(string) bool, visit func([]document) error) (Inventory, Portability, error) {
+func inspect(rootPath string, hasBinary func(string) bool, skip mdsource.SkipManaged, visit func([]document) error) (Inventory, Portability, error) {
 	info, err := os.Lstat(rootPath)
 	if err != nil {
 		return Inventory{}, Portability{}, err
@@ -52,11 +53,11 @@ func inspect(rootPath string, hasBinary func(string) bool, visit func([]document
 	if !os.SameFile(info, opened) {
 		return Inventory{}, Portability{}, fmt.Errorf("source root changed while opening")
 	}
-	skills, err := enumerate(root, "skills")
+	skills, err := enumerate(root, "skills", skip)
 	if err != nil {
 		return Inventory{}, Portability{}, err
 	}
-	agents, err := enumerate(root, "agents")
+	agents, err := enumerate(root, "agents", skip)
 	if err != nil {
 		return Inventory{}, Portability{}, err
 	}
@@ -91,7 +92,7 @@ func names(docs []document) []string {
 	return result
 }
 
-func enumerate(root *os.Root, dir string) ([]document, error) {
+func enumerate(root *os.Root, dir string, skip mdsource.SkipManaged) ([]document, error) {
 	info, err := root.Lstat(dir)
 	if os.IsNotExist(err) {
 		if _, again := root.Lstat(dir); !os.IsNotExist(again) {
@@ -116,6 +117,9 @@ func enumerate(root *os.Root, dir string) ([]document, error) {
 		}
 		name := entry.Name()
 		file := path.Join(dir, name)
+		if skip != nil && skip(root.Name(), file, entry, nil) {
+			continue
+		}
 		if dir == "skills" {
 			if !entry.IsDir() {
 				return nil, fmt.Errorf("expected a real skill directory: %s", file)
@@ -127,7 +131,14 @@ func enumerate(root *os.Root, dir string) ([]document, error) {
 			}
 			name = strings.TrimSuffix(name, ".md")
 		}
-		doc, err := readDocument(root, file, name, dir == "agents")
+		data, err := readFile(root, file)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", file, err)
+		}
+		if skip != nil && skip(root.Name(), file, entry, data) {
+			continue
+		}
+		doc, err := parseDefinition(data, file, name, dir == "agents")
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", file, err)
 		}
@@ -136,11 +147,7 @@ func enumerate(root *os.Root, dir string) ([]document, error) {
 	return docs, nil
 }
 
-func readDocument(root *os.Root, file, name string, agent bool) (document, error) {
-	data, err := readFile(root, file)
-	if err != nil {
-		return document{}, err
-	}
+func parseDefinition(data []byte, file, name string, agent bool) (document, error) {
 	if agent && managedMarker(data) {
 		return document{}, fmt.Errorf("generated harness-sync agent cannot be used as an authored source")
 	}

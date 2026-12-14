@@ -17,13 +17,23 @@ import (
 // content hash. A validated record is not evidence that the object still
 // matches: callers must compare live no-follow observations under lock.
 type Manifest struct {
-	ManagedBy         string       `json:"managed_by"`
-	Version           int          `json:"version"`
-	Generation        string       `json:"generation"`
-	LastTransaction   string       `json:"last_transaction"`
-	LastAppliedSource string       `json:"last_applied_source"`
-	LastAppliedRoots  []SourceRoot `json:"last_applied_roots"`
-	Entries           []OwnedEntry `json:"entries"`
+	Imports           []ImportRecord `json:"imports,omitempty"`
+	ManagedBy         string         `json:"managed_by"`
+	Version           int            `json:"version"`
+	Generation        string         `json:"generation"`
+	LastTransaction   string         `json:"last_transaction"`
+	LastAppliedSource string         `json:"last_applied_source"`
+	LastAppliedRoots  []SourceRoot   `json:"last_applied_roots"`
+	Entries           []OwnedEntry   `json:"entries"`
+}
+
+// ImportRecord binds a returned editable definition to its original harness.
+type ImportRecord struct {
+	From   string     `json:"from"`
+	Root   string     `json:"root"`
+	Into   string     `json:"into"`
+	Name   string     `json:"name"`
+	Output OwnedEntry `json:"output"`
 }
 
 // SourceRoot records a previously applied source identity. It is not itself
@@ -87,7 +97,14 @@ func ParseManifest(data []byte) (Manifest, error) {
 		return Manifest{}, fmt.Errorf("manifest entries must be an array")
 	}
 	seen := map[string]bool{}
-	for _, entry := range manifest.Entries {
+	entries := append([]OwnedEntry{}, manifest.Entries...)
+	for _, record := range manifest.Imports {
+		if !knownSource(record.From) || !knownSource(record.Into) || record.From == record.Into || record.Name == "" || !filepath.IsAbs(record.Root) || filepath.Clean(record.Root) != record.Root || record.Output.Kind != "copy" && record.Output.Kind != "file" {
+			return Manifest{}, fmt.Errorf("invalid import receipt")
+		}
+		entries = append(entries, record.Output)
+	}
+	for _, entry := range entries {
 		if !filepath.IsAbs(entry.Destination) || filepath.Clean(entry.Destination) != entry.Destination || entry.Identity == "" {
 			return Manifest{}, fmt.Errorf("invalid owned destination or identity")
 		}

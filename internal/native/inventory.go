@@ -15,7 +15,10 @@ type Inventory struct {
 }
 
 func Inspect(harness, root string) (Inventory, error) {
-	options := mdsource.Options{IncludeAgents: true}
+	return InspectFiltered(harness, root, nil)
+}
+func InspectFiltered(harness, root string, skip mdsource.SkipManaged) (Inventory, error) {
+	options := mdsource.Options{IncludeAgents: true, Skip: skip}
 	var warning string
 	switch harness {
 	case "cursor":

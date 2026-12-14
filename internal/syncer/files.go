@@ -195,6 +195,15 @@ func withLock(dir string, fn func(*os.Root, *state.MutationLock) error) (err err
 }
 
 func SetSource(dir string, pref state.Preference) error {
+	return setPreference(dir, pref, nil)
+}
+
+// SetSourceIfCurrent prevents an open prompt from replacing a concurrent choice.
+func SetSourceIfCurrent(dir string, pref, expected state.Preference) error {
+	return setPreference(dir, pref, &expected)
+}
+
+func setPreference(dir string, pref state.Preference, expected *state.Preference) error {
 	data, err := state.EncodePreference(pref)
 	if err != nil {
 		return err
@@ -205,8 +214,12 @@ func SetSource(dir string, pref state.Preference) error {
 		if err != nil {
 			return err
 		}
-		if _, err = state.ReadPreference(dir); err != nil {
+		latest, err := state.ReadPreference(dir)
+		if err != nil {
 			return err
+		}
+		if expected != nil && latest != *expected {
+			return fmt.Errorf("another session changed the default; retry")
 		}
 		if before.Object.ContentSHA256 == digest(data) {
 			return nil
@@ -220,4 +233,28 @@ func key(path string) string {
 		return strings.ToLower(path)
 	}
 	return path
+}
+
+// ResetSource removes only the validated preference, never sync ownership.
+func ResetSource(dir string) error {
+	pref, err := state.ReadPreference(dir)
+	if err != nil || pref.Source == "" {
+		return err
+	}
+	return withLock(dir, func(root *os.Root, lock *state.MutationLock) error {
+		current, err := state.ReadPreference(dir)
+		if err != nil {
+			return err
+		}
+		if current != pref {
+			return fmt.Errorf("preference changed; retry reset")
+		}
+		if err := lock.Revalidate(root); err != nil {
+			return err
+		}
+		if err := root.Remove("preference.json"); err != nil {
+			return err
+		}
+		return syncDir(dir)
+	})
 }

@@ -54,11 +54,12 @@ func TestInstalledSync(t *testing.T) {
 		return string(out)
 	}
 	target := filepath.Join(home, ".claude")
+	run("source", "set", "opencode")
 	run("--dry-run")
 	if _, err := os.Stat(target); !os.IsNotExist(err) {
 		t.Fatal("preview wrote target")
 	}
-	if output := run(); !strings.Contains(output, "sync: synced") {
+	if output := run(); !strings.Contains(output, "Sync   Complete") {
 		t.Fatal(output)
 	}
 	for _, rel := range []string{"agents/review.md", "skills/example/SKILL.md"} {
@@ -66,7 +67,7 @@ func TestInstalledSync(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if output := run(); !strings.Contains(output, "sync: clean") {
+	if output := run(); !strings.Contains(output, "Sync   Up to date") {
 		t.Fatal(output)
 	}
 	var status struct {

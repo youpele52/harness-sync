@@ -11,7 +11,7 @@ import (
 	"harness-sync/internal/mdsource"
 )
 
-func readAgents(root *os.Root) ([]mdsource.AgentDocument, []mdsource.Issue, error) {
+func readAgents(root *os.Root, skip mdsource.SkipManaged) ([]mdsource.AgentDocument, []mdsource.Issue, error) {
 	info, err := root.Lstat("agents")
 	if os.IsNotExist(err) {
 		return nil, nil, nil
@@ -33,6 +33,9 @@ func readAgents(root *os.Root) ([]mdsource.AgentDocument, []mdsource.Issue, erro
 			continue
 		}
 		file := path.Join("agents", entry.Name())
+		if skip != nil && skip(root.Name(), file, entry, nil) {
+			continue
+		}
 		if entry.Type()&os.ModeSymlink != 0 {
 			issues = append(issues, mdsource.Issue{Path: file, Reason: "symlinked Codex agent not imported"})
 			continue
@@ -44,6 +47,9 @@ func readAgents(root *os.Root) ([]mdsource.AgentDocument, []mdsource.Issue, erro
 		data, err := mdsource.ReadDefinition(root, file)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", file, err)
+		}
+		if skip != nil && skip(root.Name(), file, entry, data) {
+			continue
 		}
 		if markdown.GeneratedMarker(data) {
 			return nil, nil, fmt.Errorf("%s: generated harness-sync definition cannot be used as an authored source", file)

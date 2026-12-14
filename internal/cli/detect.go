@@ -82,20 +82,15 @@ func detect(args []string, stdout, stderr io.Writer) int {
 func detectWithDesktop(args []string, stdout, stderr io.Writer, dirs func(string) []string) int {
 	flags := flag.NewFlagSet("detect", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	machine := flags.Bool("json", false, "emit versioned JSON")
+	flags.Usage = func() { printOptions(flags, "Usage: hs detect [options]") }
+	machine := flags.Bool("json", false, "emit JSON")
+	verbose := flags.Bool("verbose", false, "show paths, evidence and capability checks")
 	var overrides rootOverrides
-	flags.Var(&overrides, "root", "override a candidate config root with HARNESS=ABSOLUTE_DIR (repeatable; does not verify installation)")
-	if err := flags.Parse(args); err != nil {
-		if err == flag.ErrHelp {
-			return 0
-		}
-		return 2
+	flags.Var(&overrides, "root", "override a candidate config root (repeatable; does not verify installation)")
+	if code, done := parseOptions(flags, args, stdout); done {
+		return code
 	}
-	if flags.NArg() != 0 {
-		flags.Usage()
-		return 2
-	}
-	return emitDetection(discover(overrides, dirs), *machine, stdout, stderr)
+	return emitDetection(discover(overrides, dirs), *machine, *verbose, stdout, stderr)
 }
 
 func discover(overrides rootOverrides, dirs func(string) []string) detectionReport {

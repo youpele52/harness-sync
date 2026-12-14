@@ -29,8 +29,7 @@ vet +packages:
 test +packages:
     go test -race "$@"
 
-# Run native tests without the race detector for the supplied packages. This
-# does not replace the separately required race-enabled checks.
+# Run native tests for the supplied packages without the race detector.
 test-native +packages:
     go test "$@"
 
@@ -46,22 +45,73 @@ cross-vet os arch +packages:
 cross-test-build os arch package output:
     GOOS="$1" GOARCH="$2" go test -c -o "$4" "$3"
 
-# Run the CLI with explicitly supplied arguments; writes require authorization.
-run *args:
-    go run ./cmd/harness-sync "$@"
+# Run the checkout. Sync can write files; preview with `just dry-run` first.
+sync *args:
+    @go run ./cmd/hs "$@"
 
-# Run the equivalent short-name CLI with explicitly supplied arguments.
-run-hs *args:
-    go run ./cmd/hs "$@"
+# Keep existing entry points for compatibility.
+alias run := sync
+alias hs := sync
+alias run-hs := sync
+
+# Discover harnesses without launching them.
+detect *args:
+    @just sync detect "$@"
+
+# Show, set or reset the default source.
+source *args:
+    @if [ "$#" -eq 0 ]; then set -- --help; fi; just sync source "$@"
+
+# Preview changes without writing files.
+dry-run *args:
+    @for arg in "$@"; do case "$arg" in --dry-run=*|-dry-run=*) echo 'Cannot override dry-run mode.' >&2; exit 2 ;; esac; done
+    @just sync --dry-run "$@"
+
+# Check for drift without applying changes.
+status *args:
+    @for arg in "$@"; do case "$arg" in --status=*|-status=*) echo 'Cannot override status mode.' >&2; exit 2 ;; esac; done
+    @just sync --status "$@"
+
+# Inspect the source without syncing.
+inventory *args:
+    @just sync inventory "$@"
+
+# Compare the Python manifest without modifying it.
+legacy-inspect *args:
+    @just sync legacy-inspect "$@"
+
+# Import independent items into the saved default. Add --dry-run to preview.
+import-from harness="" *args:
+    @case "$1" in ""|-h|--help) just sync --help ;; *) just sync --import-from "$@" ;; esac
+
+# Show the local CLI version.
+version *args:
+    @just sync version "$@"
+
+# Show the local CLI's help, not Just's help.
+help:
+    @just sync --help
 
 # Build either CLI to an explicitly supplied output path.
 build output:
     go build -o "$1" ./cmd/harness-sync
 
+# Build hs to an explicitly supplied output path.
 build-hs output:
     go build -o "$1" ./cmd/hs
 
-# Explicitly install both executables into Go's configured bin directory.
-# This can overwrite existing binaries with the same names; review first.
+# Install both executables into Go's bin directory; may overwrite existing binaries.
 install:
     go install ./cmd/harness-sync ./cmd/hs
+
+# Install only hs from source. Check the destination for an existing binary first.
+install-hs:
+    go install ./cmd/hs
+
+# Build release assets in a new absolute directory, without publishing.
+package-release tag output:
+    sh scripts/package-release.sh "$1" "$2"
+
+# Test a packaged installer against local assets without using GitHub.
+test-install output tag:
+    sh scripts/test-install.sh "$1" "$2"

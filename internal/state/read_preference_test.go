@@ -9,7 +9,7 @@ import (
 func TestReadPreferenceDoesNotCreateState(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "missing")
 	preference, err := ReadPreference(dir)
-	if err != nil || preference.Source != "opencode" {
+	if err != nil || preference.Source != "" {
 		t.Fatalf("preference %+v: %v", preference, err)
 	}
 	if _, err := os.Lstat(dir); !os.IsNotExist(err) {

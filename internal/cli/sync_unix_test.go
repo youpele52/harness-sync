@@ -15,8 +15,8 @@ func TestSyncMigratePython(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
 	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, ".pi/agent"))
-	args := []string{"--source-root", src, "--target", "claude-code", "--target", "pi", "--target", "codex", "--prepare-pi-agents"}
-	runSync(t, 3, args...)
+	args := []string{"--source", "opencode", "--source-root", src, "--target", "claude-code", "--target", "pi", "--target", "codex", "--prepare-pi-agents"}
+	runSync(t, 0, args...)
 	runSync(t, 0, append(args, "--migrate-python", "--dry-run")...)
 	runSync(t, 0, append(args, "--migrate-python")...)
 	if got := runSync(t, 0, append(args, "--status")...); got.Status != "clean" {
@@ -36,7 +36,7 @@ func TestSyncParentAliasRejected(t *testing.T) {
 	if err := os.Symlink(base, filepath.Join(target, "agents")); err != nil {
 		t.Fatal(err)
 	}
-	runSync(t, 3, "--target", "claude-code")
+	runSync(t, 3, "--source", "opencode", "--target", "claude-code")
 	if _, err := os.Stat(filepath.Join(base, "review.md")); !os.IsNotExist(err) {
 		t.Fatal("followed alias")
 	}

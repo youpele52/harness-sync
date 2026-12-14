@@ -63,7 +63,13 @@ func (b *batch) target(t inspection.Target) error {
 		}
 	}
 	if skills != "" {
-		links, err := plan.SkillLinkIntents(q.Skills, skills, q.Portability.Shared)
+		var names []string
+		for _, name := range q.Portability.Shared {
+			if !b.fromOrigin(t.Name, name, "copy") {
+				names = append(names, name)
+			}
+		}
+		links, err := plan.SkillLinkIntents(q.Skills, skills, names)
 		if err != nil {
 			return err
 		}
@@ -86,6 +92,7 @@ func (b *batch) target(t inspection.Target) error {
 		return nil
 	}
 	var profiles []plan.AgentCandidate
+	seen := 0
 	found := false
 	for _, render := range q.Rendered {
 		if render.Target != inspection.Renderer(t.Name) {
@@ -93,6 +100,16 @@ func (b *batch) target(t inspection.Target) error {
 		}
 		found = true
 		for _, a := range render.Agents {
+			seen++
+			if b.fromOrigin(t.Name, a.Name, "file") {
+				continue
+			}
+			if b.ImportInto != "" {
+				a.Content, err = editable(a.Content)
+				if err != nil {
+					return err
+				}
+			}
 			profiles = append(profiles, plan.AgentCandidate{Name: a.Name, Content: []byte(a.Content)})
 			for _, w := range a.Warnings {
 				b.report.Warnings = append(b.report.Warnings, t.Name+": "+w)
@@ -110,7 +127,7 @@ func (b *batch) target(t inspection.Target) error {
 			}
 		}
 	}
-	if !found || len(profiles) != len(q.Agents) {
+	if !found || seen != len(q.Agents) {
 		return fmt.Errorf("incomplete rendered agents")
 	}
 	files, err := plan.AgentFileIntents(agents, suffix, profiles)
@@ -135,6 +152,9 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 			return fmt.Errorf("invalid native output name %q", d.Destination)
 		}
 		paths[d.Destination] = d.Kind == "copy"
+	}
+	if b.ImportInto != "" {
+		return b.importGroup(target, suffix, wanted)
 	}
 	var records []state.OwnedEntry
 	for path, e := range b.owned {
@@ -171,7 +191,15 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 		path := d.Destination
 		item := actual[path].Object
 		if to, ok := b.legacy[path]; ok && b.owned[path].Identity == "" && item.Kind == "link" && item.Target == to && (d.Kind == "file" || d.Kind == "link" && d.Value == to) {
-			b.report.Operations = append(b.report.Operations, plan.Intent{Target: target, Action: "migrate", Destination: path, Kind: d.Kind, Value: d.Value, Precondition: plan.IntentPrecondition{Kind: "link", Identity: item.Identity, Target: to}})
+			status := b.legacyStatus[path]
+			if b.Migrate {
+				b.report.Operations = append(b.report.Operations, plan.Intent{Target: target, Action: "migrate", Destination: path, Kind: d.Kind, Value: d.Value, Precondition: plan.IntentPrecondition{Kind: "link", Identity: item.Identity, Target: to}})
+			} else if d.Kind == "file" && status == "changed" {
+				b.report.Operations = append(b.report.Operations, plan.Intent{Target: target, Action: "update", Destination: path, Kind: d.Kind, Value: d.Value, Precondition: plan.IntentPrecondition{Kind: "link", Identity: item.Identity, Target: to}})
+			}
+			continue
+		}
+		if b.owned[path].Identity == "" && unownedMatches(d, item) {
 			continue
 		}
 		desired = append(desired, d)
@@ -180,14 +208,7 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 	if err != nil {
 		return err
 	}
-	for _, op := range preview.Operations {
-		op.Target = target
-		b.report.Operations = append(b.report.Operations, op)
-	}
-	for _, c := range preview.Conflicts {
-		c.Target = target
-		b.report.Conflicts = append(b.report.Conflicts, c)
-	}
+	b.appendIntents(target, preview)
 	for _, p := range preview.Stale {
 		if b.Input.Prune && !actual[p].Exists {
 			delete(b.owned, p)
@@ -198,6 +219,17 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 	return nil
 }
 
+func (b *batch) appendIntents(target string, preview plan.IntentPreview) {
+	for _, op := range preview.Operations {
+		op.Target = target
+		b.report.Operations = append(b.report.Operations, op)
+	}
+	for _, c := range preview.Conflicts {
+		c.Target = target
+		b.report.Conflicts = append(b.report.Conflicts, c)
+	}
+}
+
 func excludedSkill(name string, q inspection.Request) bool {
 	for _, item := range q.Portability.Excluded {
 		if item.Name == name {
@@ -205,4 +237,16 @@ func excludedSkill(name string, q inspection.Request) bool {
 		}
 	}
 	return false
+}
+
+// Matching existing objects remain unclaimed when there is no Go ownership.
+func unownedMatches(desired plan.DesiredOutput, existing state.OwnedEntry) bool {
+	switch desired.Kind {
+	case "link":
+		return existing.Kind == "link" && existing.Target == desired.Value
+	case "file", "copy":
+		return existing.Kind == desired.Kind && existing.ContentSHA256 == desired.Value
+	default:
+		return false
+	}
 }

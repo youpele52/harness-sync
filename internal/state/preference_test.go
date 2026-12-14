@@ -7,7 +7,7 @@ import (
 
 func TestSourcePreferenceDefaultAndOverride(t *testing.T) {
 	preference, err := ParsePreference(nil, true)
-	if err != nil || preference.Source != "opencode" {
+	if err != nil || preference.Source != "" {
 		t.Fatalf("default %+v: %v", preference, err)
 	}
 	preference, err = ParsePreference([]byte(`{"version":1,"source":"codex"}`), false)

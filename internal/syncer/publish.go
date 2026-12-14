@@ -25,6 +25,11 @@ func (b *batch) perform(op plan.Intent) (plan.ObservedOutput, error) {
 		if now != before {
 			return fmt.Errorf("destination changed after preflight")
 		}
+		if _, ok := b.legacy[path]; ok {
+			if err := b.verifyLegacyOutput(path); err != nil {
+				return err
+			}
+		}
 		return nil
 	}
 	if err := verify(); err != nil {

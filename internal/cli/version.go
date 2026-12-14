@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -15,16 +14,10 @@ var Version = "dev"
 func version(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("version", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	machine := flags.Bool("json", false, "emit versioned JSON")
-	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
-	}
-	if flags.NArg() != 0 {
-		flags.Usage()
-		return 2
+	flags.Usage = func() { printOptions(flags, "Usage: hs version [--json]") }
+	machine := flags.Bool("json", false, "emit JSON")
+	if code, done := parseOptions(flags, args, stdout); done {
+		return code
 	}
 	var err error
 	if *machine {

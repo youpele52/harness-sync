@@ -16,6 +16,8 @@ import (
 	"harness-sync/internal/state"
 )
 
+var ErrCanceled = errors.New("sync canceled")
+
 // Run uses the same planner for all three modes. No state is created for
 // read-only commands, preflight conflicts or an unchanged repeat run.
 func Run(o Options) Report {
@@ -29,6 +31,12 @@ func Run(o Options) Report {
 		o.Input.Prune = false
 	} else if o.DryRun {
 		r.Mode = "dry-run"
+	}
+	if o.ImportInto != "" {
+		r.Mode = "import"
+		if o.DryRun {
+			r.Mode = "import-preview"
+		}
 	}
 	if err := run(o, &r); err != nil {
 		r.Errors = append(r.Errors, err.Error())
@@ -59,6 +67,16 @@ func run(o Options, r *Report) error {
 	if o.Bootstrap {
 		r.Warnings = append(r.Warnings, "Pi bootstrap requested; package installation runs only on apply")
 	}
+	if o.Confirm != nil && !o.Input.Status && !o.DryRun {
+		if err := o.Confirm(*r); err != nil {
+			if errors.Is(err, ErrCanceled) {
+				r.Status = "canceled"
+				r.Exit = 130
+				return nil
+			}
+			return err
+		}
+	}
 	if o.Input.Status || o.DryRun || !changed {
 		r.Status = "clean"
 		if len(r.Stale) > 0 {
@@ -80,6 +98,9 @@ func run(o Options, r *Report) error {
 			return fmt.Errorf("manifest changed; retry sync")
 		}
 		if err = b.verify(b.observed); err != nil {
+			return err
+		}
+		if err = b.verifyLegacyReport(); err != nil {
 			return err
 		}
 		id := token()
@@ -147,6 +168,9 @@ func run(o Options, r *Report) error {
 }
 
 func (b *batch) verify(want map[string]plan.ObservedOutput) error {
+	if err := b.verifyLegacyEvidence(); err != nil {
+		return err
+	}
 	if b.Revalidate != nil {
 		if err := b.Revalidate(); err != nil {
 			return err
@@ -253,7 +277,10 @@ func (b *batch) execute(root *os.Root, lock *state.MutationLock) error {
 		path := ops[i].Destination
 		b.report.Completed = append(b.report.Completed, path)
 		b.observed[path] = results[i]
-		if results[i].Exists {
+		if receipt, ok := b.pendingImports[path]; ok {
+			receipt.Output = results[i].Object
+			b.imports[path] = receipt
+		} else if results[i].Exists {
 			b.owned[path] = results[i].Object
 		} else {
 			delete(b.owned, path)
@@ -279,6 +306,11 @@ func (b *batch) commit(root *os.Root, lock *state.MutationLock, id string) error
 	m.LastTransaction = id
 	m.Version = 1
 	m.ManagedBy = "harness-sync"
+	m.Imports = nil
+	for _, item := range b.imports {
+		m.Imports = append(m.Imports, item)
+	}
+	sort.Slice(m.Imports, func(i, j int) bool { return m.Imports[i].Output.Destination < m.Imports[j].Output.Destination })
 	m.Entries = []state.OwnedEntry{}
 	for _, entry := range b.owned {
 		m.Entries = append(m.Entries, entry)

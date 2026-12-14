@@ -18,6 +18,7 @@ import (
 )
 
 type inventoryOptions struct {
+	Skip         mdsource.SkipManaged
 	SyncInput    *inspection.Request
 	Root         string
 	RenderTarget string
@@ -68,10 +69,10 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 		hasBinary := func(bin string) bool { _, err := exec.LookPath(bin); return err == nil }
 		var inventory opencode.Inventory
 		var portability opencode.Portability
-		if len(renderers) == 0 {
+		if len(renderers) == 0 && options.Skip == nil {
 			inventory, portability, err = opencode.Inspect(root, hasBinary)
 		} else {
-			inventory, portability, request.Rendered, err = opencode.InspectRenderedMany(root, hasBinary, renderers)
+			inventory, portability, request.Rendered, err = opencode.InspectFiltered(root, hasBinary, renderers, options.Skip)
 		}
 		if err != nil {
 			return err
@@ -97,9 +98,9 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 				return homeErr
 			}
 			inventory.SharedSkillRoot = filepath.Join(home, ".agents", "skills")
-			inventory.Inventory, err = mdsource.Inspect(root, mdsource.Options{IncludeAgents: true, RequireAgentName: true})
+			inventory.Inventory, err = mdsource.Inspect(root, mdsource.Options{IncludeAgents: true, RequireAgentName: true, Skip: options.Skip})
 		} else {
-			inventory, err = pi.InspectSource(root)
+			inventory, err = pi.InspectFiltered(root, options.Skip)
 		}
 		if err != nil {
 			return err
@@ -115,7 +116,7 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 			return err
 		}
 		r.Root = root
-		inventory, err := claude.Inspect(root)
+		inventory, err := claude.InspectFiltered(root, options.Skip)
 		if err != nil {
 			return err
 		}
@@ -133,7 +134,7 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 		if err != nil {
 			return err
 		}
-		inventory, err := codex.InspectSource(home, root)
+		inventory, err := codex.InspectFiltered(home, root, options.Skip)
 		if err != nil {
 			return err
 		}
@@ -149,7 +150,7 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 			return err
 		}
 		r.Root = root
-		inventory, err := native.Inspect(selected, root)
+		inventory, err := native.InspectFiltered(selected, root, options.Skip)
 		if err != nil {
 			return err
 		}
@@ -179,7 +180,7 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 		r.RenderedAgents = request.Rendered[0].Agents
 		r.Scope += "-and-render"
 	}
-	if len(targets) == 0 {
+	if len(targets) == 0 && options.SyncInput == nil {
 		return nil
 	}
 	if len(targets) == 1 {
@@ -218,4 +219,29 @@ func checkNonOpenCodeRender(options inventoryOptions, source string) error {
 		return fmt.Errorf("source cannot target itself")
 	}
 	return nil
+}
+
+// Use the same independent inventory for discovery, planning and revalidation.
+// A mixed root is never promoted wholesale. The coordinator requires explicit
+// evidence of each skipped managed destination, including Windows copies.
+func syncInventory(inv *preview, source string, options inventoryOptions) (inspection.Request, map[string]bool, error) {
+	var q inspection.Request
+	m, err := savedManifest(options.StateRoot)
+	if err != nil {
+		return q, nil, err
+	}
+	excluded := map[string]bool{}
+	n := 0
+	options.SyncInput = &q
+	options.Skip = independent(m, &n, false, excluded)
+	if err := inspectSelected(inv, source, options); err != nil {
+		return q, nil, err
+	}
+	if n > 0 {
+		if len(q.Agents)+len(q.Portability.Shared) == 0 {
+			return q, nil, fmt.Errorf("%s contains only managed or linked definitions; select an independent source", source)
+		}
+		q.Issues = append(q.Issues, model.Issue{Path: source, Reason: fmt.Sprintf("%d managed or linked definitions skipped", n)})
+	}
+	return q, excluded, nil
 }

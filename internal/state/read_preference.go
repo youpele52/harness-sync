@@ -11,7 +11,7 @@ import (
 )
 
 // ReadPreference reads a per-user tool-state directory without creating it.
-// A missing preference selects OpenCode; unsafe or invalid state is an error.
+// A missing preference is unset; unsafe or invalid state is an error.
 func ReadPreference(dir string) (Preference, error) {
 	if !filepath.IsAbs(dir) {
 		return Preference{}, fmt.Errorf("state directory must be absolute")

@@ -58,7 +58,7 @@ func TestSourceShowAndPreviewNeverFallback(t *testing.T) {
 func TestSourceShowDoesNotCreateState(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "missing")
 	var out, stderr bytes.Buffer
-	if code := Run([]string{"source", "show", "--state-dir", dir}, &out, &stderr); code != 0 || out.String() != "opencode\n" {
+	if code := Run([]string{"source", "show", "--state-dir", dir}, &out, &stderr); code != 0 || out.String() != "Default source: Not configured\n" {
 		t.Fatalf("exit %d: %s %s", code, &out, &stderr)
 	}
 	if _, err := os.Lstat(dir); !os.IsNotExist(err) {

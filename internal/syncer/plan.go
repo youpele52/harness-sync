@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strings"
 
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/legacy"
@@ -19,6 +18,10 @@ import (
 )
 
 type Options struct {
+	ExcludedInputs                           map[string]bool
+	ImportInto                               string
+	ImportRoots                              []string
+	Confirm                                  func(Report) error
 	Revalidate                               func() error
 	Input                                    inspection.Request
 	DryRun, Copy, Switch, Migrate, Bootstrap bool
@@ -27,39 +30,44 @@ type Options struct {
 }
 
 type Report struct {
-	Version    int                   `json:"format_version"`
-	Source     string                `json:"source"`
-	Targets    []string              `json:"targets"`
-	Status     string                `json:"status"`
-	Mode       string                `json:"mode"`
-	Operations []plan.Intent         `json:"operations"`
-	Conflicts  []plan.IntentConflict `json:"conflicts"`
-	Stale      []string              `json:"stale"`
-	Warnings   []string              `json:"warnings"`
-	Completed  []string              `json:"completed"`
-	Backup     string                `json:"backup,omitempty"`
-	Errors     []string              `json:"errors"`
-	Exit       int                   `json:"exit_code"`
+	SourceChanged bool                  `json:"source_changed,omitempty"`
+	Version       int                   `json:"format_version"`
+	Source        string                `json:"source"`
+	Targets       []string              `json:"targets"`
+	Status        string                `json:"status"`
+	Mode          string                `json:"mode"`
+	Operations    []plan.Intent         `json:"operations"`
+	Conflicts     []plan.IntentConflict `json:"conflicts"`
+	Stale         []string              `json:"stale"`
+	Warnings      []string              `json:"warnings"`
+	Completed     []string              `json:"completed"`
+	Backup        string                `json:"backup,omitempty"`
+	Errors        []string              `json:"errors"`
+	Exit          int                   `json:"exit_code"`
 }
 
 type batch struct {
+	imports, pendingImports map[string]state.ImportRecord
 	Options
-	report   *Report
-	manifest state.Manifest
-	prior    plan.ObservedOutput
-	owned    map[string]state.OwnedEntry
-	payload  map[string][]byte
-	copies   map[string]string
-	legacy   map[string]string
-	observed map[string]plan.ObservedOutput
-	piRoot   string
-	skills   *plan.SkillSnapshot
-	dirty    bool
+	report         *Report
+	manifest       state.Manifest
+	prior          plan.ObservedOutput
+	owned          map[string]state.OwnedEntry
+	payload        map[string][]byte
+	copies         map[string]string
+	legacy         map[string]string
+	legacyStatus   map[string]string
+	legacyEvidence map[string]plan.ObservedOutput
+	legacyEntries  []legacy.Entry
+	observed       map[string]plan.ObservedOutput
+	piRoot         string
+	skills         *plan.SkillSnapshot
+	dirty          bool
 }
 
 func prepare(o Options, r *Report) (*batch, error) {
 	q := o.Input
-	b := &batch{Options: o, report: r, owned: map[string]state.OwnedEntry{}, payload: map[string][]byte{}, copies: map[string]string{}, legacy: map[string]string{}, observed: map[string]plan.ObservedOutput{}}
+	b := &batch{imports: map[string]state.ImportRecord{}, pendingImports: map[string]state.ImportRecord{}, Options: o, report: r, owned: map[string]state.OwnedEntry{}, payload: map[string][]byte{}, copies: map[string]string{}, legacy: map[string]string{}, legacyStatus: map[string]string{}, legacyEvidence: map[string]plan.ObservedOutput{}, observed: map[string]plan.ObservedOutput{}}
 	if len(q.Roots) == 0 || !filepath.IsAbs(q.State) || len(q.Targets) == 0 {
 		return nil, fmt.Errorf("no usable source or destinations")
 	}
@@ -118,7 +126,7 @@ func prepare(o Options, r *Report) (*batch, error) {
 		return nil, err
 	}
 	b.skills = snap
-	if o.Migrate {
+	if o.Migrate || q.Source == "opencode" && o.LegacyRoots.Source != "" {
 		if err = b.readLegacy(); err != nil {
 			return nil, err
 		}
@@ -155,12 +163,18 @@ func (b *batch) load() error {
 		}
 		if m != nil {
 			b.manifest = *m
+			for _, receipt := range m.Imports {
+				b.imports[receipt.Output.Destination] = receipt
+			}
 			for _, e := range m.Entries {
 				b.owned[e.Destination] = e
 			}
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
+	}
+	if b.ImportInto != "" {
+		return b.beginImport()
 	}
 	var sources []state.SourceRoot
 	for i, path := range q.Roots {
@@ -186,16 +200,18 @@ func (b *batch) load() error {
 		return err
 	}
 	if transition.RequiresReviewedPlan {
-		if !b.Switch {
+		if !b.Switch && b.Confirm == nil {
 			return fmt.Errorf("source changed; inspect first and pass --switch-source to retarget managed outputs")
 		}
+		b.Switch = true
+		b.report.SourceChanged = true
 		b.dirty = true
 	}
 	for _, entry := range b.owned {
 		for _, source := range sources {
 			src := source.Path
 			rel, err := filepath.Rel(key(src), key(entry.Destination))
-			if err == nil && filepath.IsLocal(rel) {
+			if err == nil && filepath.IsLocal(rel) && !b.ExcludedInputs[entry.Destination] {
 				return fmt.Errorf("previously managed destination inside selected source: %s; use independently authored inputs", entry.Destination)
 			}
 		}
@@ -209,31 +225,49 @@ func (b *batch) readLegacy() error {
 	if b.Input.Source != "opencode" {
 		return fmt.Errorf("Python migration requires OpenCode")
 	}
-	report := legacy.Inspect(b.LegacyRoots)
-	if len(report.Errors) > 0 {
-		return errors.New(strings.Join(report.Errors, "; "))
+	if b.LegacyRoots.Source == "" {
+		if b.Migrate {
+			return fmt.Errorf("Python migration requires selected legacy roots")
+		}
+		return nil
 	}
-	valid := map[string]bool{}
+	if len(b.Input.Roots) == 0 || filepath.Clean(b.LegacyRoots.Source) != filepath.Clean(b.Input.Roots[0]) {
+		if b.Migrate {
+			return fmt.Errorf("Python migration source does not match selected source")
+		}
+		return nil
+	}
+	report, evidence, err := b.inspectLegacyEvidence()
+	if err != nil {
+		if b.Migrate {
+			return err
+		}
+		return nil
+	}
+	b.legacyEvidence = evidence
+	b.legacyEntries = report.Entries
+	valid := map[string]string{}
 	for _, e := range report.Entries {
 		if e.Kind == "generated" && (e.Status == "candidate" || e.Status == "changed") {
-			valid[e.Path] = true
+			valid[e.Path] = e.Status
 		}
-		if e.Status != "candidate" {
+		if b.Migrate && e.Status != "candidate" {
 			b.report.Warnings = append(b.report.Warnings, "Python "+e.Status+": "+e.Path+"; "+e.Reason)
 		}
 	}
 	for _, e := range report.Entries {
-		if e.Status != "candidate" {
-			continue
-		}
 		switch e.Kind {
 		case "agent_link":
 			target := filepath.Join(b.LegacyRoots.Source, ".harness-sync", "generated", e.Harness, "agents", filepath.Base(e.Path))
-			if valid[target] {
+			if e.Status == "candidate" && valid[target] != "" {
 				b.legacy[e.Path] = target
+				b.legacyStatus[e.Path] = valid[target]
 			}
 		case "skill_link":
-			b.legacy[e.Path] = filepath.Join(b.LegacyRoots.Source, "skills", e.Name)
+			if e.Status == "candidate" {
+				b.legacy[e.Path] = filepath.Join(b.LegacyRoots.Source, "skills", e.Name)
+				b.legacyStatus[e.Path] = e.Status
+			}
 		}
 	}
 	return nil

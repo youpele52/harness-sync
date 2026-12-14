@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -63,21 +62,19 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("harness-sync", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() {
-		fmt.Fprintln(flags.Output(), "Usage: hs inventory [--source-root DIR] [--report]")
-		fmt.Fprintln(flags.Output(), "       harness-sync --status --inspect-target HARNESS --target-root DIR [--report]")
-		fmt.Fprintln(flags.Output(), "       harness-sync legacy-inspect --source-root DIR --home DIR [--json]")
-		fmt.Fprintln(flags.Output(), "       harness-sync detect [--json]")
-		fmt.Fprintln(flags.Output(), "       hs source show | set HARNESS | reset [--json] [--state-dir DIR]")
-		fmt.Fprintln(flags.Output(), "       harness-sync version [--json]")
-		fmt.Fprintln(flags.Output(), "Detect reports unverified candidates only; it does not establish installation or capabilities.")
-		fmt.Fprintln(flags.Output(), "Inspect source inventories. Opt-in target inspections check only existing directories, cover a restricted target subset, and cannot authorize apply.")
-		fmt.Fprintln(flags.Output(), "Reads directory skills and Markdown agents with restricted frontmatter; OpenCode also previews limited V1- or V2-shaped inline agents from one unambiguous JSON or JSONC config.")
-		flags.PrintDefaults()
+		printOptions(flags, `Usage: hs inventory [options]
+  hs inventory --source HARNESS
+  hs inventory --render-target HARNESS
+  hs --status --inspect-target HARNESS --target-root DIR
+
+Read-only diagnostics. For a sync preview use hs --dry-run.`)
 	}
 	dryRun := flags.Bool("dry-run", false, "preview source inventory without writing")
 	status := flags.Bool("status", false, "show restricted target status without writing; not overall sync health")
 	root := flags.String("source-root", "", "selected source directory (defaults depend on the selected source)")
-	machine := flags.Bool("report", false, "emit a versioned JSON source inventory report")
+	machine := flags.Bool("report", false, "alias for --json")
+	flags.BoolVar(machine, "json", false, "emit JSON")
+	verbose := flags.Bool("verbose", false, "include source warnings, rendered profiles and detailed checks")
 	renderTarget := flags.String("render-target", "", "illustrate agent rendering for another harness; not a target plan or permission verification")
 	stateDir := flags.String("state-dir", "", "absolute tool-state directory (read-only)")
 	sourceOverride := flags.String("source", "", "one-run source override (all non-OpenCode inventories are restricted subsets)")
@@ -88,21 +85,18 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	flags.Var(&inspectTargets, "inspect-target", "restricted target inspection; repeat for multiple targets (not an apply plan)")
 	targetRoot := flags.String("target-root", "", "absolute existing target config root for one --inspect-target")
 	var targetRoots rootOverrides
-	flags.Var(&targetRoots, "target-root-for", "repeat HARNESS=ABSOLUTE_DIR to select roots for multiple targets")
+	flags.Var(&targetRoots, "target-root-for", "override a destination config root (repeatable)")
 	targetSkillRoot := flags.String("target-skills-root", "", "absolute existing Codex skill root override for --inspect-target codex")
 	prune := flags.Bool("prune", false, "include record-matching stale candidates in restricted inspection only; never deletes")
-	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
+	if code, done := parseOptions(flags, args, stdout); done {
+		return code
 	}
 	targets, targetErr := resolveTargetSpecs(inspectTargets, *targetRoot, targetRoots, *targetSkillRoot)
 	if targetErr != nil {
 		fmt.Fprintln(stderr, targetErr)
 		return 2
 	}
-	if *dryRun == *status || flags.NArg() != 0 || (*status && len(inspectTargets) == 0) || (*preparePi && !*previewPiFlag && !inspectTargets.contains("pi")) || (*piRoot != "" && !*previewPiFlag) || (*previewPiFlag && (*renderTarget != "" || len(inspectTargets) != 0)) || (len(inspectTargets) == 0 && *prune) || (len(inspectTargets) != 0 && *renderTarget != "") {
+	if *dryRun == *status || (*status && len(inspectTargets) == 0) || (*preparePi && !*previewPiFlag && !inspectTargets.contains("pi")) || (*piRoot != "" && !*previewPiFlag) || (*previewPiFlag && (*renderTarget != "" || len(inspectTargets) != 0)) || (len(inspectTargets) == 0 && *prune) || (len(inspectTargets) != 0 && *renderTarget != "") {
 		flags.Usage()
 		return 2
 	}
@@ -118,7 +112,13 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	}
 	var selected string
 	if err == nil {
-		selected, err = state.ResolveSource(preference, *sourceOverride)
+		// Legacy, non-writing OpenCode inventory diagnostics retain their own
+		// default format. Sync and source selection never infer a preference.
+		if preference.Source == "" && *sourceOverride == "" {
+			selected = "opencode"
+		} else {
+			selected, err = state.ResolveSource(preference, *sourceOverride)
+		}
 	}
 	if err == nil {
 		err = inspectSelected(&r, selected, inventoryOptions{Root: *root, RenderTarget: *renderTarget, PreviewPi: *previewPiFlag, PreparePi: *preparePi, PiRoot: *piRoot, Targets: targets, StateRoot: stateRoot, Prune: *prune, Status: *status})
@@ -137,89 +137,20 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		err = encoder.Encode(r)
 	} else if err != nil && r.PiPreview != nil && r.Canonical != nil {
 		message := err
-		err = printPreview(stdout, r)
+		err = printInventory(stdout, r, *verbose)
 		if err == nil {
 			_, err = fmt.Fprintln(stderr, message)
 		}
 	} else if err != nil {
 		_, err = fmt.Fprintln(stderr, err)
 	} else {
-		err = printPreview(stdout, r)
+		err = printInventory(stdout, r, *verbose)
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 3
 	}
 	return r.ExitCode
-}
-
-func printPreview(out io.Writer, r preview) error {
-	if r.CodexSource != nil {
-		return printMarkdownAndInspection(out, r, "Codex", r.CodexSource.Inventory)
-	}
-	if r.NativeSource != nil {
-		return printMarkdownAndInspection(out, r, r.NativeSource.Harness, r.NativeSource.Inventory)
-	}
-	if r.Claude != nil {
-		return printMarkdownAndInspection(out, r, "Claude Code", *r.Claude)
-	}
-	if r.PiSource != nil {
-		if err := printMarkdownAndInspection(out, r, "Pi", r.PiSource.Inventory); err != nil {
-			return err
-		}
-		_, err := fmt.Fprintln(out, "Pi extension:", r.PiSource.Extension.Message)
-		return err
-	}
-	scope := "targets not inspected"
-	if r.TargetInspection != nil {
-		scope = "restricted target inspection follows"
-	}
-	if _, err := fmt.Fprintf(out, "OpenCode source inventory (%s): %s\nSkills: %v\nAgents: %v\nPortable skills: %v\n", scope, r.Root, r.Canonical.Skills, r.Canonical.Agents, r.Portability.Shared); err != nil {
-		return err
-	}
-	for _, issue := range r.Canonical.Skipped {
-		if _, err := fmt.Fprintf(out, "Skipped %s: %s\n", issue.Path, issue.Reason); err != nil {
-			return err
-		}
-	}
-	for _, warning := range r.SourceWarnings {
-		if _, err := fmt.Fprintln(out, "Warning:", warning); err != nil {
-			return err
-		}
-	}
-	if err := printRendered(out, r); err != nil {
-		return err
-	}
-	if r.Status != "" {
-		if _, err := fmt.Fprintf(out, "Restricted status: %s\n", r.Status); err != nil {
-			return err
-		}
-	}
-	if err := printTargetInspection(out, r.TargetInspection); err != nil {
-		return err
-	}
-	if r.PiPreview != nil {
-		p := r.PiPreview
-		if _, err := fmt.Fprintf(out, "Pi illustration: %s\nPortable skills: %v\nSkill exposure: %s\nAgent definitions: %s at %s\n%s\nSettings illustration: %s at %s (%q → %q)\nUntouched skill entries: %v; other fields: %v\n%s\n%s\n", p.Scope, p.PortableSkills, p.ExposureStatus, p.Agents.Status, p.Agents.Destination, p.Agents.Reason, p.Settings.Action, p.Settings.Path, p.Settings.Before, p.Settings.After, p.Settings.UntouchedSkillEntries, p.Settings.UntouchedFields, p.Settings.Reason, p.Warning); err != nil {
-			return err
-		}
-		for _, guidance := range p.Agents.SetupGuidance {
-			if _, err := fmt.Fprintln(out, "Pi setup guidance:", guidance); err != nil {
-				return err
-			}
-		}
-	}
-	for _, exclusion := range r.Portability.Excluded {
-		if _, err := fmt.Fprintf(out, "Excluded %s: %s\n", exclusion.Name, exclusion.Reason); err != nil {
-			return err
-		}
-	}
-	for _, warning := range r.Portability.Warnings {
-		if _, err := fmt.Fprintln(out, "Warning:", warning); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func resolveRoot(explicit string) (string, error) {

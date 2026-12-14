@@ -8,7 +8,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
+	"harness-sync/internal/prompt"
 	"harness-sync/internal/state"
 	"harness-sync/internal/syncer"
 )
@@ -28,49 +30,63 @@ func preferenceDir(explicit string) (string, error) {
 }
 
 func source(args []string, stdout, stderr io.Writer) int {
-	const usage = "Usage: hs source show | set HARNESS | reset [--json] [--state-dir DIR]"
+	return sourceCommand(args, stdout, stderr, prompt.Terminal(stdout))
+}
+
+func sourceCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
+	const usage = "Usage: hs source show | set [HARNESS] | reset [--json] [--state-dir DIR]"
+	flags := flag.NewFlagSet("source", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() { printOptions(flags, usage) }
+	machine := flags.Bool("json", false, "emit JSON")
+	dir := flags.String("state-dir", "", "absolute tool-state directory (default: user config directory/harness-sync)")
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Fprintln(stdout, usage)
+		flags.SetOutput(stdout)
+		flags.Usage()
 		return 0
 	}
 	if len(args) == 0 || (args[0] != "show" && args[0] != "set" && args[0] != "reset") {
-		fmt.Fprintln(stderr, usage)
+		flags.Usage()
 		return 2
 	}
 	action := args[0]
 	args = args[1:]
-	selected := "opencode"
-	if action == "set" {
-		if len(args) == 0 {
-			fmt.Fprintln(stderr, usage)
-			return 2
-		}
+	selected := ""
+	if action == "set" && len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		selected = args[0]
 		args = args[1:]
 	}
-	flags := flag.NewFlagSet("source "+action, flag.ContinueOnError)
-	flags.SetOutput(stderr)
-	machine := flags.Bool("json", false, "emit versioned JSON")
-	dir := flags.String("state-dir", "", "absolute tool-state directory (default: user config directory/harness-sync)")
-	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
-	}
-	if flags.NArg() != 0 {
-		flags.Usage()
-		return 2
+	if code, done := parseOptions(flags, args, stdout); done {
+		return code
 	}
 	root, err := preferenceDir(*dir)
 	var preference state.Preference
-	if err == nil && action != "show" {
-		preference, err = state.NewPreference(selected)
-		if err == nil {
-			err = syncer.SetSource(root, preference)
-		}
-	} else if err == nil {
+	if err == nil {
 		preference, err = state.ReadPreference(root)
+	}
+	if err == nil && action == "reset" {
+		err = syncer.ResetSource(root)
+		preference = state.Preference{Version: 1}
+	}
+	if err == nil && action == "set" {
+		previous := preference
+		if selected == "" {
+			if *machine || ui == nil {
+				err = fmt.Errorf("provide a harness: hs source set HARNESS")
+			} else {
+				selected, err = pickSource(ui, stdout, root, preference.Source, false)
+			}
+		}
+		if errors.Is(err, prompt.ErrCanceled) {
+			fmt.Fprintln(stdout, "Canceled.")
+			return 130
+		}
+		if err == nil {
+			preference, err = state.NewPreference(selected)
+		}
+		if err == nil {
+			err = syncer.SetSourceIfCurrent(root, preference, previous)
+		}
 	}
 	result := struct {
 		FormatVersion int      `json:"format_version"`
@@ -90,8 +106,10 @@ func source(args []string, stdout, stderr io.Writer) int {
 		outputErr = enc.Encode(result)
 	} else if err != nil {
 		_, outputErr = fmt.Fprintln(stderr, err)
+	} else if preference.Source == "" {
+		_, outputErr = fmt.Fprintln(stdout, "Default source: Not configured")
 	} else {
-		_, outputErr = fmt.Fprintln(stdout, preference.Source)
+		_, outputErr = fmt.Fprintln(stdout, "Default source:", harnessName(preference.Source))
 	}
 	if outputErr != nil {
 		fmt.Fprintln(stderr, outputErr)

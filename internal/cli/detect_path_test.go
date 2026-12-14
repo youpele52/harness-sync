@@ -45,7 +45,7 @@ func TestDetectDoesNotLaunchPathCandidate(t *testing.T) {
 		t.Fatalf("PATH candidate was treated as installation verification: %+v", report.Harnesses[0])
 	}
 	out.Reset()
-	if code := Run([]string{"detect"}, &out, &stderr); code != 0 || !strings.Contains(out.String(), "installation verification: not_checked") || !strings.Contains(out.String(), "source not_checked; target not_checked") {
+	if code := Run([]string{"detect", "--verbose"}, &out, &stderr); code != 0 || !strings.Contains(out.String(), "Installation: not_checked") || !strings.Contains(out.String(), "source not_checked, target not_checked") {
 		t.Fatalf("human evidence exit %d: %s %s", code, &out, &stderr)
 	}
 	if _, err := os.Lstat(marker); !os.IsNotExist(err) {

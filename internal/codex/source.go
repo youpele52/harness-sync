@@ -20,6 +20,9 @@ type SourceInventory struct {
 // TOML syntax is parsed, but native field semantics and supporting assets are
 // not verified. This limited inspection does not authorize source promotion.
 func InspectSource(home, configRoot string) (SourceInventory, error) {
+	return InspectFiltered(home, configRoot, nil)
+}
+func InspectFiltered(home, configRoot string, skip mdsource.SkipManaged) (SourceInventory, error) {
 	if !filepath.IsAbs(home) || !filepath.IsAbs(configRoot) {
 		return SourceInventory{}, fmt.Errorf("Codex roots must be absolute")
 	}
@@ -46,13 +49,13 @@ func InspectSource(home, configRoot string) (SourceInventory, error) {
 	} else if err != nil {
 		return SourceInventory{}, err
 	} else {
-		inventory, err = mdsource.Inspect(base, mdsource.Options{})
+		inventory, err = mdsource.Inspect(base, mdsource.Options{Skip: skip})
 		if err != nil {
 			return SourceInventory{}, err
 		}
 	}
 	inventory.Warnings = append(inventory.Warnings, "TOML syntax is parsed; Codex native field semantics, discovery, and source promotion are not verified")
-	documents, issues, err := readAgents(root)
+	documents, issues, err := readAgents(root, skip)
 	if err != nil {
 		return SourceInventory{}, err
 	}

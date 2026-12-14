@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"harness-sync/internal/mdsource"
 	"harness-sync/internal/model"
 )
 
@@ -36,6 +37,9 @@ func InspectRenderedMany(root string, hasBinary func(string) bool, targets []str
 	if len(targets) == 0 {
 		return Inventory{}, Portability{}, nil, fmt.Errorf("at least one render target is required")
 	}
+	return InspectFiltered(root, hasBinary, targets, nil)
+}
+func InspectFiltered(root string, hasBinary func(string) bool, targets []string, skip mdsource.SkipManaged) (Inventory, Portability, []RenderedTarget, error) {
 	ordered := append([]string{}, targets...)
 	sort.Strings(ordered)
 	results := make([]RenderedTarget, 0, len(ordered))
@@ -48,7 +52,7 @@ func InspectRenderedMany(root string, hasBinary func(string) bool, targets []str
 		}
 		results = append(results, RenderedTarget{Target: target, Agents: []RenderedAgent{}})
 	}
-	inventory, portability, err := inspect(root, hasBinary, func(agents []document) error {
+	inventory, portability, err := inspect(root, hasBinary, skip, func(agents []document) error {
 		names := names(agents)
 		for _, agent := range agents {
 			for i := range results {

@@ -13,14 +13,14 @@ type Preference struct {
 	Source  string `json:"source"`
 }
 
-// ParsePreference treats only an explicitly absent file as the default; an
+// ParsePreference treats only an explicitly absent file as unset; an
 // invalid or unreadable configured preference must never silently fall back.
 func ParsePreference(data []byte, absent bool) (Preference, error) {
 	if absent {
 		if len(data) != 0 {
 			return Preference{}, fmt.Errorf("absent preference cannot contain data")
 		}
-		return Preference{Version: 1, Source: "opencode"}, nil
+		return Preference{Version: 1}, nil
 	}
 	if err := uniqueJSON(data); err != nil {
 		return Preference{}, fmt.Errorf("invalid source preference: %w", err)
@@ -42,7 +42,7 @@ func ParsePreference(data []byte, absent bool) (Preference, error) {
 }
 
 // NewPreference constructs a preference without changing ownership or writing
-// state. Reset is represented by selecting opencode explicitly.
+// state. An absent preference is distinct from an explicit selection.
 func NewPreference(source string) (Preference, error) {
 	if !knownSource(source) {
 		return Preference{}, fmt.Errorf("unknown source %q", source)
@@ -64,14 +64,17 @@ func EncodePreference(preference Preference) ([]byte, error) {
 
 // ResolveSource selects a one-run override without modifying the preference.
 func ResolveSource(preference Preference, override string) (string, error) {
-	if preference.Version != 1 || !knownSource(preference.Source) {
+	if preference.Version != 1 || preference.Source != "" && !knownSource(preference.Source) {
 		return "", fmt.Errorf("invalid source preference")
 	}
-	if override == "" {
-		return preference.Source, nil
+	if override != "" {
+		if !knownSource(override) {
+			return "", fmt.Errorf("unknown source %q", override)
+		}
+		return override, nil
 	}
-	if !knownSource(override) {
-		return "", fmt.Errorf("unknown source %q", override)
+	if preference.Source == "" {
+		return "", fmt.Errorf("no default source; run hs interactively, use hs source set HARNESS, or pass --source HARNESS")
 	}
-	return override, nil
+	return preference.Source, nil
 }

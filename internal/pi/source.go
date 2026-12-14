@@ -23,12 +23,15 @@ type SourceInventory struct {
 // skipped without reading them. It neither launches Pi nor authorizes source
 // promotion, and does not infer that settings entries are independently owned.
 func InspectSource(rootPath string) (SourceInventory, error) {
+	return InspectFiltered(rootPath, nil)
+}
+func InspectFiltered(rootPath string, skip mdsource.SkipManaged) (SourceInventory, error) {
 	home, err := os.UserHomeDir()
 	if err != nil || !filepath.IsAbs(home) {
 		return SourceInventory{}, fmt.Errorf("Pi shared user skill root cannot be resolved")
 	}
 	sharedSkillRoot := filepath.Join(home, ".agents", "skills")
-	inventory, err := mdsource.Inspect(rootPath, mdsource.Options{})
+	inventory, err := mdsource.Inspect(rootPath, mdsource.Options{Skip: skip})
 	if err != nil {
 		return SourceInventory{}, err
 	}
