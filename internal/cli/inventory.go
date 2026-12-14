@@ -1,0 +1,221 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+
+	"harness-sync/internal/claude"
+	"harness-sync/internal/codex"
+	"harness-sync/internal/inspection"
+	"harness-sync/internal/mdsource"
+	"harness-sync/internal/model"
+	"harness-sync/internal/native"
+	"harness-sync/internal/opencode"
+	"harness-sync/internal/pi"
+)
+
+type inventoryOptions struct {
+	SyncInput    *inspection.Request
+	Root         string
+	RenderTarget string
+	PreviewPi    bool
+	PreparePi    bool
+	PiRoot       string
+	Targets      []targetSpec
+	StateRoot    string
+	Prune        bool
+	Status       bool
+}
+
+func inspectSelected(r *preview, selected string, options inventoryOptions) error {
+	r.Source = selected
+	if selected == "opencode" {
+		r.SourceWarnings = append(r.SourceWarnings, "canonical plural skill and Markdown agent directories and limited V1- or V2-shaped inline agents are inspected; other configured, compatible and project discovery surfaces are not inspected and source promotion is unverified")
+	}
+	targets := options.Targets
+	request := inspection.Request{Source: selected, State: options.StateRoot, Targets: targets, Prune: options.Prune, Status: options.Status, PreparePi: options.PreparePi}
+	var renderers []string
+	for _, spec := range targets {
+		if spec.Name == selected {
+			return fmt.Errorf("source cannot target itself")
+		}
+		if spec.Name != "pi" || options.PreparePi {
+			renderers = append(renderers, inspection.Renderer(spec.Name))
+		}
+	}
+	if options.RenderTarget != "" {
+		renderers = append(renderers, options.RenderTarget)
+	}
+	sort.Strings(renderers)
+	if selected != "opencode" {
+		if err := checkNonOpenCodeRender(options, selected); err != nil {
+			return err
+		}
+	}
+	var docs mdsource.Inventory
+	var label string
+	var err error
+	switch selected {
+	case "opencode":
+		root, err := resolveRoot(options.Root)
+		if err != nil {
+			return err
+		}
+		r.Root = root
+		hasBinary := func(bin string) bool { _, err := exec.LookPath(bin); return err == nil }
+		var inventory opencode.Inventory
+		var portability opencode.Portability
+		if len(renderers) == 0 {
+			inventory, portability, err = opencode.Inspect(root, hasBinary)
+		} else {
+			inventory, portability, request.Rendered, err = opencode.InspectRenderedMany(root, hasBinary, renderers)
+		}
+		if err != nil {
+			return err
+		}
+		r.Canonical, r.Portability = &inventory, &portability
+		request.Agents, request.Issues = inventory.Agents, inventory.Skipped
+		if options.PreviewPi {
+			r.Scope = "source-inventory-and-pi-illustration"
+			r.PiPreview, err = previewPi(root, options.PiRoot, options.StateRoot, options.PreparePi, inventory, portability)
+			return err
+		}
+	case "pi":
+		r.Source, r.Scope = selected, "pi-source-inventory"
+		root, err := resolvePiRoot(options.Root)
+		if err != nil {
+			return err
+		}
+		r.Root = root
+		var inventory pi.SourceInventory
+		if options.SyncInput != nil && pi.InspectExtension(root).Status == "unverified" {
+			home, homeErr := os.UserHomeDir()
+			if homeErr != nil {
+				return homeErr
+			}
+			inventory.SharedSkillRoot = filepath.Join(home, ".agents", "skills")
+			inventory.Inventory, err = mdsource.Inspect(root, mdsource.Options{IncludeAgents: true, RequireAgentName: true})
+		} else {
+			inventory, err = pi.InspectSource(root)
+		}
+		if err != nil {
+			return err
+		}
+		inventory.Warnings = append(inventory.Warnings, markdownPortabilityWarning)
+		r.PiSource = &inventory
+		docs, label = inventory.Inventory, "Pi"
+		request.Roots = []string{root, inventory.SharedSkillRoot}
+	case "claude-code":
+		r.Source, r.Scope = selected, "claude-code-source-inventory"
+		root, err := resolveClaudeRoot(options.Root)
+		if err != nil {
+			return err
+		}
+		r.Root = root
+		inventory, err := claude.Inspect(root)
+		if err != nil {
+			return err
+		}
+		inventory.Warnings = append(inventory.Warnings, markdownPortabilityWarning)
+		r.Claude = &inventory
+		docs, label = inventory, "Claude Code"
+	case "codex":
+		r.Source, r.Scope = selected, "codex-source-inventory"
+		root, err := resolveCodexRoot(options.Root)
+		if err != nil {
+			return err
+		}
+		r.Root = root
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return err
+		}
+		inventory, err := codex.InspectSource(home, root)
+		if err != nil {
+			return err
+		}
+		inventory.Warnings = append(inventory.Warnings, markdownPortabilityWarning)
+		r.CodexSource = &inventory
+		docs, label = inventory.Inventory, "Codex"
+		request.Roots = []string{root, inventory.SkillRoot}
+		request.Skills = inventory.SkillRoot
+	case "cursor", "gemini", "copilot", "devin-local":
+		r.Source, r.Scope = selected, "native-source-inventory"
+		root, err := resolveNativeRoot(selected, options.Root)
+		if err != nil {
+			return err
+		}
+		r.Root = root
+		inventory, err := native.Inspect(selected, root)
+		if err != nil {
+			return err
+		}
+		inventory.Warnings = append(inventory.Warnings, markdownPortabilityWarning)
+		r.NativeSource = &inventory
+		docs, label = inventory.Inventory, selected
+	default:
+		return fmt.Errorf("source %q inspection is not implemented; no fallback was used", selected)
+	}
+	if selected != "opencode" {
+		portability := classifyMarkdownSkills(docs)
+		r.Portability = &portability
+		request.Agents, request.Issues = docs.Agents, docs.Issues
+		for _, target := range renderers {
+			agents, err := mdsource.RenderTarget(docs, label, target)
+			if err != nil {
+				return err
+			}
+			request.Rendered = append(request.Rendered, model.RenderedTarget{Target: target, Agents: agents})
+		}
+	}
+	if len(targets) > 1 {
+		r.RenderedTargets = request.Rendered
+		r.Scope = "restricted-multi-target-inspection"
+	} else if len(request.Rendered) == 1 {
+		r.RenderTarget = request.Rendered[0].Target
+		r.RenderedAgents = request.Rendered[0].Agents
+		r.Scope += "-and-render"
+	}
+	if len(targets) == 0 {
+		return nil
+	}
+	if len(targets) == 1 {
+		r.Scope = "restricted-target-inspection"
+	}
+	if len(request.Roots) == 0 {
+		request.Roots = []string{r.Root}
+	}
+	if request.Skills == "" {
+		request.Skills = filepath.Join(r.Root, "skills")
+	}
+	request.Portability = *r.Portability
+	if options.SyncInput != nil {
+		*options.SyncInput = request
+		return nil
+	}
+	r.TargetInspection, err = inspection.Inspect(request)
+	return err
+}
+
+func checkNonOpenCodeRender(options inventoryOptions, source string) error {
+	if options.PreviewPi {
+		return fmt.Errorf("Pi illustration currently requires an OpenCode source")
+	}
+	if options.RenderTarget == "" {
+		return nil
+	}
+	if !mdsource.SupportedRenderTarget(options.RenderTarget) {
+		return fmt.Errorf("unsupported illustrative target %q", options.RenderTarget)
+	}
+	target := options.RenderTarget
+	if target == "claude" {
+		target = "claude-code"
+	}
+	if target == source {
+		return fmt.Errorf("source cannot target itself")
+	}
+	return nil
+}

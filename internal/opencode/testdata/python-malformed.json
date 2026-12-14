@@ -1,0 +1,41 @@
+{
+  "bootstrap": null,
+  "bootstrap_requested": false,
+  "canonical": {
+    "agent_count": 0,
+    "agents": [],
+    "skill_count": 0,
+    "skills": []
+  },
+  "changed": false,
+  "codex_home": "<FIXTURE>/home/.codex",
+  "conflicts": [],
+  "dry_run": true,
+  "errors": [
+    "<FIXTURE>/source/agents/example-agent.md must start with a YAML frontmatter delimiter"
+  ],
+  "exit_code": 3,
+  "format_version": 1,
+  "healthy": false,
+  "home": "<FIXTURE>/home",
+  "mode": "dry-run",
+  "operations": [],
+  "pi_agent_dir": "<FIXTURE>/home/.pi/agent",
+  "pi_skill_path": {
+    "canonical": "~/.config/opencode/skills",
+    "status": "missing-settings"
+  },
+  "portability": {
+    "excluded": [],
+    "shared": [],
+    "warnings": []
+  },
+  "prune_requested": false,
+  "root": "<FIXTURE>/source",
+  "stale": [],
+  "status": "error",
+  "warnings": [
+    "Pi skill discovery is missing-settings; run --bootstrap to configure ~/.config/opencode/skills"
+  ],
+  "would_change": false
+}

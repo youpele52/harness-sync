@@ -1,0 +1,3 @@
+# Local runtime coordination and machine-specific inventory baselines.
+.claude/scheduled_tasks.lock
+/docs/baseline/python-live-*.json

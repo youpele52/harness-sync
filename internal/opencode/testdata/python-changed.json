@@ -1,0 +1,63 @@
+{
+  "bootstrap": null,
+  "bootstrap_requested": false,
+  "canonical": {
+    "agent_count": 1,
+    "agents": [
+      "example-agent"
+    ],
+    "skill_count": 1,
+    "skills": [
+      "example"
+    ]
+  },
+  "changed": false,
+  "codex_home": "<FIXTURE>/home/.codex",
+  "conflicts": [],
+  "dry_run": true,
+  "errors": [],
+  "exit_code": 0,
+  "format_version": 1,
+  "healthy": true,
+  "home": "<FIXTURE>/home",
+  "mode": "dry-run",
+  "operations": [
+    {
+      "action": "update-generated-adapter",
+      "path": "<FIXTURE>/source/.harness-sync/generated/claude/agents/example-agent.md"
+    },
+    {
+      "action": "update-generated-adapter",
+      "path": "<FIXTURE>/source/.harness-sync/generated/codex/agents/example-agent.toml"
+    },
+    {
+      "action": "update-generated-adapter",
+      "path": "<FIXTURE>/source/.harness-sync/generated/pi/agents/example-agent.md"
+    },
+    {
+      "action": "update-manifest",
+      "path": "<FIXTURE>/source/.harness-sync/manifest.json",
+      "reason": "record managed links and generated adapters"
+    }
+  ],
+  "pi_agent_dir": "<FIXTURE>/home/.pi/agent",
+  "pi_skill_path": {
+    "canonical": "~/.config/opencode/skills",
+    "status": "missing-settings"
+  },
+  "portability": {
+    "excluded": [],
+    "shared": [
+      "example"
+    ],
+    "warnings": []
+  },
+  "prune_requested": false,
+  "root": "<FIXTURE>/source",
+  "stale": [],
+  "status": "ok",
+  "warnings": [
+    "Pi skill discovery is missing-settings; run --bootstrap to configure ~/.config/opencode/skills"
+  ],
+  "would_change": true
+}

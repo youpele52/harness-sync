@@ -1,0 +1,159 @@
+{
+  "bootstrap": null,
+  "bootstrap_requested": false,
+  "canonical": {
+    "agent_count": 1,
+    "agents": [
+      "example-agent"
+    ],
+    "skill_count": 3,
+    "skills": [
+      "browser",
+      "example",
+      "prerequisite"
+    ]
+  },
+  "changed": false,
+  "codex_home": "<FIXTURE>/home/.codex",
+  "conflicts": [],
+  "dry_run": true,
+  "errors": [],
+  "exit_code": 0,
+  "format_version": 1,
+  "healthy": true,
+  "home": "<FIXTURE>/home",
+  "mode": "dry-run",
+  "operations": [
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/home/.claude/agents"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/home/.codex"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/home/.codex/agents"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/home/.codex/skills"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/home/.pi"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/home/.pi/agent"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/home/.pi/agent/agents"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/source/.harness-sync"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/source/.harness-sync/generated"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/source/.harness-sync/generated/claude"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/source/.harness-sync/generated/claude/agents"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/source/.harness-sync/generated/codex"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/source/.harness-sync/generated/codex/agents"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/source/.harness-sync/generated/pi"
+    },
+    {
+      "action": "create-directory",
+      "path": "<FIXTURE>/source/.harness-sync/generated/pi/agents"
+    },
+    {
+      "action": "create-generated-adapter",
+      "path": "<FIXTURE>/source/.harness-sync/generated/claude/agents/example-agent.md"
+    },
+    {
+      "action": "create-generated-adapter",
+      "path": "<FIXTURE>/source/.harness-sync/generated/codex/agents/example-agent.toml"
+    },
+    {
+      "action": "create-generated-adapter",
+      "path": "<FIXTURE>/source/.harness-sync/generated/pi/agents/example-agent.md"
+    },
+    {
+      "action": "create-link",
+      "path": "<FIXTURE>/home/.claude/agents/example-agent.md",
+      "target": "<FIXTURE>/source/.harness-sync/generated/claude/agents/example-agent.md"
+    },
+    {
+      "action": "create-link",
+      "path": "<FIXTURE>/home/.claude/skills/example",
+      "target": "<FIXTURE>/source/skills/example"
+    },
+    {
+      "action": "create-link",
+      "path": "<FIXTURE>/home/.codex/agents/example-agent.toml",
+      "target": "<FIXTURE>/source/.harness-sync/generated/codex/agents/example-agent.toml"
+    },
+    {
+      "action": "create-link",
+      "path": "<FIXTURE>/home/.codex/skills/example",
+      "target": "<FIXTURE>/source/skills/example"
+    },
+    {
+      "action": "create-link",
+      "path": "<FIXTURE>/home/.pi/agent/agents/example-agent.md",
+      "target": "<FIXTURE>/source/.harness-sync/generated/pi/agents/example-agent.md"
+    },
+    {
+      "action": "update-manifest",
+      "path": "<FIXTURE>/source/.harness-sync/manifest.json",
+      "reason": "record managed links and generated adapters"
+    }
+  ],
+  "pi_agent_dir": "<FIXTURE>/home/.pi/agent",
+  "pi_skill_path": {
+    "canonical": "~/.config/opencode/skills",
+    "status": "missing-settings"
+  },
+  "portability": {
+    "excluded": [
+      {
+        "name": "browser",
+        "reason": "requires OpenCode-only browser_* primitives"
+      },
+      {
+        "name": "prerequisite",
+        "reason": "documented prerequisite binaries unavailable: harness-sync-fixture-missing-binary"
+      }
+    ],
+    "shared": [
+      "example"
+    ],
+    "warnings": []
+  },
+  "prune_requested": false,
+  "root": "<FIXTURE>/source",
+  "stale": [],
+  "status": "ok",
+  "warnings": [
+    "Pi skill discovery is missing-settings; run --bootstrap to configure ~/.config/opencode/skills"
+  ],
+  "would_change": true
+}

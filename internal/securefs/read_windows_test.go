@@ -1,0 +1,45 @@
+//go:build windows
+
+package securefs
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestWindowsReadRegularRejectsReparseAndOversize(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "file"), []byte("content"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	file, err := OpenParentNoFollow(root, "file")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	data, err := file.ReadRegular(7)
+	if err != nil || string(data) != "content" {
+		t.Fatalf("data %q: %v", data, err)
+	}
+	if _, err := file.ReadRegular(6); err == nil {
+		t.Fatal("oversized input accepted")
+	}
+	if err := os.Symlink(filepath.Join(dir, "file"), filepath.Join(dir, "link")); err == nil {
+		link, err := OpenParentNoFollow(root, "link")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer link.Close()
+		if _, err := link.ReadRegular(0); err == nil {
+			t.Fatal("reparse point read as authored file")
+		}
+	} else {
+		t.Logf("symlink privilege unavailable; restricted setup only: %v", err)
+	}
+}

@@ -1,0 +1,13 @@
+# Practical sync status
+
+The [simplified plan](2026-11-28-harness-sync-go-rewrite-plan.md) replaces the earlier experiment as the default execution model. [Usage and migration](../../README.md) describe the public commands. The old transaction backend is not used to write targets.
+
+| Area          | Evidence and limits                                                                                                                                                                                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Executable    | Installed into a temporary Go bin directory. A bare `hs` discovered synthetic launchers, synced to temporary homes, repeated without writes, then reported clean status on macOS and Linux arm64.                                                                                             |
+| Adapter pairs | The Go CLI fixture exercises all 56 directed combinations of eight harnesses using explicit roots. It checks files, source preservation and repeat status. It uses a separate Codex skill directory and explicit Pi agent preparation where needed. It does not run the harness applications. |
+| Ownership     | Focused tests cover managed updates, retained stale entries, explicit prune, same-content foreign replacements, cross-target preflight, interrupted publication, state contention and Python migration.                                                                                       |
+| Platform      | macOS race tests and unprivileged Linux container fixtures passed. Windows amd64 cross-build and vet passed. The [native workflow](../../.github/workflows/native-sync.yml) includes all three operating systems. Windows runtime and actual application recognition remain unverified.       |
+| Pi            | Package management tests use a fake runner. No real extension was installed. Native recognition and desktop version support still need separate checks.                                                                                                                                       |
+
+The production writer uses a lock, a single pending marker, backups and one final manifest. It deliberately does not rely on the experimental journal, approval digests, or automatic recovery. See [filesystem limits](publication-evidence.md). No live cutover or release was performed.

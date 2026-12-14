@@ -1,0 +1,77 @@
+package state
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+)
+
+// Preference is stored independently of destination ownership and last apply.
+type Preference struct {
+	Version int    `json:"version"`
+	Source  string `json:"source"`
+}
+
+// ParsePreference treats only an explicitly absent file as the default; an
+// invalid or unreadable configured preference must never silently fall back.
+func ParsePreference(data []byte, absent bool) (Preference, error) {
+	if absent {
+		if len(data) != 0 {
+			return Preference{}, fmt.Errorf("absent preference cannot contain data")
+		}
+		return Preference{Version: 1, Source: "opencode"}, nil
+	}
+	if err := uniqueJSON(data); err != nil {
+		return Preference{}, fmt.Errorf("invalid source preference: %w", err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	var preference Preference
+	if err := decoder.Decode(&preference); err != nil {
+		return Preference{}, fmt.Errorf("invalid source preference: %w", err)
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		return Preference{}, fmt.Errorf("source preference contains trailing data")
+	}
+	if preference.Version != 1 || !knownSource(preference.Source) {
+		return Preference{}, fmt.Errorf("invalid source preference")
+	}
+	return preference, nil
+}
+
+// NewPreference constructs a preference without changing ownership or writing
+// state. Reset is represented by selecting opencode explicitly.
+func NewPreference(source string) (Preference, error) {
+	if !knownSource(source) {
+		return Preference{}, fmt.Errorf("unknown source %q", source)
+	}
+	return Preference{Version: 1, Source: source}, nil
+}
+
+// EncodePreference serializes a validated preference; it does not persist it.
+func EncodePreference(preference Preference) ([]byte, error) {
+	if preference.Version != 1 || !knownSource(preference.Source) {
+		return nil, fmt.Errorf("invalid source preference")
+	}
+	data, err := json.Marshal(preference)
+	if err != nil {
+		return nil, err
+	}
+	return append(data, '\n'), nil
+}
+
+// ResolveSource selects a one-run override without modifying the preference.
+func ResolveSource(preference Preference, override string) (string, error) {
+	if preference.Version != 1 || !knownSource(preference.Source) {
+		return "", fmt.Errorf("invalid source preference")
+	}
+	if override == "" {
+		return preference.Source, nil
+	}
+	if !knownSource(override) {
+		return "", fmt.Errorf("unknown source %q", override)
+	}
+	return override, nil
+}

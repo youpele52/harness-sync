@@ -1,0 +1,97 @@
+package opencode
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"harness-sync/internal/model"
+)
+
+func supportedRenderTarget(target string) bool {
+	switch target {
+	case "claude", "codex", "pi", "cursor", "gemini", "copilot", "devin-local":
+		return true
+	default:
+		return false
+	}
+}
+
+type RenderedAgent = model.RenderedAgent
+type RenderedTarget = model.RenderedTarget
+
+// InspectRendered inventories once and renders agents from the same in-memory
+// documents. It does not inspect destinations or authorize any writes.
+func InspectRendered(root string, hasBinary func(string) bool, target string) (Inventory, Portability, []RenderedAgent, error) {
+	inventory, portability, results, err := InspectRenderedMany(root, hasBinary, []string{target})
+	if err != nil {
+		return Inventory{}, Portability{}, nil, err
+	}
+	return inventory, portability, results[0].Agents, nil
+}
+
+// InspectRenderedMany reads source definitions once and renders requested
+// targets in deterministic order. It does not validate native recognition.
+func InspectRenderedMany(root string, hasBinary func(string) bool, targets []string) (Inventory, Portability, []RenderedTarget, error) {
+	if len(targets) == 0 {
+		return Inventory{}, Portability{}, nil, fmt.Errorf("at least one render target is required")
+	}
+	ordered := append([]string{}, targets...)
+	sort.Strings(ordered)
+	results := make([]RenderedTarget, 0, len(ordered))
+	for i, target := range ordered {
+		if !supportedRenderTarget(target) {
+			return Inventory{}, Portability{}, nil, fmt.Errorf("unsupported render target %q", target)
+		}
+		if i > 0 && ordered[i-1] == target {
+			return Inventory{}, Portability{}, nil, fmt.Errorf("duplicate render target %q", target)
+		}
+		results = append(results, RenderedTarget{Target: target, Agents: []RenderedAgent{}})
+	}
+	inventory, portability, err := inspect(root, hasBinary, func(agents []document) error {
+		names := names(agents)
+		for _, agent := range agents {
+			for i := range results {
+				target := results[i].Target
+				content, err := renderAdapter(agent, names, target)
+				if err != nil {
+					return fmt.Errorf("render %s for %s: %w", agent.name, target, err)
+				}
+				results[i].Agents = append(results[i].Agents, RenderedAgent{Name: agent.name, Content: content, Warnings: renderWarnings(agent, target)})
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return Inventory{}, Portability{}, nil, err
+	}
+	return inventory, portability, results, nil
+}
+
+func renderWarnings(agent document, target string) []string {
+	warnings := []string{"native recognition and effective permissions are not verified"}
+	if strings.Contains(agent.source, "%23agents.") {
+		warnings = append(warnings, "inline profile is interpreted as a V2-shaped candidate; native OpenCode major is not verified")
+	} else if strings.Contains(agent.source, "%23agent.") || strings.Contains(agent.source, "%23mode.") {
+		warnings = append(warnings, "inline profile is interpreted as a V1-shaped candidate; native OpenCode major is not verified")
+		if _, exists := agent.metadata["name"]; exists {
+			warnings = append(warnings, "V1 inline name is ignored in favor of the config key")
+		}
+	}
+	if target == "pi" {
+		warnings = append(warnings, "Pi extension loading and delegation are not verified")
+	}
+	if target == "cursor" {
+		warnings = append(warnings, "Cursor CLI does not load home-directory agents; editor recognition is not verified")
+	}
+	if target == "devin-local" {
+		warnings = append(warnings, "Devin Local Desktop recognition is not verified")
+	}
+	for key := range agent.metadata {
+		if key != "name" && key != "description" {
+			warnings = append(warnings, fmt.Sprintf("source field %q may not retain its native semantics", key))
+		}
+	}
+	sort.Strings(warnings)
+	return warnings
+}

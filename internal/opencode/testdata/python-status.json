@@ -1,0 +1,45 @@
+{
+  "bootstrap": null,
+  "bootstrap_requested": false,
+  "canonical": {
+    "agent_count": 1,
+    "agents": [
+      "example-agent"
+    ],
+    "skill_count": 1,
+    "skills": [
+      "example"
+    ]
+  },
+  "changed": false,
+  "codex_home": "<FIXTURE>/home/.codex",
+  "conflicts": [],
+  "dry_run": true,
+  "errors": [],
+  "exit_code": 0,
+  "format_version": 1,
+  "healthy": true,
+  "home": "<FIXTURE>/home",
+  "mode": "status",
+  "operations": [],
+  "pi_agent_dir": "<FIXTURE>/home/.pi/agent",
+  "pi_skill_path": {
+    "canonical": "~/.config/opencode/skills",
+    "status": "missing-settings"
+  },
+  "portability": {
+    "excluded": [],
+    "shared": [
+      "example"
+    ],
+    "warnings": []
+  },
+  "prune_requested": false,
+  "root": "<FIXTURE>/source",
+  "stale": [],
+  "status": "ok",
+  "warnings": [
+    "Pi skill discovery is missing-settings; run --bootstrap to configure ~/.config/opencode/skills"
+  ],
+  "would_change": false
+}

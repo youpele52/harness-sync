@@ -1,0 +1,77 @@
+{
+  "bootstrap": null,
+  "bootstrap_requested": false,
+  "canonical": {
+    "agent_count": 0,
+    "agents": [],
+    "skill_count": 0,
+    "skills": []
+  },
+  "changed": false,
+  "codex_home": "<FIXTURE>/home/.codex",
+  "conflicts": [],
+  "dry_run": true,
+  "errors": [],
+  "exit_code": 0,
+  "format_version": 1,
+  "healthy": false,
+  "home": "<FIXTURE>/home",
+  "mode": "dry-run",
+  "operations": [],
+  "pi_agent_dir": "<FIXTURE>/home/.pi/agent",
+  "pi_skill_path": {
+    "canonical": "~/.config/opencode/skills",
+    "status": "missing-settings"
+  },
+  "portability": {
+    "excluded": [],
+    "shared": [],
+    "warnings": []
+  },
+  "prune_requested": false,
+  "root": "<FIXTURE>/source",
+  "stale": [
+    {
+      "kind": "link",
+      "path": "<FIXTURE>/home/.claude/agents/example-agent.md",
+      "target": "<FIXTURE>/source/.harness-sync/generated/claude/agents/example-agent.md"
+    },
+    {
+      "kind": "link",
+      "path": "<FIXTURE>/home/.claude/skills/example",
+      "target": "<FIXTURE>/source/skills/example"
+    },
+    {
+      "kind": "link",
+      "path": "<FIXTURE>/home/.codex/agents/example-agent.toml",
+      "target": "<FIXTURE>/source/.harness-sync/generated/codex/agents/example-agent.toml"
+    },
+    {
+      "kind": "link",
+      "path": "<FIXTURE>/home/.codex/skills/example",
+      "target": "<FIXTURE>/source/skills/example"
+    },
+    {
+      "kind": "link",
+      "path": "<FIXTURE>/home/.pi/agent/agents/example-agent.md",
+      "target": "<FIXTURE>/source/.harness-sync/generated/pi/agents/example-agent.md"
+    },
+    {
+      "kind": "generated",
+      "path": "<FIXTURE>/source/.harness-sync/generated/claude/agents/example-agent.md"
+    },
+    {
+      "kind": "generated",
+      "path": "<FIXTURE>/source/.harness-sync/generated/codex/agents/example-agent.toml"
+    },
+    {
+      "kind": "generated",
+      "path": "<FIXTURE>/source/.harness-sync/generated/pi/agents/example-agent.md"
+    }
+  ],
+  "status": "drift",
+  "warnings": [
+    "Pi skill discovery is missing-settings; run --bootstrap to configure ~/.config/opencode/skills"
+  ],
+  "would_change": false
+}

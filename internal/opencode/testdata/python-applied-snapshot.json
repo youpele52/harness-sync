@@ -1,0 +1,111 @@
+{
+  "<FIXTURE>/home/.claude": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/home/.claude/agents": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/home/.claude/agents/example-agent.md": {
+    "kind": "link",
+    "mode": "0o755",
+    "target": "<FIXTURE>/source/.harness-sync/generated/claude/agents/example-agent.md"
+  },
+  "<FIXTURE>/home/.claude/skills": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/home/.claude/skills/example": {
+    "kind": "link",
+    "mode": "0o755",
+    "target": "<FIXTURE>/source/skills/example"
+  },
+  "<FIXTURE>/home/.codex": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/home/.codex/agents": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/home/.codex/agents/example-agent.toml": {
+    "kind": "link",
+    "mode": "0o755",
+    "target": "<FIXTURE>/source/.harness-sync/generated/codex/agents/example-agent.toml"
+  },
+  "<FIXTURE>/home/.codex/skills": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/home/.codex/skills/example": {
+    "kind": "link",
+    "mode": "0o755",
+    "target": "<FIXTURE>/source/skills/example"
+  },
+  "<FIXTURE>/home/.pi": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/home/.pi/agent": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/home/.pi/agent/agents": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/home/.pi/agent/agents/example-agent.md": {
+    "kind": "link",
+    "mode": "0o755",
+    "target": "<FIXTURE>/source/.harness-sync/generated/pi/agents/example-agent.md"
+  },
+  "<FIXTURE>/source/.harness-sync/generated": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/source/.harness-sync/generated/claude": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/source/.harness-sync/generated/claude/agents": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/source/.harness-sync/generated/claude/agents/example-agent.md": {
+    "content": "---\nname: example-agent\ndescription: \"Example agent\"\ntools: Read, Grep, Glob, Bash, Edit, Write\n---\n\n<!-- harness-sync:managed version=2 target=claude source=agents/example-agent.md -->\n\nFixture prompt.\n",
+    "kind": "file",
+    "mode": "0o644"
+  },
+  "<FIXTURE>/source/.harness-sync/generated/codex": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/source/.harness-sync/generated/codex/agents": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/source/.harness-sync/generated/codex/agents/example-agent.toml": {
+    "content": "# harness-sync:managed version=2 target=codex source=agents/example-agent.md\nname = \"example-agent\"\ndescription = \"Example agent\"\ndeveloper_instructions = \"Fixture prompt.\\n\\n## OpenCode compatibility context\\nCodex custom roles use developer_instructions for prompt context. OpenCode mode, tool permissions, and delegation metadata are represented here as guidance rather than unsupported Codex TOML fields.\\nSource OpenCode mode: `subagent`.\\nNormalized OpenCode tool intent (advisory): enabled: read, grep, find, ls, bash, edit, write; disabled: webfetch, websearch.\\n\"\n",
+    "kind": "file",
+    "mode": "0o644"
+  },
+  "<FIXTURE>/source/.harness-sync/generated/pi": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/source/.harness-sync/generated/pi/agents": {
+    "kind": "directory",
+    "mode": "0o755"
+  },
+  "<FIXTURE>/source/.harness-sync/generated/pi/agents/example-agent.md": {
+    "content": "---\nname: example-agent\ndescription: \"Example agent\"\ntools: read, grep, find, ls, bash, edit, write\nsystemPromptMode: replace\ninheritProjectContext: true\ninheritSkills: true\n---\n\n<!-- harness-sync:managed version=2 target=pi source=agents/example-agent.md -->\n\nFixture prompt.\n",
+    "kind": "file",
+    "mode": "0o644"
+  },
+  "<FIXTURE>/source/.harness-sync/manifest.json": {
+    "content": "{\n  \"codex_home\": \"<FIXTURE>/home/.codex\",\n  \"generated\": {\n    \"claude\": {\n      \"example-agent\": {\n        \"content_sha256\": \"6da27f2e1c8840695d7d2eb4773910c69a86d3cd8089f572aa5c7d3ce2d55dc6\",\n        \"path\": \"<FIXTURE>/source/.harness-sync/generated/claude/agents/example-agent.md\",\n        \"source\": \"agents/example-agent.md\",\n        \"source_sha256\": \"ecd5b823453da8d931eee254d30161541848caeb02d05508d9bca506cc99a2c8\"\n      }\n    },\n    \"codex\": {\n      \"example-agent\": {\n        \"content_sha256\": \"c427fd9d24503ceb60adb67aee9883b3b8b6b3ae13bd524a59027836806194a6\",\n        \"path\": \"<FIXTURE>/source/.harness-sync/generated/codex/agents/example-agent.toml\",\n        \"source\": \"agents/example-agent.md\",\n        \"source_sha256\": \"ecd5b823453da8d931eee254d30161541848caeb02d05508d9bca506cc99a2c8\"\n      }\n    },\n    \"pi\": {\n      \"example-agent\": {\n        \"content_sha256\": \"660d5807eec4c9950824d5422bdd9e5e808610fadb5a8fbd8f7349da959b8776\",\n        \"path\": \"<FIXTURE>/source/.harness-sync/generated/pi/agents/example-agent.md\",\n        \"source\": \"agents/example-agent.md\",\n        \"source_sha256\": \"ecd5b823453da8d931eee254d30161541848caeb02d05508d9bca506cc99a2c8\"\n      }\n    }\n  },\n  \"links\": {\n    \"claude_agents\": {\n      \"example-agent\": {\n        \"path\": \"<FIXTURE>/home/.claude/agents/example-agent.md\",\n        \"target\": \"<FIXTURE>/source/.harness-sync/generated/claude/agents/example-agent.md\"\n      }\n    },\n    \"claude_skills\": {\n      \"example\": {\n        \"path\": \"<FIXTURE>/home/.claude/skills/example\",\n        \"target\": \"<FIXTURE>/source/skills/example\"\n      }\n    },\n    \"codex_agents\": {\n      \"example-agent\": {\n        \"path\": \"<FIXTURE>/home/.codex/agents/example-agent.toml\",\n        \"target\": \"<FIXTURE>/source/.harness-sync/generated/codex/agents/example-agent.toml\"\n      }\n    },\n    \"codex_skills\": {\n      \"example\": {\n        \"path\": \"<FIXTURE>/home/.codex/skills/example\",\n        \"target\": \"<FIXTURE>/source/skills/example\"\n      }\n    },\n    \"pi_agents\": {\n      \"example-agent\": {\n        \"path\": \"<FIXTURE>/home/.pi/agent/agents/example-agent.md\",\n        \"target\": \"<FIXTURE>/source/.harness-sync/generated/pi/agents/example-agent.md\"\n      }\n    }\n  },\n  \"managed_by\": \"opencode-harness-sync\",\n  \"pi_agent_dir\": \"<FIXTURE>/home/.pi/agent\",\n  \"root\": \"<FIXTURE>/source\",\n  \"version\": 2\n}\n",
+    "kind": "file",
+    "mode": "0o644"
+  }
+}
