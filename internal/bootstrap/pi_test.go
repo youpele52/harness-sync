@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"harness-sync/internal/securefs"
 )
 
 type fakeRunner struct {
@@ -52,7 +54,10 @@ func makeRoots(t *testing.T) (string, string) {
 	if err := os.MkdirAll(root, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(backup, 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(backup), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := securefs.MkdirPrivate(backup); err != nil {
 		t.Fatal(err)
 	}
 	return root, backup

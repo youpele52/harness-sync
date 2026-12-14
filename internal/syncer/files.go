@@ -111,7 +111,7 @@ func readFile(path string) ([]byte, error) {
 }
 
 func writeNew(path string, data []byte) error {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	f, err := securefs.CreatePrivate(path)
 	if err != nil {
 		return err
 	}
@@ -163,7 +163,13 @@ func checkPending(root *os.Root) error {
 }
 
 func withLock(dir string, fn func(*os.Root, *state.MutationLock) error) (err error) {
-	if err = directory(dir, true); err != nil {
+	if err = directory(filepath.Dir(dir), true); err != nil {
+		return err
+	}
+	if err = securefs.MkdirPrivate(dir); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	if err = directory(dir, false); err != nil {
 		return err
 	}
 	root, err := securefs.OpenRoot(dir)

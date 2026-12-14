@@ -87,7 +87,7 @@ func run(o Options, r *Report) error {
 		if err = directory(filepath.Dir(backup), true); err != nil {
 			return err
 		}
-		if err = os.Mkdir(backup, 0700); err != nil {
+		if err = securefs.MkdirPrivate(backup); err != nil {
 			return err
 		}
 		r.Backup = backup

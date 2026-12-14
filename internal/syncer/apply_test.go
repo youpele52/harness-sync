@@ -9,6 +9,7 @@ import (
 
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/model"
+	"harness-sync/internal/securefs"
 	"harness-sync/internal/state"
 )
 
@@ -62,7 +63,7 @@ func TestFailureAfterPublishKeepsPreviousManifestAndBlocksNextRun(t *testing.T) 
 
 func TestStateLockAndForeignTargetProtectWholeRun(t *testing.T) {
 	o := optionsFixture(t)
-	if err := os.Mkdir(o.Input.State, 0700); err != nil {
+	if err := securefs.MkdirPrivate(o.Input.State); err != nil {
 		t.Fatal(err)
 	}
 	root, err := os.OpenRoot(o.Input.State)

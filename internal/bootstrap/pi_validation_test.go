@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"harness-sync/internal/securefs"
 )
 
 func TestPiValidatesAbsoluteExistingRootsBeforeCommands(t *testing.T) {
@@ -39,7 +41,10 @@ func TestPiRequiresBackupOutsidePiRoot(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "pi")
 	backup := filepath.Join(root, "backup")
-	if err := os.MkdirAll(backup, 0700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(backup), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := securefs.MkdirPrivate(backup); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pi(root, backup, &fakeRunner{}); err == nil || !strings.Contains(err.Error(), "outside the Pi root") {
