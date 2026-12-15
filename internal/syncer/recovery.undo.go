@@ -42,6 +42,13 @@ func inversePlan(stateDir string, run RecoveryRun) ([]inverseAction, error) {
 		if event.State == "staged" {
 			staged[i] = event
 		}
+		if event.State == "renamed" && staged[i].Path == event.Path && staged[i].Observed != nil && event.Observed != nil {
+			original := *staged[i].Observed
+			original.Object.Identity = event.Observed.Object.Identity
+			if sameEvidence(original, *event.Observed) {
+				staged[i] = event
+			}
+		}
 		if event.State == "observed" || event.State == "removed" || event.State == "displaced" {
 			latest[i] = event
 		}

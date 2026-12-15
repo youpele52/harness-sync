@@ -130,6 +130,7 @@ func (b *batch) perform(op plan.Intent) (plan.ObservedOutput, error) {
 	if err != nil {
 		return empty, err
 	}
+	stagedIdentity := prepared.Object.Identity
 	prepared.Object.Identity, err = publishedID()
 	if err != nil {
 		return empty, err
@@ -137,6 +138,13 @@ func (b *batch) perform(op plan.Intent) (plan.ObservedOutput, error) {
 	prepared.Object.Destination = path
 	if actual != prepared {
 		return empty, fmt.Errorf("published output does not match staged object")
+	}
+	// NTFS can change the creation time on rename. Only the pinned handle
+	// can authorize this identity transition before the final observation.
+	if prepared.Object.Identity != stagedIdentity {
+		if err = recordOperationEvent(b, op, ReceiptEvent{State: "renamed", Path: stage, Observed: &prepared}); err != nil {
+			return empty, err
+		}
 	}
 	// Keep the verified displacement as recovery evidence. Deleting it would
 	// require a conditional unlink primitive that is not enabled here.

@@ -23,7 +23,7 @@ jobs:
       - if: runner.os == 'Windows'
         run: go test -count=1 -run '^TestWindows(StateACL|PrivateState)' ./internal/securefs
       - run: go test -count=1 -run '^TestInstalledSync$' ./cmd/hs
-      - run: go test -count=1 -run '^Test(Sync|Skill|Rollback|Watch|Doctor|Validate|Diff)' ./internal/cli
+      - run: go test -count=1 -run '^Test(Sync|Skill|Rollback|Watch|Doctor|Validate|Diff|Update|GoUpdate)' ./internal/cli
       - run: go test -count=1 ./internal/skillcopy ./internal/bootstrap ./internal/syncer ./internal/prompt
       - if: runner.os == 'Windows'
         shell: pwsh

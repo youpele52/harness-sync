@@ -73,7 +73,7 @@ Preview the local code without installing it or writing to your harnesses:
 just dry-run
 ```
 
-Use `just` directly in the checkout. These recipes run the local code, not a previously installed binary. After installing with curl, use `hs` from any directory.
+Use `just` directly in the checkout. These recipes run local code; `just update` specifically targets the installed binary. After installing with curl, use `hs` from any directory.
 
 | Task                          | Development                        | Installed                          |
 | ----------------------------- | ---------------------------------- | ---------------------------------- |
@@ -93,10 +93,23 @@ Use `just` directly in the checkout. These recipes run the local code, not a pre
 | Clear the default             | `just source reset`                | `hs source reset`                  |
 | Inspect the source            | `just inventory`                   | `hs inventory`                     |
 | Preview an import             | `just import-from codex --dry-run` | `hs --import-from codex --dry-run` |
+| Check for an update           | `just update --check`              | `hs update --check`                |
+| Update the installed CLI      | `just update`                      | `hs update`                        |
+| Automatic release notices     | `just update --auto status`        | `hs update --auto status`          |
 | Show version                  | `just version`                     | `hs --version`                     |
 | Show help                     | `just help`                        | `hs --help`                        |
 
 **`just sync` can write files.** Use `just dry-run` first. Both versions use the same configuration by default. Pass options directly to the recipe, for example `just dry-run --source opencode --target claude-code`. Run `just --list` for all development commands.
+
+### Updating hs
+
+`hs update` targets the running executable. `just update` targets the installed `hs` on PATH (or a single installation in the Go or default local bin directory), **not** the temporary development executable. These commands are newer than v0.1.0. Use the checkout recipe to inspect an older installation. `hs skill update` only refreshes the operating skill.
+
+- **Go:** `hs update --check` verifies the installed Go package and checkout. `hs update` rebuilds from that checkout into the configured Go bin directory. It does not pull Git commits or change branches. Update your trusted checkout first. If it moved, pass `--source-dir /absolute/path/to/harness-sync`.
+- **Curl:** `hs update --check` compares a verified installation with the latest stable release metadata. If a newer version is available, `hs update` reports it and requests a [verified installer upgrade](#verified-upgrades); it does not yet download a replacement itself. A check never installs anything.
+- **Other methods:** use the original package manager. Unknown or changed executables are not automatically replaced.
+
+Verified curl builds check for new stable releases by default at most once per day after a successful interactive sync that made changes. The check requests only public release metadata, not binaries. It sends no inventory or local paths. There is no background job. Use `hs update --auto off`, `hs update --auto on` or `hs update --auto status` to control these notifications. Set `HS_NO_UPDATE_CHECK=1` to skip automatic checks for a process. Offline failures do not change sync results.
 
 ### Install from source with Go
 

@@ -84,6 +84,10 @@ legacy-inspect *args:
 import-from harness="" *args:
     @case "$1" in ""|-h|--help) just sync --help ;; *) just sync --import-from "$@" ;; esac
 
+# Check or update the installed hs, not the temporary go run executable.
+update *args:
+    @go run ./cmd/hs __update-installed "$@"
+
 # Show the local CLI version.
 version *args:
     @just sync version "$@"

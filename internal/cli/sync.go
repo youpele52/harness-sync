@@ -25,6 +25,8 @@ func Main(args []string, stdout, stderr io.Writer) int {
 func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "update", "__update-installed":
+			return updateCommand(args[1:], stdout, stderr, args[0] == "__update-installed")
 		case "__install-release":
 			return installRelease(args[1:], stdout, stderr)
 		case "watch":
@@ -74,6 +76,7 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
   hs --import-from NAME  Bring authored items into the saved default
   hs inventory --help    Source and restricted destination diagnostics
   hs legacy-inspect --source-root DIR --home DIR [--json]
+  hs update [--check]    Check or rebuild an installed hs
   hs version [--json]`)
 	}
 	fs.StringVar(&f.importFrom, "import-from", "", "copy independent definitions into the saved default")
@@ -130,6 +133,9 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 3
+	}
+	if f.ui != nil && len(args) == 0 && report.Status == "synced" && report.Exit == 0 {
+		releaseNotice(stderr)
 	}
 	return report.Exit
 }
