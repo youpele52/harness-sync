@@ -135,7 +135,7 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		return 3
 	}
 	if f.ui != nil && len(args) == 0 && report.Status == "synced" && report.Exit == 0 {
-		releaseNotice(stderr)
+		automaticUpdate(stderr)
 	}
 	return report.Exit
 }

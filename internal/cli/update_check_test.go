@@ -76,7 +76,7 @@ func TestUpdateNotifications(t *testing.T) {
 	if code := Main([]string{"update", "--auto", "off", "--check"}, &out, &out); code != 2 {
 		t.Fatal(code)
 	}
-	if _, err := syncer.ReleaseOrigin(filepath.Join(home, "bin", "not-hs")); err != nil {
+	if _, _, err := syncer.InstalledRelease(filepath.Join(home, "bin", "not-hs")); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -69,10 +69,10 @@ func updateCommand(args []string, out, stderr io.Writer, checkout bool) int {
 	fs := flag.NewFlagSet("update", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
-		printOptions(fs, "Usage: hs update [--check | --auto on|off|status] [--json]\nRebuild a Go installation or check a curl installation for stable releases.")
+		printOptions(fs, "Usage: hs update [--check | --auto on|off|status] [--json]\nRebuild from Go source or install a verified stable release.")
 	}
 	check := fs.Bool("check", false, "check the installation without changing it")
-	auto := fs.String("auto", "", "control daily stable release notifications")
+	auto := fs.String("auto", "", "control automatic stable updates for curl installs")
 	source := fs.String("source-dir", "", "trusted local checkout for Go installs")
 	machine := fs.Bool("json", false, "emit JSON")
 	if code, done := parseOptions(fs, args, out); done {
@@ -109,14 +109,14 @@ func updateCommand(args []string, out, stderr io.Writer, checkout bool) int {
 			if settings.Disabled {
 				result.Status = "off"
 			}
-			result.Detail = "Automatic release notifications for verified curl installs: " + result.Status + ". No unattended installation."
+			result.Detail = "Automatic updates for verified curl installs: " + result.Status + "."
 			return nil
 		}
 		path, err := installedPath(checkout)
 		if err != nil {
 			return err
 		}
-		current, err := syncer.ReleaseOrigin(path)
+		current, _, err := syncer.InstalledRelease(path)
 		if err != nil {
 			return err
 		}
@@ -144,14 +144,22 @@ func updateCommand(args []string, out, stderr io.Writer, checkout bool) int {
 		if err != nil {
 			return err
 		}
-		result.Latest = latest
+		result.Latest = latest.Tag
 		result.Status = "up_to_date"
 		result.Detail = "No newer stable release than " + current + "."
 		if available {
 			result.Status = "available"
-			result.Detail = fmt.Sprintf("%s → %s available. Use the verified upgrade instructions in the release README. No files changed.", current, latest)
+			result.Detail = fmt.Sprintf("%s → %s available.", current, latest.Tag)
 			if !*check {
-				result.Exit = 3
+				var log io.Writer = out
+				if *machine {
+					log = stderr
+				}
+				if err := applyRelease(ctx, nil, path, current, latest, log); err != nil {
+					return err
+				}
+				result.Status = "updated"
+				result.Detail = fmt.Sprintf("Installed %s (previously %s).", latest.Tag, current)
 			}
 		}
 		return nil

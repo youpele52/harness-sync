@@ -12,36 +12,36 @@ import (
 	"harness-sync/internal/state"
 )
 
-// ReleaseOrigin identifies installer-managed binaries without executing them.
+// InstalledRelease identifies installer-managed binaries without executing them.
 // A mismatched receipt must not fall through to a different install method.
-func ReleaseOrigin(path string) (string, error) {
+func InstalledRelease(path string) (string, string, error) {
 	if filepath.Base(path) != "hs" && filepath.Base(path) != "hs.exe" {
-		return "", nil
+		return "", "", nil
 	}
 	receipt := filepath.Join(filepath.Dir(path), ".hs-install", "receipt.json")
 	prior, err := observe(receipt, false)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	old, err := observeRelease(path)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if !prior.Exists {
 		if old.Exists && old.Object.ContentSHA256 == initialRelease[runtime.GOOS+"-"+runtime.GOARCH] {
-			return "v0.1.0", nil
+			return "v0.1.0", "", nil
 		}
-		return "", nil
+		return "", "", nil
 	}
 	var r installReceipt
 	data, err := readFile(receipt)
 	if err != nil || json.Unmarshal(data, &r) != nil || !filepath.IsAbs(r.StateDir) {
-		return "", fmt.Errorf("invalid installation receipt")
+		return "", "", fmt.Errorf("invalid installation receipt")
 	}
 	if err = checkInstalled(path, receipt, r.StateDir, r.Version, old, prior); err != nil {
-		return "", err
+		return "", "", err
 	}
-	return r.Version, nil
+	return r.Version, r.StateDir, nil
 }
 
 type NoticeSettings struct {

@@ -18,37 +18,46 @@ const latestMetadata = "https://api.github.com/repos/youpele52/harness-sync/rele
 
 var stableReleaseTag = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
-func checkRelease(ctx context.Context, transport http.RoundTripper, current string) (string, bool, error) {
+func checkRelease(ctx context.Context, transport http.RoundTripper, current string) (releaseMetadata, bool, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, latestMetadata, nil)
 	if err != nil {
-		return "", false, err
+		return releaseMetadata{}, false, err
 	}
 	req.Header.Set("User-Agent", "release-checker")
 	client := &http.Client{Transport: transport, Timeout: 6 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := client.Do(req)
 	if err != nil {
-		return "", false, err
+		return releaseMetadata{}, false, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return "", false, fmt.Errorf("release check returned HTTP %d", response.StatusCode)
+		return releaseMetadata{}, false, fmt.Errorf("release check returned HTTP %d", response.StatusCode)
 	}
-	var meta struct {
-		Tag        string `json:"tag_name"`
-		Draft      bool   `json:"draft"`
-		Prerelease bool   `json:"prerelease"`
-	}
+	var meta releaseMetadata
 	data, err := io.ReadAll(io.LimitReader(response.Body, (1<<20)+1))
 	if err != nil || len(data) > 1<<20 || json.Unmarshal(data, &meta) != nil || meta.Draft || meta.Prerelease || !stableReleaseTag.MatchString(meta.Tag) || !stableReleaseTag.MatchString(current) {
-		return "", false, fmt.Errorf("expected stable release metadata")
+		return releaseMetadata{}, false, fmt.Errorf("expected stable release metadata")
 	}
-	return meta.Tag, goversion.Compare("go"+meta.Tag[1:], "go"+current[1:]) > 0, nil
+	return meta, newerRelease(meta.Tag, current), nil
 }
 
-// Notices run only after successful interactive sync. No release assets are
-// downloaded and an offline check cannot turn a successful sync into a failure.
-func releaseNotice(out io.Writer) {
-	if Version == "dev" || os.Getenv("HS_NO_UPDATE_CHECK") != "" {
+func newerRelease(tag, current string) bool {
+	return stableReleaseTag.MatchString(tag) && stableReleaseTag.MatchString(current) && goversion.Compare("go"+tag[1:], "go"+current[1:]) > 0
+}
+
+// An offline check or a failed upgrade never changes the sync result.
+func automaticUpdate(out io.Writer) {
+	if Version == "dev" {
+		return
+	}
+	exe, err := os.Executable()
+	if err == nil {
+		runAutomaticUpdate(out, exe, Version, nil)
+	}
+}
+
+func runAutomaticUpdate(out io.Writer, exe, running string, transport http.RoundTripper) {
+	if os.Getenv("HS_NO_UPDATE_CHECK") != "" {
 		return
 	}
 	dir, err := preferenceDir("")
@@ -59,12 +68,8 @@ func releaseNotice(out io.Writer) {
 	if err != nil || settings.Disabled || time.Since(time.Unix(settings.LastAttempt, 0)) < 24*time.Hour {
 		return
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		return
-	}
-	current, err := syncer.ReleaseOrigin(exe)
-	if err != nil || current == "" || current != Version {
+	current, _, err := syncer.InstalledRelease(exe)
+	if err != nil || current == "" || current != running {
 		return
 	}
 	claimed, err := syncer.ChangeNotices(dir, nil)
@@ -73,8 +78,11 @@ func releaseNotice(out io.Writer) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 	defer cancel()
-	latest, newer, err := checkRelease(ctx, nil, current)
+	latest, newer, err := checkRelease(ctx, transport, current)
 	if err == nil && newer {
-		fmt.Fprintf(out, "Update available: %s → %s. Run hs update for details.\n", current, latest)
+		fmt.Fprintf(out, "Updating hs %s → %s…\n", current, latest.Tag)
+		if err := applyRelease(context.Background(), transport, exe, current, latest, out); err != nil {
+			fmt.Fprintf(out, "Automatic update failed: %v. Retry with hs update.\n", err)
+		}
 	}
 }
