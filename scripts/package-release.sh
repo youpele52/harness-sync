@@ -4,7 +4,7 @@ set -eu
 tag=${1:?provide vMAJOR.MINOR.PATCH}
 out=${2:?provide a new absolute output directory}
 case "$tag" in *[!0-9.v]*) echo 'Invalid version' >&2; exit 1 ;; esac
-printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || exit 1
+printf '%s\n' "$tag" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' || exit 1
 case "$out" in /*) ;; *) echo 'Output directory must be absolute.' >&2; exit 1 ;; esac
 mkdir "$out"
 for os in darwin linux windows; do
@@ -23,6 +23,7 @@ done
         shasum -a 256 hs-* > SHA256SUMS
     fi
 )
+test "$(wc -l < "$out/SHA256SUMS" | tr -d ' ')" = 6
 for installer in install.sh install.ps1; do
     awk -v tag="$tag" '
         NR == FNR { checksums["@" $2 "@"] = $1; next }

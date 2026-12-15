@@ -3,6 +3,7 @@ package syncer
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 )
 
 type Options struct {
+	Projection, Reviewed                     *Projection
 	ExcludedInputs                           map[string]bool
 	ImportInto                               string
 	ImportRoots                              []string
@@ -47,6 +49,7 @@ type Report struct {
 }
 
 type batch struct {
+	desired                 map[string]plan.DesiredOutput
 	imports, pendingImports map[string]state.ImportRecord
 	Options
 	report         *Report
@@ -67,6 +70,23 @@ type batch struct {
 
 func prepare(o Options, r *Report) (*batch, error) {
 	q := o.Input
+	registrations, err := BundlePaths(q.State)
+	if err != nil {
+		return nil, err
+	}
+	if !o.DryRun && !q.Status {
+		prior := o.Revalidate
+		o.Revalidate = func() error {
+			current, err := BundlePaths(q.State)
+			if err != nil || !maps.Equal(current, registrations) {
+				return fmt.Errorf("operating skill registrations changed")
+			}
+			if prior != nil {
+				return prior()
+			}
+			return nil
+		}
+	}
 	b := &batch{imports: map[string]state.ImportRecord{}, pendingImports: map[string]state.ImportRecord{}, Options: o, report: r, owned: map[string]state.OwnedEntry{}, payload: map[string][]byte{}, copies: map[string]string{}, legacy: map[string]string{}, legacyStatus: map[string]string{}, legacyEvidence: map[string]plan.ObservedOutput{}, observed: map[string]plan.ObservedOutput{}}
 	if len(q.Roots) == 0 || !filepath.IsAbs(q.State) || len(q.Targets) == 0 {
 		return nil, fmt.Errorf("no usable source or destinations")
@@ -136,11 +156,23 @@ func prepare(o Options, r *Report) (*batch, error) {
 			return nil, fmt.Errorf("%s: %w", t.Name, err)
 		}
 	}
+	for _, op := range r.Operations {
+		for protected := range registrations {
+			if key(protected) == key(op.Destination) {
+				return nil, fmt.Errorf("registered operating skill protected: %s", op.Destination)
+			}
+		}
+	}
 	sort.Strings(r.Warnings)
 	r.Warnings = slices.Compact(r.Warnings)
 	sort.Strings(r.Stale)
 	sort.Slice(r.Operations, func(i, j int) bool { return r.Operations[i].Destination < r.Operations[j].Destination })
 	sort.Slice(r.Conflicts, func(i, j int) bool { return r.Conflicts[i].Destination < r.Conflicts[j].Destination })
+	if b.Projection != nil || b.Reviewed != nil {
+		if err := b.project(); err != nil {
+			return nil, err
+		}
+	}
 	return b, nil
 }
 

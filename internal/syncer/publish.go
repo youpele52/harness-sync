@@ -39,14 +39,25 @@ func (b *batch) perform(op plan.Intent) (plan.ObservedOutput, error) {
 		return before, nil
 	}
 	if op.Action == "remove" {
-		if op.Kind == "copy" {
-			if err := skillcopy.Remove(path, before.Object.ContentSHA256); err != nil {
-				return empty, err
-			}
-		} else if err := os.Remove(path); err != nil {
+		quarantine := filepath.Join(b.report.Backup, "held-"+token())
+		if err := exclusive(path, quarantine); err != nil {
 			return empty, err
 		}
-		return empty, syncDir(dir)
+		moved, err := observe(quarantine, op.Kind == "copy")
+		if err != nil || !sameEvidence(moved, before) {
+			return empty, fmt.Errorf("removed destination displaced ambiguously; preserve %s", quarantine)
+		}
+		if err = syncDir(b.report.Backup); err != nil {
+			return empty, err
+		}
+		if err = recordDisplacement(b, op, quarantine); err != nil {
+			restore := exclusive(quarantine, path)
+			return empty, fmt.Errorf("cannot persist removal evidence: %w; restore %s: %v", err, quarantine, restore)
+		}
+		if err = syncDir(dir); err != nil {
+			return empty, err
+		}
+		return empty, nil
 	}
 	stage := filepath.Join(dir, ".hs-"+token())
 	var err error
@@ -75,23 +86,39 @@ func (b *batch) perform(op plan.Intent) (plan.ObservedOutput, error) {
 		return empty, err
 	}
 	defer release()
+	prepared.Object.Identity, err = publishedID()
+	if err != nil {
+		return empty, err
+	}
+	if err = recordOperationEvent(b, op, ReceiptEvent{State: "staged", Path: stage, Observed: &prepared}); err != nil {
+		return empty, fmt.Errorf("persist staged identity: %w", err)
+	}
 	if err = verify(); err != nil {
 		return empty, err
 	}
 	var old string
 	if !before.Exists {
 		err = exclusive(stage, path)
-	} else if op.Kind == "copy" {
-		old = filepath.Join(dir, ".hs-previous-"+token())
+	} else {
+		old = filepath.Join(b.report.Backup, "held-"+token())
 		if err = exclusive(path, old); err != nil {
 			return empty, err
 		}
+		moved, moveErr := observe(old, op.Kind == "copy")
+		if moveErr != nil || !sameEvidence(moved, before) {
+			return empty, fmt.Errorf("destination displacement is ambiguous; preserve %s", old)
+		}
+		if err = syncDir(b.report.Backup); err != nil {
+			return empty, err
+		}
+		if err = recordDisplacement(b, op, old); err != nil {
+			restore := exclusive(old, path)
+			return empty, fmt.Errorf("cannot persist displacement evidence: %w; restore %s: %v", err, old, restore)
+		}
 		if err = exclusive(stage, path); err != nil {
 			restore := exclusive(old, path)
-			return empty, fmt.Errorf("copy publication failed: %w; restore %s: %v", err, old, restore)
+			return empty, fmt.Errorf("publication failed: %w; restore %s: %v", err, old, restore)
 		}
-	} else {
-		err = os.Rename(stage, path)
 	}
 	if err != nil {
 		return empty, err
@@ -111,14 +138,7 @@ func (b *batch) perform(op plan.Intent) (plan.ObservedOutput, error) {
 	if actual != prepared {
 		return empty, fmt.Errorf("published output does not match staged object")
 	}
-	if old != "" {
-		moved, err := observe(old, true)
-		if err != nil || moved.Object.Identity != before.Object.Identity {
-			return empty, fmt.Errorf("old copy changed; inspect %s", old)
-		}
-		if err = skillcopy.Remove(old, before.Object.ContentSHA256); err != nil {
-			return empty, err
-		}
-	}
+	// Keep the verified displacement as recovery evidence. Deleting it would
+	// require a conditional unlink primitive that is not enabled here.
 	return actual, nil
 }

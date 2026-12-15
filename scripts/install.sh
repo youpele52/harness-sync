@@ -26,8 +26,15 @@ install_hs() (
     fi
     dir=${HS_INSTALL_DIR:-"$HOME/.local/bin"}
     case "$dir" in /*) ;; *) echo 'HS_INSTALL_DIR must be absolute.' >&2; exit 1 ;; esac
-    if [ -e "$dir/hs" ] || [ -L "$dir/hs" ]; then
-        echo "Refusing to overwrite $dir/hs. Move it aside or set HS_INSTALL_DIR." >&2
+    case "${HS_UPGRADE:-0}" in
+        0) ;;
+        1) if [ ! -f "$dir/hs" ] || [ -L "$dir/hs" ]; then
+               echo 'Upgrade requires an existing regular hs binary.' >&2; exit 1
+           fi ;;
+        *) echo 'HS_UPGRADE must be 0 or 1.' >&2; exit 1 ;;
+    esac
+    if [ "${HS_UPGRADE:-0}" = 0 ] && { [ -e "$dir/hs" ] || [ -L "$dir/hs" ]; }; then
+        echo "Refusing to overwrite $dir/hs. Use HS_UPGRADE=1 for a verified upgrade." >&2
         exit 1
     fi
     mkdir -p "$dir"
@@ -48,9 +55,8 @@ install_hs() (
         echo "SHA-256 mismatch for $asset. Nothing installed." >&2
         exit 1
     fi
-    chmod 755 "$tmp/hs"
-    ln "$tmp/hs" "$dir/hs"
-    printf 'Installed hs %s at %s/hs\n' "$tag" "$dir"
+    chmod 700 "$tmp/hs"
+    "$tmp/hs" __install-release "$dir" "$tag" "$expected"
     case ":$PATH:" in
         *":$dir:"*) ;;
         *) printf 'Add %s to PATH before running hs.\n' "$dir" ;;

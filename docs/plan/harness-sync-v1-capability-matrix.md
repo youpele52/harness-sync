@@ -2,6 +2,12 @@
 
 **Evidence reviewed:** 2026-11-28. **Status:** documentation baseline, not a tested support declaration. No harness was installed, launched, or modified for this review. All eight remain in scope. This historical evidence checklist does not block unrelated adapters. See the [simplified plan](2026-11-28-harness-sync-go-rewrite-plan.md) and [test status](implementation-status.md).
 
+## Native recognition checks for the development checkout
+
+Run `just doctor --deep` for non-launching verification guidance. File sync and actual recognition are independent. In a disposable account, use a unique test skill and agent with no external commands, inspect the real skill and agent pickers described below, refresh the definition and check that only the new version is listed. Repeat after restarting the application. Record application version, OS, profile, artifact type, listing method and result. Keep execution and permissions in separate columns; a list entry is not execution evidence. Do not incur model costs or use credentials without separate permission.
+
+On an isolated trusted runner, `HS_TEST_CLAUDE_SHA256` set to the independently verified launcher digest opts into `just test-native ./internal/cli -run '^TestDoctorClaudeNativeRecognition$'`. This syncs into a temporary profile and checks for the fixture in `claude agents`. No other native probe is implied. A skipped probe is not a pass. No tested native application claim is made by this change.
+
 ## Reading the matrix
 
 - **Documented R/W** means upstream recognizes a user-authored file at that scope: the adapter can plan to read independently authored inputs and write native outputs there. It does not mean a smoke test passed, that the product has a write API, or that every native field translates losslessly.

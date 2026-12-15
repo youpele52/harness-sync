@@ -1,0 +1,267 @@
+package cli
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"strings"
+
+	"harness-sync/internal/inspection"
+	"harness-sync/internal/plan"
+	"harness-sync/internal/state"
+	"harness-sync/internal/syncer"
+)
+
+type diagnosticFlags struct {
+	syncFlags
+	strict, deep, full, exitCode bool
+	skill, agent, claudeHash     string
+}
+
+type finding struct {
+	Code     string `json:"code"`
+	Severity string `json:"severity"`
+	Harness  string `json:"harness,omitempty"`
+	Item     string `json:"item,omitempty"`
+	Path     string `json:"path,omitempty"`
+	Message  string `json:"message"`
+	Remedy   string `json:"remedy,omitempty"`
+}
+type diagnostic struct {
+	syncer.Report
+	Command   string       `json:"command"`
+	Issues    []finding    `json:"issues"`
+	Harnesses []healthRow  `json:"harnesses,omitempty"`
+	Details   []fileChange `json:"details,omitempty"`
+	Skills    int          `json:"skills"`
+	Agents    int          `json:"agents"`
+	Unchanged []string     `json:"unchanged,omitempty"`
+}
+
+func diagnosticCommand(name string, args []string, out, stderr io.Writer) int {
+	var f diagnosticFlags
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() { printOptions(fs, "Usage: hs "+name+" [options]\nRead-only. No sync is applied.") }
+	f.scopeFlags(fs)
+	fs.BoolVar(&f.machine, "json", false, "emit JSON")
+	fs.BoolVar(&f.verbose, "verbose", false, "show all findings")
+	if name != "validate" {
+		fs.BoolVar(&f.copy, "copy-skills", false, "plan verified copies instead of new links")
+		fs.BoolVar(&f.prepare, "prepare-pi-agents", false, "include Pi agent definitions")
+		fs.BoolVar(&f.switchSource, "switch-source", false, "preview a switch of the managed source")
+	}
+	switch name {
+	case "validate":
+		fs.BoolVar(&f.strict, "strict", false, "fail on portability warnings")
+	case "doctor":
+		fs.StringVar(&f.claudeHash, "claude-sha256", "", "allow local claude agents listing only for this trusted executable digest (requires --deep)")
+		fs.BoolVar(&f.deep, "deep", false, "include available native recognition checks and manual steps")
+	case "diff":
+		fs.BoolVar(&f.full, "full", false, "include private text changes and asset hashes")
+		fs.BoolVar(&f.prune, "prune", false, "preview removal of verified stale items")
+		fs.BoolVar(&f.migrate, "migrate-python", false, "preview Python conversion")
+		fs.BoolVar(&f.exitCode, "exit-code", false, "exit 3 when differences exist")
+		fs.StringVar(&f.skill, "skill", "", "show only this skill")
+		fs.StringVar(&f.agent, "agent", "", "show only this agent")
+	}
+	if code, done := parseOptions(fs, args, out); done {
+		return code
+	}
+	if (f.claudeHash != "" && !f.deep) || f.agent != "" && f.skill != "" {
+		fs.Usage()
+		return 2
+	}
+	f.dry = true
+	f.workers = 4
+	f.projection = &syncer.Projection{}
+	d := diagnostic{Command: name, Issues: []finding{}, Report: syncer.Report{Mode: name, Version: 1, Status: "ok"}}
+	if err := d.inspect(f); err != nil {
+		d.problem("inspection", err.Error(), "Check your source, selected paths and state.")
+		d.Status = "error"
+	}
+	if d.Exit != 0 && d.Status == "ok" {
+		d.Status = "failed"
+	}
+	var err error
+	if f.machine {
+		err = json.NewEncoder(out).Encode(d)
+	} else {
+		err = d.print(out, f)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 3
+	}
+	return d.Exit
+}
+
+func (d *diagnostic) problem(code, message, remedy string) {
+	d.Issues = append(d.Issues, finding{Code: code, Severity: "error", Message: message, Remedy: remedy})
+	d.Exit = 3
+}
+
+func (d *diagnostic) inspect(f diagnosticFlags) error {
+	dir, err := preferenceDir(f.state)
+	if err != nil {
+		return err
+	}
+	if d.Command == "doctor" {
+		d.health(dir, f)
+	}
+	pref, err := state.ReadPreference(dir)
+	if err != nil {
+		return err
+	}
+	d.Source, err = state.ResolveSource(pref, f.source)
+	if err != nil {
+		return err
+	}
+	var q inspection.Request
+	if d.Command == "validate" {
+		var targets []inspection.Target
+		if len(f.targets) > 0 || len(f.named) > 0 || f.targetRoot != "" || f.skillRoot != "" {
+			targets, _, err = f.selectTargets(d.Source)
+			if err != nil {
+				return err
+			}
+		}
+		q, _, err = syncInventory(&preview{}, d.Source, inventoryOptions{Root: f.root, StateRoot: dir, Targets: targets, PreparePi: true})
+		if err != nil {
+			return err
+		}
+		for _, t := range targets {
+			d.Targets = append(d.Targets, t.Name)
+		}
+		d.validate(q, f.strict)
+	} else {
+		r, err := f.run()
+		if err != nil {
+			return err
+		}
+		oldExit := d.Exit
+		d.Report = r
+		d.Mode = d.Command
+		d.Exit = max(oldExit, r.Exit)
+		q = f.projection.Input
+		if d.Command == "doctor" {
+			if r.Status == "planned" || r.Status == "stale" || len(r.Stale) > 0 {
+				d.problem("drift", "Destination drift detected.", "Run hs diff to review.")
+			}
+			if len(d.Issues) > 0 && r.Status == "clean" {
+				d.Status = "review"
+			}
+			if d.Exit != 0 && r.Status == "clean" {
+				d.Status = "needs_attention"
+			}
+		} else {
+			d.filterDiff(f)
+			if f.exitCode && (len(d.Operations) > 0 || len(d.Stale) > 0 || d.SourceChanged) {
+				d.Exit = 3
+			}
+		}
+	}
+	d.Skills = len(q.Portability.Shared)
+	d.Agents = len(q.Agents)
+	return nil
+}
+
+func (d diagnostic) print(out io.Writer, f diagnosticFlags) error {
+	o := newOutput(out)
+	o.line("%s   %s", strings.ToUpper(d.Command[:1])+d.Command[1:], strings.ReplaceAll(d.Status, "_", " "))
+	if d.Source != "" {
+		o.line("Source: %s (%s, %s)", harnessName(d.Source), countLabel(d.Skills, "skill"), countLabel(d.Agents, "agent"))
+	}
+	for _, h := range d.Harnesses {
+		o.row(harnessName(h.Name), h.String())
+		if f.deep && h.Native != "" && h.Native != "unverified" {
+			o.line("    %s", h.Native)
+		}
+	}
+	if d.Command == "diff" && d.Status != "error" {
+		o.line("%s, %d unchanged. No files written.", countLabel(len(d.Operations), "change"), len(d.Unchanged))
+		if f.full {
+			o.line("Full diff may contain private content.")
+		}
+	}
+	if d.Command != "validate" {
+		o.changes(d.Report, f.verbose)
+	}
+	o.conflicts(d.Conflicts, f.verbose)
+	o.list("Stale at preflight", d.Stale, len(d.Stale))
+	o.list("Errors", d.Errors, len(d.Errors))
+	for _, detail := range d.Details {
+		o.section(o.path(detail.Path))
+		for _, line := range strings.Split(detail.Text, "\n") {
+			o.line("%s", line)
+		}
+	}
+	var findings []string
+	for _, issue := range d.Issues {
+		line := issue.Severity + ": "
+		for _, part := range []string{harnessName(issue.Harness), issue.Item, issue.Path} {
+			if part != "" {
+				line += part + ": "
+			}
+		}
+		line += issue.Message
+		if issue.Remedy != "" {
+			line += " " + issue.Remedy
+		}
+		findings = append(findings, line)
+	}
+	limit := len(findings)
+	if !f.verbose {
+		limit = min(limit, 8)
+	}
+	o.list("Findings", findings, limit)
+	o.notes(d.Warnings, f.verbose)
+	return o.flush(out)
+}
+
+func (d *diagnostic) validate(q inspection.Request, strict bool) {
+	if _, err := plan.SnapshotSkills(q.Skills, q.Portability.Shared); err != nil {
+		d.problem("assets", err.Error(), "Check the skill tree.")
+	} else {
+		d.validateAssets(q)
+	}
+	for _, issue := range q.Issues {
+		level := "error"
+		if issue.Path == q.Source && strings.HasSuffix(issue.Reason, "managed or linked definitions skipped") {
+			level = "info"
+		} else {
+			d.Exit = 3
+		}
+		d.Issues = append(d.Issues, finding{Code: "source", Severity: level, Path: issue.Path, Message: issue.Reason})
+	}
+	warn := func(h, name, text string) {
+		d.Issues = append(d.Issues, finding{Code: "portability", Severity: "warning", Harness: h, Item: name, Message: text})
+		if strict {
+			d.Exit = 3
+		}
+	}
+	for _, ex := range q.Portability.Excluded {
+		warn(q.Source, ex.Name, ex.Reason)
+	}
+	for _, msg := range q.Portability.Warnings {
+		warn(q.Source, "", msg)
+	}
+	for _, render := range q.Rendered {
+		for _, a := range render.Agents {
+			if err := validateRendered(render.Target, []byte(a.Content)); err != nil {
+				d.problem("render", fmt.Sprintf("%s/%s: %v", render.Target, a.Name, err), "Check the original definition.")
+			}
+			for _, msg := range a.Warnings {
+				if msg != "native recognition and effective permissions are not verified" {
+					warn(render.Target, a.Name, msg)
+				}
+			}
+		}
+	}
+	if d.Exit != 0 {
+		d.Status = "failed"
+	} else if len(d.Issues) > 0 {
+		d.Status = "review"
+	}
+}

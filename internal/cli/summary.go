@@ -39,7 +39,7 @@ func (o *output) changes(r syncer.Report, verbose bool) {
 	}
 	if len(r.Targets) > 0 && r.Status != "clean" && r.Status != "error" {
 		title := "By destination"
-		if r.Status == "conflict" || r.Status == "incomplete" || r.Status == "bootstrap_failed" {
+		if r.Status == "conflict" || r.Status == "incomplete" || r.Status == "bootstrap_failed" || r.Status == "rolled_back" || r.Status == "recovery_required" {
 			title = "Proposed changes"
 		}
 		o.section(title)
@@ -157,15 +157,19 @@ func (o *output) notes(warnings []string, verbose bool) {
 func printSummary(out io.Writer, r syncer.Report, verbose bool) error {
 	o := newOutput(out)
 	mode := map[string]string{"sync": "Sync", "dry-run": "Dry run", "status": "Status", "import": "Import", "import-preview": "Import preview"}[r.Mode]
-	result := map[string]string{"clean": "Up to date", "planned": "Preview only", "synced": "Complete", "stale": "Stale items retained", "conflict": "Blocked by conflicts", "drift": "Changes detected", "error": "Failed", "incomplete": "Incomplete", "bootstrap_failed": "Pi setup failed", "no_targets": "No targets selected"}[r.Status]
+	result := map[string]string{"partial": "Local conflicts skipped", "rolled_back": "Rolled back", "recovery_required": "Recovery required", "clean": "Up to date", "planned": "Preview only", "synced": "Complete", "stale": "Stale items retained", "conflict": "Blocked by conflicts", "drift": "Changes detected", "error": "Failed", "incomplete": "Incomplete", "bootstrap_failed": "Pi setup failed", "no_targets": "No targets selected"}[r.Status]
 	o.line("%s   %s", mode, result)
 	if r.Source != "" {
 		o.line("Source: %s", harnessName(r.Source))
 	}
 	switch r.Status {
+	case "rolled_back":
+		o.line("The sync failed. Verified file changes were reversed; check the cause before retrying.")
+	case "recovery_required":
+		o.line("Preserve the backup and pending marker. Inspect hs rollback --recover --dry-run.")
 	case "conflict":
 		o.line("%s. No changes applied.", countLabel(len(r.Conflicts), "conflict"))
-	case "synced", "incomplete", "bootstrap_failed":
+	case "synced", "partial", "incomplete", "bootstrap_failed":
 		o.line("%d of %d changes completed.", len(r.Completed), len(r.Operations))
 	case "planned", "drift":
 		o.line("%s planned. No files written.", countLabel(len(r.Operations), "change"))

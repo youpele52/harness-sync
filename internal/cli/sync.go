@@ -6,9 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"path/filepath"
 	"reflect"
-	"sort"
 	"strings"
 
 	"harness-sync/internal/inspection"
@@ -27,6 +25,16 @@ func Main(args []string, stdout, stderr io.Writer) int {
 func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "__install-release":
+			return installRelease(args[1:], stdout, stderr)
+		case "watch":
+			return watchCommand(args[1:], stdout, stderr)
+		case "rollback":
+			return rollbackCommand(args[1:], stdout, stderr, ui)
+		case "skill":
+			return skillCommand(args[1:], stdout, stderr, ui)
+		case "diff", "doctor", "validate":
+			return diagnosticCommand(args[0], args[1:], stdout, stderr)
 		case "source":
 			return sourceCommand(args[1:], stdout, stderr, ui)
 		case "version", "--version", "legacy-inspect", "detect":
@@ -46,6 +54,7 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		}
 	}
 	var f syncFlags
+	var resolve bool
 	fs := flag.NewFlagSet("hs sync", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
@@ -53,6 +62,13 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
   hs                     Choose a default or use a different source once
   hs --dry-run           Preview the same operations without writes
   hs --status            Check for drift without writes
+  hs watch [--dry-run]   Watch source edits in the foreground
+  hs rollback --list     Review history before undo or recovery
+  hs skill               Read the bundled operating guide
+  hs sync --resolve      Review conflicts interactively
+  hs doctor [--deep]     Check local health and native evidence
+  hs validate [--strict] Validate source and translations
+  hs diff [--full]       Compare planned outputs without writing
   hs detect              List automatic and manual candidates
   hs source show | set [HARNESS] | reset
   hs --import-from NAME  Bring authored items into the saved default
@@ -61,13 +77,8 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
   hs version [--json]`)
 	}
 	fs.StringVar(&f.importFrom, "import-from", "", "copy independent definitions into the saved default")
-	fs.StringVar(&f.source, "source", "", "one-run source override")
-	fs.StringVar(&f.root, "source-root", "", "source config root")
-	fs.StringVar(&f.state, "state-dir", "", "absolute ownership and backup directory")
-	fs.Var(&f.targets, "target", "select a destination (repeatable)")
-	fs.Var(&f.named, "target-root-for", "override a destination config root (repeatable)")
-	fs.StringVar(&f.targetRoot, "target-root", "", "absolute root for a single --target")
-	fs.StringVar(&f.skillRoot, "target-skills-root", "", "override Codex shared skill directory")
+	f.scopeFlags(fs)
+	fs.BoolVar(&resolve, "resolve", false, "review local conflicts interactively before syncing")
 	fs.BoolVar(&f.dry, "dry-run", false, "show the proposed sync without writing")
 	fs.BoolVar(&f.status, "status", false, "read-only check; exit 3 for drift or conflict")
 	fs.BoolVar(&f.prune, "prune", false, "remove only stale verified managed outputs")
@@ -91,7 +102,17 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		f.ui = ui
 		f.out = stdout
 	}
-	report, err := f.run()
+	var report syncer.Report
+	var err error
+	if resolve {
+		if f.ui == nil || f.dry || f.status || f.prune || f.switchSource || f.bootstrap || f.migrate || f.importFrom != "" {
+			fmt.Fprintln(stderr, "--resolve requires an interactive ordinary sync with a saved or explicit source")
+			return 2
+		}
+		report, err = f.resolveConflicts()
+	} else {
+		report, err = f.run()
+	}
 	if errors.Is(err, prompt.ErrCanceled) || errors.Is(err, syncer.ErrCanceled) || report.Status == "canceled" {
 		fmt.Fprintln(stdout, "Canceled.")
 		return 130
@@ -113,7 +134,20 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 	return report.Exit
 }
 
+func (f *syncFlags) scopeFlags(fs *flag.FlagSet) {
+	fs.StringVar(&f.source, "source", "", "one-run source override")
+	fs.StringVar(&f.root, "source-root", "", "source config root")
+	fs.StringVar(&f.state, "state-dir", "", "absolute ownership and backup directory")
+	fs.Var(&f.targets, "target", "select a destination (repeatable)")
+	fs.Var(&f.named, "target-root-for", "override a destination config root (repeatable)")
+	fs.StringVar(&f.targetRoot, "target-root", "", "absolute root for a single --target")
+	fs.StringVar(&f.skillRoot, "target-skills-root", "", "override Codex shared skill directory")
+}
+
 type syncFlags struct {
+	projection                                             *syncer.Projection
+	reviewed                                               *syncer.Projection
+	guard                                                  func(inspection.Request) error
 	verbose                                                bool
 	ui                                                     prompt.UI
 	out                                                    io.Writer
@@ -223,7 +257,12 @@ func (f syncFlags) run() (syncer.Report, error) {
 		r.Warnings = append(warnings, "No installed targets selected. Use --target HARNESS to select explicitly.")
 		return r, nil
 	}
-	opts := syncer.Options{Input: input, ExcludedInputs: excluded, DryRun: f.dry, Workers: f.workers, Copy: f.copy, Switch: f.switchSource, Migrate: f.migrate, Bootstrap: f.bootstrap}
+	if f.guard != nil {
+		if err := f.guard(input); err != nil {
+			return r, err
+		}
+	}
+	opts := syncer.Options{Projection: f.projection, Reviewed: f.reviewed, Input: input, ExcludedInputs: excluded, DryRun: f.dry, Workers: f.workers, Copy: f.copy, Switch: f.switchSource, Migrate: f.migrate, Bootstrap: f.bootstrap}
 	if f.ui != nil && !explicit && !f.status && !f.machine {
 		opts.Confirm = func(report syncer.Report) error {
 			if !first && f.source == "" && (!report.SourceChanged || f.switchSource) {
@@ -243,6 +282,11 @@ func (f syncFlags) run() (syncer.Report, error) {
 		if err != nil {
 			return err
 		}
+		if f.guard != nil {
+			if err := f.guard(checked); err != nil {
+				return err
+			}
+		}
 		if !reflect.DeepEqual(input, checked) || !reflect.DeepEqual(excluded, skip) {
 			return fmt.Errorf("source definitions changed; retry sync")
 		}
@@ -260,61 +304,4 @@ func (f syncFlags) run() (syncer.Report, error) {
 	r = syncer.Run(opts)
 	r.Warnings = append(warnings, r.Warnings...)
 	return r, nil
-}
-
-func (f syncFlags) selectTargets(source string) ([]inspection.Target, []string, error) {
-	var warnings []string
-	if f.targetRoot != "" {
-		if len(f.targets) != 1 || len(f.named) > 0 || !filepath.IsAbs(f.targetRoot) {
-			return nil, nil, fmt.Errorf("--target-root needs one --target and an absolute directory")
-		}
-		f.named = rootOverrides{f.targets[0]: filepath.Clean(f.targetRoot)}
-	}
-	if len(f.targets) == 0 {
-		for name := range f.named {
-			f.targets = append(f.targets, name)
-		}
-	}
-	for name := range f.named {
-		if !f.targets.contains(name) {
-			return nil, nil, fmt.Errorf("unselected root override for %s", name)
-		}
-	}
-	auto := len(f.targets) == 0
-	detection := discover(f.named, desktopDirs)
-	if len(detection.Errors) > 0 {
-		return nil, nil, errors.New(strings.Join(detection.Errors, "; "))
-	}
-	var result []inspection.Target
-	for _, d := range detection.Harnesses {
-		if auto {
-			if d.Name == source {
-				continue
-			}
-			if !d.AutoTarget || d.State != "unverified" {
-				if d.State != "not_found_in_checked_locations" {
-					warnings = append(warnings, "skipped "+d.Name+": configuration or ambiguous launcher alone is insufficient; use --target to opt in")
-				}
-				continue
-			}
-		} else if !f.targets.contains(d.Name) {
-			continue
-		}
-		if d.Name == source {
-			return nil, nil, fmt.Errorf("source cannot target itself")
-		}
-		if strings.HasPrefix(d.RootResolution, "invalid") || strings.HasPrefix(d.RootResolution, "unknown") {
-			return nil, nil, fmt.Errorf("%s: %s", d.Name, d.RootResolution)
-		}
-		t := inspection.Target{Name: d.Name, Root: d.Root}
-		if d.Name == "codex" {
-			t.SkillsRoot = f.skillRoot
-		}
-		result = append(result, t)
-	}
-	if f.skillRoot != "" && (!filepath.IsAbs(f.skillRoot) || !f.targets.contains("codex")) {
-		return nil, nil, fmt.Errorf("--target-skills-root requires an explicit Codex target and absolute path")
-	}
-	sort.Slice(result, func(i, j int) bool { return result[i].Name < result[j].Name })
-	return result, warnings, nil
 }

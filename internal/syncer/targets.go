@@ -152,6 +152,12 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 			return fmt.Errorf("invalid native output name %q", d.Destination)
 		}
 		paths[d.Destination] = d.Kind == "copy"
+		if b.Projection != nil || b.Reviewed != nil {
+			if b.desired == nil {
+				b.desired = map[string]plan.DesiredOutput{}
+			}
+			b.desired[d.Destination] = d
+		}
 	}
 	if b.ImportInto != "" {
 		return b.importGroup(target, suffix, wanted)

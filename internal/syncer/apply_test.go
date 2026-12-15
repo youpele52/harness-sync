@@ -23,19 +23,15 @@ func optionsFixture(t *testing.T) Options {
 	return Options{Workers: 1, Input: inspection.Request{Source: "opencode", Roots: []string{source}, Skills: filepath.Join(source, "skills"), State: filepath.Join(base, "state"), Targets: []inspection.Target{{Name: "claude-code", Root: filepath.Join(base, "dest")}}, Agents: []string{"review"}, Rendered: []model.RenderedTarget{{Target: "claude", Agents: []model.RenderedAgent{{Name: "review", Content: "original"}}}}}}
 }
 
-func TestFailureAfterPublishKeepsPreviousManifestAndBlocksNextRun(t *testing.T) {
+func TestFailureAfterPublishRestoresVerifiedPriorState(t *testing.T) {
 	o := optionsFixture(t)
 	if r := Run(o); r.Status != "synced" {
 		t.Fatal(r)
 	}
-	manifest := filepath.Join(o.Input.State, "manifest.json")
-	old, err := os.ReadFile(manifest)
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := filepath.Join(o.Input.Targets[0].Root, "agents/review.md")
 	o.Input.Rendered[0].Agents[0].Content = "new"
 	o.Revalidate = func() error {
-		data, err := os.ReadFile(filepath.Join(o.Input.Targets[0].Root, "agents/review.md"))
+		data, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
@@ -45,16 +41,59 @@ func TestFailureAfterPublishKeepsPreviousManifestAndBlocksNextRun(t *testing.T) 
 		return nil
 	}
 	r := Run(o)
-	if r.Exit != 3 || r.Status != "incomplete" || len(r.Completed) != 1 {
+	if r.Exit != 3 || r.Status != "rolled_back" || len(r.Completed) != 1 || !strings.Contains(strings.Join(r.Errors, " "), "changed during sync") {
 		t.Fatal(r)
 	}
-	now, err := os.ReadFile(manifest)
-	if err != nil || string(old) != string(now) {
-		t.Fatal("manifest advanced on failure", err)
+	for _, file := range []string{path, filepath.Join(r.Backup, "item-000000")} {
+		data, err := os.ReadFile(file)
+		if err != nil || string(data) != "original" {
+			t.Fatal(file, err)
+		}
 	}
-	backup, err := os.ReadFile(filepath.Join(r.Backup, "item-000000"))
-	if err != nil || string(backup) != "original" {
-		t.Fatal("missing prior output", err)
+	if _, err := os.Lstat(filepath.Join(o.Input.State, "sync-pending.json")); !os.IsNotExist(err) {
+		t.Fatal("rollback left marker", err)
+	}
+	o.Revalidate = nil
+	o.DryRun = true
+	if again := Run(o); again.Exit != 0 || len(again.Operations) != 1 || again.Operations[0].Action != "update" {
+		t.Fatalf("restored identity was not recognized: %+v", again)
+	}
+}
+
+func TestFailureWithExternalEditKeepsEvidence(t *testing.T) {
+	o := optionsFixture(t)
+	if r := Run(o); r.Exit != 0 {
+		t.Fatal(r)
+	}
+	path := filepath.Join(o.Input.Targets[0].Root, "agents/review.md")
+	manifest := filepath.Join(o.Input.State, "manifest.json")
+	old, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Input.Rendered[0].Agents[0].Content = "new"
+	o.Revalidate = func() error {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if string(data) == "new" {
+			if err = os.WriteFile(path, []byte("external"), 0600); err != nil {
+				return err
+			}
+			return errors.New("external edit")
+		}
+		return nil
+	}
+	r := Run(o)
+	if r.Exit != 3 || r.Status != "recovery_required" {
+		t.Fatal(r)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "external" {
+		t.Fatal("foreign content lost", err)
+	}
+	if got, err := os.ReadFile(manifest); err != nil || string(got) != string(old) {
+		t.Fatal("manifest advanced", err)
 	}
 	if again := Run(o); again.Exit != 3 || !strings.Contains(strings.Join(again.Errors, ""), "interrupted sync") {
 		t.Fatal(again)

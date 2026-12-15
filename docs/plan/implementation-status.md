@@ -1,5 +1,16 @@
 # Practical sync status
 
+## Development checkout — December 15, 2026
+
+The [reliability plan](2026-12-15-reliability-and-agent-operations.md) builds on v0.1.0. This section distinguishes local implementation from published release behavior.
+
+- `doctor`, `validate`, `diff`, interactive `sync --resolve`, the bundled `skill` commands, rollback receipts, inverse planning and foreground `watch` are implemented locally. The extra 56-pair checks compare filesystem behavior, not application execution.
+- New rollback receipts support verified undo, including a continuous range of sync/import generations. Old backups remain manual. The ten-run display window deletes nothing. Unsafe or interrupted manual undo can require manual inspection. Displacements are retained privately under the run backup. Exclusive moves require the state backup and affected outputs to be on the same filesystem; an unsupported move fails rather than falling back to destructive copy/delete.
+- The operating skill is embedded, with explicit install and receipt-checked updates. The checkout includes explicit `HS_UPGRADE=1` curl upgrades and automatic refresh of registered, unchanged operating skills. Isolated macOS and Linux tests use local release assets. The Windows PowerShell fixture requires native CI. Background watch registration is gated on native restart/stop evidence; no service is installed.
+- Runtime checks used isolated macOS and Linux homes. Windows cross-vet and compilation do not establish native runtime support for these changes. Real agent execution and recognition remain unverified. Keep the results below as historical context, not a pass for this checkout.
+
+## Earlier sync baseline
+
 The [simplified plan](2026-11-28-harness-sync-go-rewrite-plan.md) replaces the earlier experiment as the default execution model. [Usage and migration](../../README.md) describe the public commands. The old transaction backend is not used to write targets.
 
 | Area          | Evidence and limits                                                                                                                                                                                                                                                                           |

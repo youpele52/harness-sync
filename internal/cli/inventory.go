@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"harness-sync/internal/native"
 	"harness-sync/internal/opencode"
 	"harness-sync/internal/pi"
+	"harness-sync/internal/syncer"
 )
 
 type inventoryOptions struct {
@@ -33,6 +35,25 @@ type inventoryOptions struct {
 
 func inspectSelected(r *preview, selected string, options inventoryOptions) error {
 	r.Source = selected
+	if options.StateRoot != "" {
+		paths, err := syncer.BundlePaths(options.StateRoot)
+		if err != nil {
+			return err
+		}
+		if len(paths) > 0 {
+			keys := map[string]bool{}
+			for path := range paths {
+				keys[pathKey(path)] = true
+			}
+			skip := options.Skip
+			options.Skip = func(root, rel string, entry fs.DirEntry, data []byte) bool {
+				if keys[pathKey(filepath.Join(root, filepath.FromSlash(rel)))] {
+					return true
+				}
+				return skip != nil && skip(root, rel, entry, data)
+			}
+		}
+	}
 	if selected == "opencode" {
 		r.SourceWarnings = append(r.SourceWarnings, "canonical plural skill and Markdown agent directories and limited V1- or V2-shaped inline agents are inspected; other configured, compatible and project discovery surfaces are not inspected and source promotion is unverified")
 	}

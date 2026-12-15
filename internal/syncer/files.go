@@ -60,6 +60,10 @@ func directory(path string, create bool) error {
 }
 
 func observe(path string, copyTree bool) (plan.ObservedOutput, error) {
+	return observeLimit(path, copyTree, 8<<20)
+}
+
+func observeLimit(path string, copyTree bool, limit int64) (plan.ObservedOutput, error) {
 	var result plan.ObservedOutput
 	dir := filepath.Dir(path)
 	if err := directory(dir, false); err != nil {
@@ -78,7 +82,7 @@ func observe(path string, copyTree bool) (plan.ObservedOutput, error) {
 		return result, err
 	}
 	defer parent.Close()
-	item, err := parent.ObserveBounded(8 << 20)
+	item, err := parent.ObserveBounded(limit)
 	if err != nil || item.Kind == "absent" {
 		return result, err
 	}

@@ -12,7 +12,7 @@ Supported harnesses: **OpenCode, Claude Code, Codex, Pi, Cursor, Gemini CLI, Git
 
 Install the prebuilt `hs` binary on macOS, Linux or Windows, on x86-64 or ARM64. No Go installation, repository checkout or administrator privileges needed.
 
-The curl installers download the [latest stable release](https://github.com/youpele52/harness-sync/releases/latest). Until the first release is published, [run from the checkout with Just](#run-from-the-checkout-with-just).
+The curl installers download the [latest stable release](https://github.com/youpele52/harness-sync/releases/latest). For features newer than v0.1.0, [run from the checkout with Just](#run-from-the-checkout-with-just). Check `hs version` and `hs --help` before using a release binary.
 
 **macOS and Linux**
 
@@ -30,8 +30,33 @@ if ($LASTEXITCODE -eq 0) { & ([scriptblock]::Create($installer -join "`n")) }
 These commands execute a release script. You can download and review it first. It selects the matching binary and verifies its SHA-256 against the digest embedded in that release's installer. Installation does not run a sync.
 
 - **Location:** `~/.local/bin` or `%USERPROFILE%\.local\bin`. Add that directory to `PATH` if needed. Set `HS_INSTALL_DIR` to an absolute directory to choose another location.
-- **Upgrades:** The installer refuses to overwrite an existing `hs`. Check which command you are using and move the old binary aside first.
+- **Upgrades:** Normal installation never overwrites an existing `hs`. See [verified upgrades](#verified-upgrades) for the new installer.
 - **Pin a release:** Replace `latest/download` with `download/vX.Y.Z` using an actual tag. Individual binaries and `SHA256SUMS` are also available on the release page.
+
+### Verified upgrades
+
+Available in installers packaged **after v0.1.0**. The original v0.1.0 installer cannot upgrade itself. Stop `hs watch` and other writers first. Use the same `HS_INSTALL_DIR` as before. If you use a custom `--state-dir`, set `HS_STATE_DIR` to that absolute directory for both installation and upgrades; keep passing `--state-dir` to normal CLI commands.
+
+macOS and Linux:
+
+```sh
+curl -fsSL https://github.com/youpele52/harness-sync/releases/latest/download/install.sh | HS_UPGRADE=1 sh
+```
+
+Windows PowerShell:
+
+```powershell
+$installer = curl.exe -fsSL https://github.com/youpele52/harness-sync/releases/latest/download/install.ps1
+if ($LASTEXITCODE -eq 0) {
+    $env:HS_UPGRADE = '1'
+    try { & ([scriptblock]::Create($installer -join "`n")) }
+    finally { Remove-Item Env:HS_UPGRADE -ErrorAction SilentlyContinue }
+}
+```
+
+The installer checks the downloaded binary's checksum before running it. It verifies the old binary against a private receipt in `.hs-install` beside `hs`, or against the published platform checksum for an original v0.1.0 binary. Unknown binaries, modified installations and downgrades are refused. Previous binaries are retained under `.hs-install/previous-*`; preserve that directory if an upgrade is interrupted.
+
+An upgrade also refreshes unchanged, registered operating skills in that state directory. It does not install into new harnesses, recreate deleted skills, overwrite local edits or sync your other definitions. Check `hs --version` and `hs skill status` afterward. If skill refresh fails, the new binary stays installed. Inspect the error, then retry `hs skill update` or rerun the verified upgrade.
 
 ## Run from the checkout with Just
 
@@ -50,19 +75,26 @@ just dry-run
 
 Use `just` directly in the checkout. These recipes run the local code, not a previously installed binary. After installing with curl, use `hs` from any directory.
 
-| Task               | Development                        | Installed                          |
-| ------------------ | ---------------------------------- | ---------------------------------- |
-| Discover harnesses | `just detect`                      | `hs detect`                        |
-| Preview changes    | `just dry-run`                     | `hs --dry-run`                     |
-| Sync               | `just sync`                        | `hs`                               |
-| Check status       | `just status`                      | `hs --status`                      |
-| Choose a default   | `just source set`                  | `hs source set`                    |
-| Show the default   | `just source show`                 | `hs source show`                   |
-| Clear the default  | `just source reset`                | `hs source reset`                  |
-| Inspect the source | `just inventory`                   | `hs inventory`                     |
-| Preview an import  | `just import-from codex --dry-run` | `hs --import-from codex --dry-run` |
-| Show version       | `just version`                     | `hs --version`                     |
-| Show help          | `just help`                        | `hs --help`                        |
+| Task                          | Development                        | Installed                          |
+| ----------------------------- | ---------------------------------- | ---------------------------------- |
+| Discover harnesses            | `just detect`                      | `hs detect`                        |
+| Preview changes               | `just dry-run`                     | `hs --dry-run`                     |
+| Sync                          | `just sync`                        | `hs`                               |
+| Check status                  | `just status`                      | `hs --status`                      |
+| Check health                  | `just doctor`                      | `hs doctor`                        |
+| Validate originals            | `just validate`                    | `hs validate`                      |
+| Compare outputs               | `just diff`                        | `hs diff`                          |
+| Review conflicts              | `just sync --resolve`              | `hs sync --resolve`                |
+| List recovery points          | `just rollback --list`             | `hs rollback --list`               |
+| Monitor edits without writing | `just watch --dry-run`             | `hs watch --dry-run`               |
+| Read the operating guide      | `just skill`                       | `hs skill`                         |
+| Choose a default              | `just source set`                  | `hs source set`                    |
+| Show the default              | `just source show`                 | `hs source show`                   |
+| Clear the default             | `just source reset`                | `hs source reset`                  |
+| Inspect the source            | `just inventory`                   | `hs inventory`                     |
+| Preview an import             | `just import-from codex --dry-run` | `hs --import-from codex --dry-run` |
+| Show version                  | `just version`                     | `hs --version`                     |
+| Show help                     | `just help`                        | `hs --help`                        |
 
 **`just sync` can write files.** Use `just dry-run` first. Both versions use the same configuration by default. Pass options directly to the recipe, for example `just dry-run --source opencode --target claude-code`. Run `just --list` for all development commands.
 
@@ -110,6 +142,28 @@ just detect --verbose
 just dry-run --verbose
 just status --json
 ```
+
+## Inspect before changing files
+
+These commands are in the development checkout, not the v0.1.0 download. Each accepts `--json`. They do not select a source interactively: configure one or pass `--source NAME`.
+
+- `hs doctor` reports discovery, independent and managed counts, local problems, interrupted runs and drift. `hs doctor --deep` adds application-specific verification steps. File checks cannot prove agent invocation. By default neither command launches an application. To opt in to a local Claude Code user-agent listing, pass `--deep --claude-sha256 SHA256` with the independently trusted digest of the installed executable. This runs `claude agents`, not a model prompt. The application can read its own configuration; prefer an isolated profile. Unknown listing formats remain unverified.
+- `hs validate` checks the original definitions, skill trees and known prerequisites. Add `--target codex` or repeat `--target` to render and parse selected translations offline. `--strict` treats portability warnings as failures. Validation does not execute skill scripts.
+- `hs diff` uses the ordinary preview planner. `--full` includes private prompt text, literal link targets or changed asset hashes. Avoid sending this output to shared logs. Filter by `--agent NAME` or `--skill NAME`; conflicts still block and remain visible. `--exit-code` returns 3 for differences. `--prune` here previews removals, never performs them.
+
+Use `hs sync --resolve` in a terminal to inspect a local conflict, leave that path untouched, recheck after a manual edit or cancel. It shows the remaining changes before confirmation. Skipped conflicts still return 3 and are not adopted or marked clean. Structural failures, source switches, migration, bootstrap and pruning cannot be bypassed this way.
+
+## Watch a source
+
+`hs watch --dry-run` previews initially and after source saves without creating state. **`hs watch` applies changes immediately** and again after edits. Use `--target` to narrow the destinations. Each run pins its initial source and destinations, coalesces rapid edits and uses the ordinary writer. It never imports, prunes or installs packages. Removing an original leaves stale destinations for explicit review. Unix links can reflect edits instantly, even without a watcher.
+
+Keep the foreground process open. Press Ctrl+C to stop; allow any active sync to finish. `hs watch --status` checks the applying watcher's heartbeat, not read-only previews. `--json` emits one event per line. Stop the watcher before undo or upgrade. If the watcher reports a conflict or an interruption, inspect `hs doctor` and `hs diff` before restarting. No background service is installed.
+
+## Give an agent the operating guide
+
+`hs skill` prints the bundled Markdown. `hs skill --full` adds offline references. Installing the executable alone does not install a skill into a harness. To register a copy, use `hs skill install` interactively, or preview `hs skill install --target claude-code --dry-run` and repeat without `--dry-run` to confirm. `--all` selects detected eligible destinations. Check `hs skill status`, refresh registered copies with `hs skill update` or remove unchanged copies with `hs skill uninstall`. Use `--yes` only when an automated change has been explicitly authorized. Keep the same `--state-dir` for registration and sync.
+
+Registered copies are not user-authored definitions. Local edits are preserved, not silently published as your own work. The [operating guide](skills/harness-sync/SKILL.md) is distinct from repository development instructions.
 
 ## Select destinations
 
@@ -201,13 +255,28 @@ Stale managed outputs remain in place. Review `hs --dry-run --prune` before `hs 
 
 Before target changes, `hs` saves a private `backups/<run>/changes.json`, previous manifest when present and replaced or removed content. `item-000000` corresponds to the first operation, and so on. Link backups contain the literal target, not a copy of the source. Keep a separate source backup. Backups are retained until you review them.
 
-If interrupted, stop other writers. Preserve `sync-pending.json`, the referenced backup directory and any `.hs-*` staging objects. Compare the manifest's `last_transaction` with the pending ID and inspect every affected path. A matching ID can indicate publication before cleanup. Otherwise the previous manifest may still be active and some targets may already have changed. Restore verified backups or move uncertain outputs aside manually. Recreating a file changes its identity, so prefer moving a disputed output aside and letting `hs` recreate it from the source. Never mark a foreign output as owned. Only after reconciling the run, archive the pending marker outside state and rerun `hs --dry-run` and `hs --status`. Pi package changes require separate review.
+### Undo and interrupted runs
 
-This is not an all-or-nothing transaction. Use trusted user-owned local directories and do not edit the same objects during sync. Publication is staged and verified, but a directory copy replacement has a brief gap and a process can interfere between a check and a filesystem call. See [filesystem notes](docs/plan/publication-evidence.md).
+For new runs the checkout records verified preimages, publication evidence and outcomes alongside backups. On a verified pre-commit apply failure, `hs` attempts to undo the run across destinations. A `rolled_back` sync still exits 3: inspect the original error. If it cannot prove the identity of changed objects, it reports `recovery_required` and keeps the evidence. This is not an all-or-nothing transaction. External Pi package changes, preferences and edits to source files are not reverted. Backups of links preserve the literal link target only.
+
+Stop watch and other writers first. Review these **read-only** commands before confirming any action:
+
+```sh
+hs rollback --list
+hs rollback --dry-run
+hs rollback --to RUN_ID --dry-run
+hs rollback --recover --dry-run
+```
+
+The list shows ten recent runs by default; `--keep-runs N` changes the display limit, not retention. Ordinary rollback undoes the latest eligible change without jumping past a newer blocker. `--to` restores the state **after** a specified run when every later generation can be verified. For a pending run, use `--recover` instead. Remove `--dry-run` to review and confirm interactively. Noninteractive mutations require `--yes`; never add it just to silence an error. Verify afterward with `hs diff`.
+
+The new writer keeps displaced objects in the private run backup. Updating or removing an existing object requires a filesystem that supports exclusive moves between the destination and backup directory. If those paths are on different volumes, the operation can be blocked rather than risk overwriting data.
+
+Old v0.1.0 backups lack per-operation receipts and are for manual inspection. Preserve `sync-pending.json`, its backup directory and any `.hs-*` displacement or staging objects if verification is blocked. Do not remove a pending marker or adopt a file by copying an old manifest. Use trusted user-owned local directories and do not run simultaneous writers. See [filesystem limitations](docs/plan/publication-evidence.md).
 
 ## Development
 
-Use `just --list` for focused checks. For example, `just test ./internal/syncer` or `just test-native -run '^TestSync' ./internal/cli`. The [implementation plan](docs/plan/2026-11-28-harness-sync-go-rewrite-plan.md), [capability matrix](docs/plan/harness-sync-v1-capability-matrix.md), [agent guide](docs/agent-usage.md) and [portable skill](skills/harness-sync/SKILL.md) separate tested file behavior from upstream support.
+Use `just --list` for focused checks. For example, `just test ./internal/syncer` or `just test-native -run '^TestSync' ./internal/cli`. The [reliability plan](docs/plan/2026-12-15-reliability-and-agent-operations.md), [original sync plan](docs/plan/2026-11-28-harness-sync-go-rewrite-plan.md), [capability matrix](docs/plan/harness-sync-v1-capability-matrix.md), [agent guide](docs/agent-usage.md) and [portable skill](skills/harness-sync/SKILL.md) separate tested file behavior from upstream support.
 
 ## Preparing release downloads
 

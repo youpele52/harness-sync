@@ -52,6 +52,17 @@ func TestSyncEverySourceAndDestination(t *testing.T) {
 				}
 			}
 			before := snapshot(t, source)
+			d := readDiagnostic(t, 0, append([]string{"diff"}, args...)...)
+			if len(d.Operations) != 14 {
+				t.Fatal(d)
+			}
+			validation := append([]string{"validate"}, args[:4]...)
+			for _, dst := range harnesses {
+				if dst != src {
+					validation = append(validation, "--target", dst)
+				}
+			}
+			readDiagnostic(t, 0, validation...)
 			preview := runSync(t, 0, append(args, "--dry-run")...)
 			if len(preview.Operations) != 14 {
 				t.Fatal(preview)

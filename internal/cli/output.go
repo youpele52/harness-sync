@@ -160,7 +160,13 @@ func optionValue(name string) string {
 		return "HARNESS"
 	case "root", "target-root-for":
 		return "HARNESS=ABSOLUTE_DIR"
-	case "workers":
+	case "claude-sha256":
+		return "SHA256"
+	case "skill", "agent":
+		return "ID"
+	case "to":
+		return "RUN_ID"
+	case "workers", "keep-runs":
 		return "N"
 	default:
 		return "DIR"

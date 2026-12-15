@@ -1,0 +1,29 @@
+# Command examples
+
+These examples are previews unless explicitly marked. Replace names and paths only after inspecting `hs detect --json` and `hs source show --json`.
+
+```sh
+hs version
+hs detect --json
+hs source show --json
+hs validate
+hs --dry-run --json --source claude-code --target opencode
+hs --status --json --source claude-code --target opencode
+hs inventory --report
+hs diff --json --source claude-code --target opencode
+hs --import-from opencode --dry-run --json
+```
+
+To apply, repeat the reviewed preview without `--dry-run`, only after the user authorizes those exact inputs and destinations. Check the result; never infer that a failed command changed nothing.
+
+In a source checkout, use `just` recipes instead of copying repository commands into an installed environment. `just dry-run --json`, `just detect --json`, and `just status --json` are previews/reads. `just sync` writes by default. `hs skill install --target NAME --dry-run` previews installation; actual skill installation requires an explicit confirmation. `hs skill update` and `hs skill uninstall` affect only verified registrations and require confirmation. Do not use any command absent from `hs --help` for this installed version.
+
+## Watch and rollback
+
+Watch is a live writer, not a background-safe preview. Inspect `hs watch --help` first. Use `hs watch --dry-run` only when explicitly supported, keep the same approved source and fixed destinations, and stop with Ctrl+C before changing inputs manually. Do not start a second writer, infer authorization from a saved watch scope, or allow watch to expand targets. `hs watch --status` is read-only when available; stop and inspect any paused or failed state.
+
+For history, use `hs rollback --list` before `hs rollback --dry-run`. Review run IDs, eligibility, and the complete affected range. A preview is not permission. Only use a specific rollback or recovery operation after the user authorizes it; stop when any receipt, backup, marker, or current destination differs from the recorded evidence.
+
+## Installer upgrades
+
+Do not upgrade without explicit authorization. Stop active watchers first. Installers newer than v0.1.0 use `HS_UPGRADE=1` to verify the existing binary and refresh only unchanged registered skills. Use the correct installation and state directories. Check `hs version --json` and `hs skill status --json` afterward. A failed refresh can leave a successfully updated binary. Never delete a receipt, replace a modified skill, or run an unrelated sync to repair an upgrade.

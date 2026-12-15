@@ -23,14 +23,14 @@ jobs:
       - if: runner.os == 'Windows'
         run: go test -count=1 -run '^TestWindows(StateACL|PrivateState)' ./internal/securefs
       - run: go test -count=1 -run '^TestInstalledSync$' ./cmd/hs
-      - run: go test -count=1 -run '^TestSync' ./internal/cli
+      - run: go test -count=1 -run '^Test(Sync|Skill|Rollback|Watch|Doctor|Validate|Diff)' ./internal/cli
       - run: go test -count=1 ./internal/skillcopy ./internal/bootstrap ./internal/syncer ./internal/prompt
       - if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/test-install.ps1
-      - if: runner.os == 'Linux'
+      - if: runner.os != 'Windows'
         name: Test release packaging and local curl installation
         run: |
           sh scripts/package-release.sh v0.0.0 "$RUNNER_TEMP/dist"
-          (cd "$RUNNER_TEMP/dist" && sha256sum --check SHA256SUMS)
+          (cd "$RUNNER_TEMP/dist" && shasum -a 256 -c SHA256SUMS)
           sh scripts/test-install.sh "$RUNNER_TEMP/dist" v0.0.0

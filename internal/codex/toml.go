@@ -36,3 +36,5 @@ func parseAgentTOML(data []byte) (map[string]any, error) {
 	}
 	return fields, nil
 }
+
+func ValidateAgent(data []byte) error { _, err := parseAgentTOML(data); return err }

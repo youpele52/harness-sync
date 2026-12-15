@@ -34,7 +34,24 @@ type treeWalker struct {
 // and file contents determine the digest; permissions and timestamps do not.
 // Symlinks, reparse points, special files, and trees beyond the fixed bounds
 // are rejected. The result is a lowercase SHA-256 hex string.
-func Digest(rootPath string) (string, error) {
+func Digest(rootPath string) (string, error) { return digestTree(rootPath, nil) }
+
+func FileHashes(rootPath string) (map[string]string, string, error) {
+	files := map[string]string{}
+	digest, err := digestTree(rootPath, func(name string, _ fs.FileMode, dir bool, r io.Reader, size int64) error {
+		if dir {
+			return nil
+		}
+		h := sha256.New()
+		if _, err := io.CopyN(h, r, size); err != nil {
+			return err
+		}
+		files[name] = fmt.Sprintf("%x", h.Sum(nil))
+		return nil
+	})
+	return files, digest, err
+}
+func digestTree(rootPath string, visit func(string, fs.FileMode, bool, io.Reader, int64) error) (string, error) {
 	root, err := openDirectoryRoot(rootPath)
 	if err != nil {
 		return "", err
@@ -44,7 +61,7 @@ func Digest(rootPath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	state := &treeWalker{hash: sha256.New()}
+	state := &treeWalker{hash: sha256.New(), visit: visit}
 	if err := state.walk(root, ".", 0); err != nil {
 		return "", err
 	}

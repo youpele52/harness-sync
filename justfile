@@ -115,3 +115,27 @@ package-release tag output:
 # Test a packaged installer against local assets without using GitHub.
 test-install output tag:
     sh scripts/test-install.sh "$1" "$2"
+
+# Check local sync health without applying changes.
+doctor *args:
+    @just sync doctor "$@"
+
+# Validate authored definitions and portability.
+validate *args:
+    @just sync validate "$@"
+
+# Compare planned native outputs with existing files.
+diff *args:
+    @just sync diff "$@"
+
+# Review sync history, undo a change or recover an interrupted run.
+rollback *args:
+    @just sync rollback "$@"
+
+# Read or manage the bundled harness-sync skill.
+skill *args:
+    @just sync skill "$@"
+
+# Monitor a source in the foreground. Add --dry-run to avoid writes.
+watch *args:
+    @just sync watch "$@"

@@ -43,8 +43,8 @@ func Run(o Options) Report {
 		if r.Exit == 0 {
 			r.Exit = 3
 		}
-		if r.Backup != "" && r.Status != "bootstrap_failed" {
-			r.Status = "incomplete"
+		if r.Backup != "" && r.Status != "bootstrap_failed" && r.Status != "rolled_back" && r.Status != "recovery_required" {
+			r.Status = "recovery_required"
 		}
 	}
 	return r
@@ -115,6 +115,12 @@ func run(o Options, r *Report) error {
 		if err = b.backup(); err != nil {
 			return err
 		}
+		if err = beginReceipt(b, id); err != nil {
+			return err
+		}
+		if err = recordReceiptEvent(o.Input.State, id, ReceiptEvent{State: "prepared", Detail: "preimages and backup verified"}); err != nil {
+			return err
+		}
 		marker := filepath.Join(o.Input.State, "sync-pending.json")
 		data, err := json.Marshal(struct {
 			ID, Backup string
@@ -147,10 +153,49 @@ func run(o Options, r *Report) error {
 			}
 		}
 		if err = b.execute(root, lock); err != nil {
-			return err
+			original := err
+			if recoveryErr := compensateApplyFailure(o.Input.State, id, marker, data, root, lock); recoveryErr == nil {
+				r.Status = "rolled_back"
+				r.Exit = 3
+				return fmt.Errorf("apply failed and was rolled back; original error: %w", original)
+			} else {
+				_ = recordReceiptEvent(o.Input.State, id, ReceiptEvent{State: "outcome", Path: marker, Detail: "recovery_required: " + recoveryErr.Error()})
+				return fmt.Errorf("apply failed; recovery_required: %v; original error: %w", recoveryErr, original)
+			}
 		}
 		if err = b.commit(root, lock, id); err != nil {
-			return err
+			committed, checkErr := manifestCommitted(root, id)
+			if checkErr == nil && committed {
+				if recordErr := recordManifestPostimage(o.Input.State, id); recordErr != nil {
+					return fmt.Errorf("manifest committed but identity evidence failed; recovery_required: %w", recordErr)
+				}
+				if recordErr := recordReceiptEvent(o.Input.State, id, ReceiptEvent{State: "outcome", Detail: "committed"}); recordErr != nil {
+					return fmt.Errorf("manifest committed but receipt finalization failed; recovery_required: %w", recordErr)
+				}
+				if clearErr := clearPending(o.Input.State, marker, data, id); clearErr != nil {
+					return fmt.Errorf("manifest committed; recovery_required during pending cleanup: %w", clearErr)
+				}
+				r.Status = "synced"
+				return nil
+			}
+			original := err
+			if checkErr != nil {
+				original = errors.Join(original, checkErr)
+			}
+			if recoveryErr := compensateApplyFailure(o.Input.State, id, marker, data, root, lock); recoveryErr == nil {
+				r.Status = "rolled_back"
+				r.Exit = 3
+				return fmt.Errorf("manifest publication failed and was rolled back; original error: %w", original)
+			} else {
+				_ = recordReceiptEvent(o.Input.State, id, ReceiptEvent{State: "outcome", Path: marker, Detail: "recovery_required: " + recoveryErr.Error()})
+				return fmt.Errorf("manifest publication uncertain; recovery_required: %v; original error: %w", recoveryErr, original)
+			}
+		}
+		if err = recordManifestPostimage(o.Input.State, id); err != nil {
+			return fmt.Errorf("manifest committed but identity evidence failed; recovery_required: %w", err)
+		}
+		if err = recordReceiptEvent(o.Input.State, id, ReceiptEvent{State: "outcome", Detail: "committed"}); err != nil {
+			return fmt.Errorf("run committed but receipt finalization failed; recovery_required: %w", err)
 		}
 		pending, err := observe(marker, false)
 		if err != nil || pending.Object.ContentSHA256 != digest(data) {
@@ -253,9 +298,29 @@ func (b *batch) execute(root *os.Root, lock *state.MutationLock) error {
 			if err := lock.Revalidate(root); err != nil {
 				return err
 			}
+			id := filepath.Base(b.report.Backup)
+			opID := fmt.Sprintf("%06d", i)
+			if err := recordReceiptEvent(b.Input.State, id, ReceiptEvent{OperationID: opID, State: "attempted", Path: op.Destination}); err != nil {
+				return fmt.Errorf("persist operation attempt: %w", err)
+			}
 			result, err := b.perform(op)
+			observed, observeErr := observe(op.Destination, op.Kind == "copy")
+			if observeErr == nil {
+				state := "failure-observed"
+				if err == nil && sameEvidence(observed, result) {
+					state = "observed"
+				}
+				if recordErr := recordReceiptEvent(b.Input.State, id, ReceiptEvent{OperationID: opID, State: state, Path: op.Destination, Observed: &observed}); recordErr != nil {
+					return errors.Join(err, fmt.Errorf("persist operation result: %w", recordErr))
+				}
+			} else {
+				_ = recordReceiptEvent(b.Input.State, id, ReceiptEvent{OperationID: opID, State: "ambiguous", Path: op.Destination, Detail: observeErr.Error()})
+			}
 			if err != nil {
 				return fmt.Errorf("%s: %w", op.Destination, err)
+			}
+			if observeErr != nil || !sameEvidence(observed, result) {
+				return fmt.Errorf("%s: postimage observation differs from operation result", op.Destination)
 			}
 			results[i] = result
 			finished[i] = true
