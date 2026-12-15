@@ -42,24 +42,17 @@ func ReadBundleRegistry(dir string) (BundleRegistry, error) {
 		return result, err
 	}
 	defer root.Close()
-	entry, err := securefs.OpenSnapshotEntry(root, "skill-registrations.json", false)
+	parent, err := securefs.OpenParentNoFollow(root, "skill-registrations.json")
+	if err != nil {
+		return result, err
+	}
+	defer parent.Close()
+	data, err := parent.ReadRegular(1 << 20)
 	if os.IsNotExist(err) {
 		return result, nil
 	}
 	if err != nil {
-		return result, err
-	}
-	defer entry.Close()
-	info, err := entry.File().Stat()
-	if err != nil || info.Size() > 1<<20 {
-		return BundleRegistry{}, fmt.Errorf("invalid or oversized skill registration file")
-	}
-	data, err := io.ReadAll(io.LimitReader(entry.File(), (1<<20)+1))
-	if err != nil || len(data) > 1<<20 {
-		return BundleRegistry{}, fmt.Errorf("cannot read bounded skill registration file")
-	}
-	if err := entry.Finish(); err != nil {
-		return BundleRegistry{}, fmt.Errorf("skill registration changed while reading: %w", err)
+		return result, fmt.Errorf("read skill registrations: %w", err)
 	}
 	if err := jsoncheck.Validate(data); err != nil {
 		return BundleRegistry{}, fmt.Errorf("invalid skill registration JSON: %w", err)

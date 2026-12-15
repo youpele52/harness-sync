@@ -33,3 +33,14 @@ func TestBundlePathsFailsClosedOnMalformedPath(t *testing.T) {
 		t.Fatal("expected invalid registration to fail")
 	}
 }
+
+func TestBundleAbsentRegistryInExistingState(t *testing.T) {
+	dir := t.TempDir()
+	registry, err := ReadBundleRegistry(dir)
+	if err != nil || registry.Version != 1 || len(registry.Entries) != 0 {
+		t.Fatalf("expected an empty registry, got %+v: %v", registry, err)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "skill-registrations.json")); !os.IsNotExist(err) {
+		t.Fatalf("registry read changed state: %v", err)
+	}
+}
