@@ -94,6 +94,8 @@ func TestIsReleaseGoBuild(t *testing.T) {
 		release  bool
 	}{
 		{name: "pseudo version development build", version: "v0.0.0-20261215014809-abc123+dirty"},
+		{name: "local install at a release tag", version: "v0.1.1", settings: []debug.BuildSetting{{Key: "vcs.revision", Value: "abc123"}}},
+		{name: "packaged release at a tag", version: "v0.1.1", settings: []debug.BuildSetting{{Key: "vcs.revision", Value: "abc123"}, {Key: "-trimpath", Value: "true"}}, release: true},
 		{name: "official version", version: "v1.2.3", release: true},
 		{name: "vcs tag", settings: []debug.BuildSetting{{Key: "vcs.tag", Value: "v1.2.3-beta"}}, release: true},
 		{name: "trimpath release", settings: []debug.BuildSetting{{Key: "-trimpath", Value: "true"}}, release: true},

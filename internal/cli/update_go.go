@@ -296,10 +296,18 @@ func samePath(left, right string) bool {
 }
 
 func isReleaseGoBuild(info *buildinfo.BuildInfo) bool {
+	checkout := false
 	for _, setting := range info.Settings {
+		if setting.Key == "vcs.revision" && setting.Value != "" {
+			checkout = true
+		}
 		if setting.Key == "vcs.tag" && setting.Value != "" || setting.Key == "-trimpath" && setting.Value == "true" {
 			return true
 		}
+	}
+	// Go stamps a clean checkout at a tag with that exact module version.
+	if checkout && info.Main.Sum == "" {
+		return false
 	}
 	version := info.Main.Version
 	return strings.HasPrefix(version, "v") && !strings.Contains(version, "-")
