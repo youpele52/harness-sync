@@ -81,5 +81,9 @@ if ((Get-FileHash $edited).Hash -ne $editHash -or (Test-Path -LiteralPath $delet
 $backups = @(Get-ChildItem -LiteralPath (Join-Path $env:HS_INSTALL_DIR '.hs-install') -Filter 'previous-*.exe')
 if ($backups.Count -ne 1 -or (Get-FileHash $backups[0].FullName).Hash -ne $oldHash) { throw 'Previous executable not retained' }
 [IO.File]::AppendAllText($installed, 'modified')
+$modifiedHash = (Get-FileHash $installed).Hash
 Expect-Failure 'hs installation or skill refresh failed*'
+if ((Get-FileHash $installed).Hash -ne $modifiedHash) { throw 'Replaced a modified installation' }
+# The Actions pwsh wrapper propagates the last native exit even after a caught error.
+$global:LASTEXITCODE = 0
 Write-Output 'Verified offline installation and upgrade on Windows.'

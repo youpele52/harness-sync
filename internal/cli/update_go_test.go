@@ -105,3 +105,24 @@ func TestIsReleaseGoBuild(t *testing.T) {
 		})
 	}
 }
+
+func TestGoUpdateMacSystemAliasOnly(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS system aliases")
+	}
+	if !samePath("/var/folders/fixture/hs", "/private/var/folders/fixture/hs") {
+		t.Fatal("macOS temporary root alias rejected")
+	}
+	dir := t.TempDir()
+	real := filepath.Join(dir, "real")
+	link := filepath.Join(dir, "hs")
+	if err := os.WriteFile(real, []byte("fixture"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := inspectGoInstall(link); err == nil || !strings.Contains(err.Error(), "symlinked") {
+		t.Fatal("accepted an arbitrary link", err)
+	}
+}

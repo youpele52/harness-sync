@@ -76,7 +76,7 @@ func inspectGoInstall(exe string) (goInstall, error) {
 	if err != nil {
 		return result, fmt.Errorf("resolve installed executable: %w", err)
 	}
-	if resolved != exe {
+	if !samePath(resolved, exe) {
 		return result, fmt.Errorf("refusing to update a symlinked executable")
 	}
 	info, err := os.Stat(exe)
@@ -272,13 +272,27 @@ func isExecutableFile(path string, info os.FileInfo) bool {
 	return runtime.GOOS == "windows" && strings.EqualFold(filepath.Ext(path), ".exe") || info.Mode().Perm()&0111 != 0
 }
 
+// macOS exposes temporary and per-user cache directories via system aliases.
+func macSystemPath(path string) string {
+	if runtime.GOOS == "darwin" {
+		for _, alias := range []string{"/var", "/tmp", "/etc"} {
+			if path == alias || strings.HasPrefix(path, alias+"/") {
+				if target, err := filepath.EvalSymlinks(alias); err == nil && target == "/private"+alias {
+					return "/private" + path
+				}
+			}
+		}
+	}
+	return path
+}
+
 func samePath(left, right string) bool {
 	left, _ = filepath.Abs(left)
 	right, _ = filepath.Abs(right)
 	if runtime.GOOS == "windows" {
 		return strings.EqualFold(filepath.Clean(left), filepath.Clean(right))
 	}
-	return filepath.Clean(left) == filepath.Clean(right)
+	return macSystemPath(filepath.Clean(left)) == macSystemPath(filepath.Clean(right))
 }
 
 func isReleaseGoBuild(info *buildinfo.BuildInfo) bool {
