@@ -13,18 +13,20 @@ import (
 	"runtime"
 	"time"
 
+	"harness-sync/internal/prompt"
 	"harness-sync/internal/syncer"
 )
 
 type updateResult struct {
-	Version int    `json:"format_version"`
-	Command string `json:"command"`
-	Method  string `json:"method,omitempty"`
-	Status  string `json:"status"`
-	Current string `json:"current,omitempty"`
-	Latest  string `json:"latest,omitempty"`
-	Detail  string `json:"detail"`
-	Exit    int    `json:"exit_code"`
+	Assistance *assistance `json:"assistance,omitempty"`
+	Version    int         `json:"format_version"`
+	Command    string      `json:"command"`
+	Method     string      `json:"method,omitempty"`
+	Status     string      `json:"status"`
+	Current    string      `json:"current,omitempty"`
+	Latest     string      `json:"latest,omitempty"`
+	Detail     string      `json:"detail"`
+	Exit       int         `json:"exit_code"`
 }
 
 func installedPath(checkout bool) (string, error) {
@@ -65,7 +67,7 @@ func installedPath(checkout bool) (string, error) {
 	return found, nil
 }
 
-func updateCommand(args []string, out, stderr io.Writer, checkout bool) int {
+func updateCommand(args []string, out, stderr io.Writer, checkout bool, ui prompt.UI) int {
 	fs := flag.NewFlagSet("update", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
@@ -168,6 +170,12 @@ func updateCommand(args []string, out, stderr io.Writer, checkout bool) int {
 		result.Status = "blocked"
 		result.Exit = 3
 		result.Detail = err.Error()
+		result.Assistance = incident("update", "", syncer.Report{Exit: 3}, err)
+		if !*check && *auto != "status" {
+			result.Assistance.save("", *source)
+		} else {
+			result.Assistance.Effects = "read_only"
+		}
 	}
 	if *machine {
 		if err := json.NewEncoder(out).Encode(result); err != nil {
@@ -184,6 +192,9 @@ func updateCommand(args []string, out, stderr io.Writer, checkout bool) int {
 		if err := o.flush(w); err != nil {
 			return 3
 		}
+	}
+	if !*machine {
+		result.Assistance.offer(stderr, ui, "", "")
 	}
 	return result.Exit
 }

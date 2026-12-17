@@ -78,13 +78,3 @@ func emitSkillResult(result skillResult, machine bool, out, stderr io.Writer) in
 }
 
 func skillFail(out io.Writer, err error) int { fmt.Fprintln(out, err); return 3 }
-
-func skillFailJSON(out io.Writer, err error, machine bool) int {
-	if machine {
-		_ = json.NewEncoder(out).Encode(struct {
-			Error string `json:"error"`
-		}{Error: err.Error()})
-		return 3
-	}
-	return skillFail(out, err)
-}

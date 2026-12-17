@@ -81,6 +81,9 @@ Use `just` directly in the checkout. These recipes run local code; `just update`
 | Preview changes               | `just dry-run`                     | `hs --dry-run`                     |
 | Sync                          | `just sync`                        | `hs`                               |
 | Check status                  | `just status`                      | `hs --status`                      |
+| Get help with a failure       | `just assist`                      | `hs assist`                        |
+| Show assistance preferences   | `just harness show`                | `hs harness show`                  |
+| Review recent incidents       | `just assist --list`               | `hs assist --list`                 |
 | Check health                  | `just doctor`                      | `hs doctor`                        |
 | Validate originals            | `just validate`                    | `hs validate`                      |
 | Compare outputs               | `just diff`                        | `hs diff`                          |
@@ -157,6 +160,33 @@ just detect --verbose
 just dry-run --verbose
 just status --json
 ```
+
+## Harness Assist
+
+In the development checkout, a failed operation can offer help from your preferred harness. Start with `just harness show` and `just assist --help`. The examples below use `hs` built from this checkout; v0.1.1 does not include Assist.
+
+Your saved source is also your preferred troubleshooting harness. A one-time sync or import never changes that preference. `hs harness set` lets you pick a different assistant even if it has no independent definitions. `hs harness set codex` chooses one directly; `hs harness reset` follows the saved source again. Neither command changes the sync source. `hs harness set --method display` puts display first; alternatives are `auto`, `prefill`, `copy-launch` and `copy`. A preference never grants permission to launch or share anything.
+
+| Action                                               | Command                                                         |
+| ---------------------------------------------------- | --------------------------------------------------------------- |
+| Review the latest failure                            | `hs assist` or `hs assist --last`                               |
+| Try another assistant once                           | `hs assist --harness opencode`                                  |
+| Display the prompt or copy without launching         | `hs assist --print` or `hs assist --copy`                       |
+| Get advice on current health without saving a report | `hs doctor --assist`                                            |
+| Review a local report                                | `hs assist show ID --json`                                      |
+| Prepare text for another computer                    | `hs assist --portable`                                          |
+| Disable future recording or re-enable it             | `hs harness set --history off` or `hs harness set --history on` |
+| Clear only diagnostic reports                        | `hs assist --clear` (confirm or pass `--yes`)                   |
+
+**You send the prompt.** The menu identifies the harness and method. Choose copy and launch to put one line on the clipboard and open an empty interactive harness from your home folder. Paste it yourself after any login or trust prompts. Review expanded text before sharing. A clipboard may be synchronized by your OS; `hs` never reads your previous clipboard. If a launch fails there is no automatic second attempt. A verified draft opens unsent. Clipboard or display remains available when a client, version or home-folder launch is unverified. Never assume a detected executable is suitable for a handoff. Check `hs doctor` for availability.
+
+The initial native draft adapter is restricted to verified OpenCode Desktop 2.6.0 on macOS. Terminal candidates are OpenCode, Claude Code, Codex, Pi, Gemini CLI and Copilot CLI. Cursor and Devin Local use manual handoff until verified desktop routes can select the user's home. Unknown or unsafe installations stay on copy/display. A launch is not a successful repair: the original exit code remains unchanged.
+
+**Machine boundary.** If you SSH from A to B and run `hs` on B, the installation, saved settings and report belong to B. The launch uses B's user home. Direct SSH terminals may offer an explicit OSC 52 client-clipboard request; delivery is unconfirmed. Use display and manual paste when forwarding is unavailable, including ambiguous tmux sessions. For advice on A, transfer only the reviewed portable summary. A does not need `hs` to read that text and cannot use B's ID to fetch its files. Use `--state-dir` consistently. A non-default state root or uncertain local executable uses a self-contained summary instead of a lookup command.
+
+**Privacy.** Failed writes, including conflicts during a requested sync, can retain up to ten sanitized reports in the selected state's private `.assist` directory. Reports expire after seven days and are purged during subsequent history writes. Disabling history does not delete existing reports. Previews and diagnostics keep advice in memory; no-op runs, routine drift and cancellations do not create reports. History is separate from rollback evidence. The report uses fixed categories and selected harness names, not raw stderr, prompts, diffs, tokens or local paths. The original CLI report may still contain private data. Use the `assistance` field rather than sharing the entire output.
+
+Agents should invoke operations with `--json` and set `HS_AGENT=1` when using a terminal. Machine and nested callers get no automatic handoff, clipboard change or recursive launch. See [the operating skill](skills/harness-sync/SKILL.md).
 
 ## Inspect before changing files
 

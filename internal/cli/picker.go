@@ -159,6 +159,12 @@ func pickSource(ui prompt.UI, out io.Writer, dir, current string, importing bool
 		}
 		return "", fmt.Errorf("no eligible source with independent definitions found; check hs detect or use --source HARNESS --source-root DIR")
 	}
+	if !importing && current == "" {
+		o.line("Your default source will also be used for assistance unless overridden.")
+		if err := o.flush(out); err != nil {
+			return "", err
+		}
+	}
 	title := "Where do you maintain your skills and subagents?"
 	if importing {
 		title = "Import independent items into " + displayNames[current] + " from:"

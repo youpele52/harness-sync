@@ -39,6 +39,7 @@ func Run(o Options) Report {
 		}
 	}
 	if err := run(o, &r); err != nil {
+		r.FailureCode = assistCause(err)
 		r.Errors = append(r.Errors, err.Error())
 		if r.Exit == 0 {
 			r.Exit = 3

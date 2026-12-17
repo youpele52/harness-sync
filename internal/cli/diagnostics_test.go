@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"harness-sync/internal/syncer"
 )
 
 func readDiagnostic(t *testing.T, code int, args ...string) diagnostic {
@@ -86,7 +88,7 @@ func TestSyncResolveKeepsLocal(t *testing.T) {
 	args := []string{"sync", "--resolve", "--source", "opencode", "--target", "claude-code"}
 	a := answers{t: t, keys: []string{"cancel"}}
 	a.run(130, args...)
-	a.keys = []string{"Inspect", "Keep local"}
+	a.keys = []string{"Inspect", "Keep local", "Exit"}
 	a.yes = true
 	out := a.run(3, args...)
 	if !strings.Contains(out, "Local conflicts skipped") {
@@ -138,5 +140,40 @@ func TestSyncValidateMissingLocalReference(t *testing.T) {
 	d := readDiagnostic(t, 3, "validate", "--source", "opencode")
 	if len(d.Issues) == 0 || d.Issues[0].Code != "asset_reference" {
 		t.Fatal(d)
+	}
+}
+
+func TestDoctorReportsAssistanceSurfaceDraftAndFallback(t *testing.T) {
+	syntheticHome(t)
+	dir, err := preferenceDir("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SSH_CONNECTION", "")
+	t.Setenv("SSH_TTY", "")
+	t.Setenv("TMUX", "")
+	if err := syncer.ConfigureAssist(dir, syncer.AssistSettings{Harness: "pi", Method: "display"}); err != nil {
+		t.Fatal(err)
+	}
+	var result diagnostic
+	if err := json.Unmarshal([]byte(assistanceJSON(t, 3, "doctor")), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Handoff == nil || result.Handoff.Harness != "pi" || result.Handoff.DraftStatus != "not verified" || result.Handoff.Reason == "" {
+		t.Fatalf("missing explicit capability status: %+v", result.Handoff)
+	}
+	if result.Handoff.LaunchSurface != "none" && result.Handoff.LaunchSurface != "local terminal (empty launch)" {
+		t.Fatalf("unexpected launch surface claim: %+v", result.Handoff)
+	}
+	wantFallback := "display"
+	if result.Handoff.Clipboard != "" {
+		wantFallback = "copy or display"
+	}
+	if result.Handoff.Fallback != wantFallback {
+		t.Fatalf("fallback=%q, want %q", result.Handoff.Fallback, wantFallback)
+	}
+	var out, stderr bytes.Buffer
+	if code := Main([]string{"doctor"}, &out, &stderr); code != 3 || !strings.Contains(out.String(), "Launch surface") || (!strings.Contains(out.String(), "Draft status") || !strings.Contains(out.String(), "not verified")) || !strings.Contains(out.String(), "Fallback") || !strings.Contains(out.String(), "Handoff reason") {
+		t.Fatalf("human doctor omitted capability details: code=%d output=%s stderr=%s", code, out.String(), stderr.String())
 	}
 }

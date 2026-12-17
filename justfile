@@ -143,3 +143,11 @@ skill *args:
 # Monitor a source in the foreground. Add --dry-run to avoid writes.
 watch *args:
     @just sync watch "$@"
+
+# Review a sanitized local diagnostic or prepare a troubleshooting prompt.
+assist *args:
+    @just sync assist "$@"
+
+# Choose the assistance harness without changing the synchronization source.
+harness *args:
+    @just sync harness "$@"

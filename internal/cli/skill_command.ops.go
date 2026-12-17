@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -35,8 +36,27 @@ func runSkillOperation(command string, args []string, out, stderr io.Writer, ui 
 	if done {
 		return code
 	}
+	authorized := opts.yes && command != "status" && !opts.dry
+	fail := func(err error) int {
+		if errors.Is(err, prompt.ErrCanceled) {
+			return 130
+		}
+		a := incident("skill", "", syncer.Report{Exit: 3, Targets: []string{opts.target}}, err)
+		if authorized {
+			a.save(opts.stateDir)
+		} else {
+			a.Effects = "read_only"
+		}
+		if opts.machine {
+			_ = json.NewEncoder(stderr).Encode(map[string]any{"error": err.Error(), "assistance": a, "exit_code": 3})
+		} else {
+			fmt.Fprintln(stderr, err)
+			a.offer(stderr, ui, opts.stateDir, "")
+		}
+		return 3
+	}
 	if opts.target != "" && displayNames[opts.target] == "" {
-		return skillFailJSON(stderr, fmt.Errorf("unknown skill target %q", opts.target), opts.machine)
+		return fail(fmt.Errorf("unknown skill target %q", opts.target))
 	}
 	if opts.dry && command == "status" {
 		fmt.Fprintln(stderr, "--dry-run is not applicable to status")
@@ -44,15 +64,15 @@ func runSkillOperation(command string, args []string, out, stderr io.Writer, ui 
 	}
 	stateDir, err := preferenceDir(opts.stateDir)
 	if err != nil {
-		return skillFailJSON(stderr, err, opts.machine)
+		return fail(err)
 	}
 	bundle, err := harnessskill.Digest()
 	if err != nil {
-		return skillFailJSON(stderr, err, opts.machine)
+		return fail(err)
 	}
 	registrations, err := loadSkillRegistrations(stateDir)
 	if err != nil {
-		return skillFailJSON(stderr, err, opts.machine)
+		return fail(err)
 	}
 	result := skillResult{FormatVersion: 1, Command: command, Version: Version, BundleDigest: bundle, Items: []skillItem{}}
 	if command == "status" {
@@ -60,15 +80,15 @@ func runSkillOperation(command string, args []string, out, stderr io.Writer, ui 
 	}
 	selected, err := skillOperationTargets(command, opts, registrations, ui)
 	if err != nil {
-		return skillFailJSON(stderr, err, opts.machine)
+		return fail(err)
 	}
 	for _, target := range selected {
 		path := filepath.Join(target.root, "harness-sync")
 		if err := plan.CheckOverlaps([]string{stateDir}, []string{target.root}); err != nil {
-			return skillFailJSON(stderr, err, opts.machine)
+			return fail(err)
 		}
 		if err := syncer.PrepareBundleRoot(target.root, false); err != nil {
-			return skillFailJSON(stderr, err, opts.machine)
+			return fail(err)
 		}
 		item := skillItem{Target: target.name, Path: path}
 		prior := findSkillRegistration(registrations, path)
@@ -76,7 +96,7 @@ func runSkillOperation(command string, args []string, out, stderr io.Writer, ui 
 		_, statErr := os.Lstat(path)
 		present := statErr == nil
 		if statErr != nil && !os.IsNotExist(statErr) {
-			return skillFailJSON(stderr, statErr, opts.machine)
+			return fail(statErr)
 		}
 		if prior != nil && digestErr == nil && digest == prior.Digest {
 			if err := verifySkillRegistration(path, *prior); err != nil {
@@ -137,7 +157,7 @@ func runSkillOperation(command string, args []string, out, stderr io.Writer, ui 
 			emitSkillResult(result, false, out, stderr)
 		}
 		if opts.machine || ui == nil {
-			return skillFailJSON(stderr, errors.New("mutations require --yes for automation or an interactive confirmation; use --dry-run to preview"), opts.machine)
+			return fail(errors.New("mutations require --yes for automation or an interactive confirmation; use --dry-run to preview"))
 		}
 		approved, promptErr := ui.Confirm("Apply the listed harness-sync skill changes?")
 		if promptErr != nil || !approved {
@@ -145,6 +165,7 @@ func runSkillOperation(command string, args []string, out, stderr io.Writer, ui 
 			return 130
 		}
 	}
+	authorized = true
 	err = syncer.WithBundleLock(stateDir, func() error {
 		current, err := loadSkillRegistrations(stateDir)
 		if err != nil {
@@ -173,7 +194,7 @@ func runSkillOperation(command string, args []string, out, stderr io.Writer, ui 
 		return nil
 	})
 	if err != nil {
-		return skillFailJSON(stderr, err, opts.machine)
+		return fail(err)
 	}
 	return emitSkillResult(result, opts.machine, out, stderr)
 }

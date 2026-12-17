@@ -152,6 +152,8 @@ func writeState(path string, data []byte, prior plan.ObservedOutput) error {
 	return syncDir(filepath.Dir(path))
 }
 
+var ErrInterruptedSync = errors.New("interrupted sync")
+
 func checkPending(root *os.Root) error {
 	j, err := state.ReadJournal(root)
 	if err != nil {
@@ -161,7 +163,7 @@ func checkPending(root *os.Root) error {
 		return fmt.Errorf("experimental journal present; inspect it before syncing")
 	}
 	if _, err := root.Lstat("sync-pending.json"); !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("interrupted sync: inspect %s and its backup before retrying", filepath.Join(root.Name(), "sync-pending.json"))
+		return fmt.Errorf("%w: inspect %s and its backup before retrying", ErrInterruptedSync, filepath.Join(root.Name(), "sync-pending.json"))
 	}
 	return nil
 }

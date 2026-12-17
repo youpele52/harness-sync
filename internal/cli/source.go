@@ -89,15 +89,22 @@ func sourceCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		}
 	}
 	result := struct {
-		FormatVersion int      `json:"format_version"`
-		Source        string   `json:"source"`
-		StateDir      string   `json:"state_dir"`
-		Errors        []string `json:"errors"`
-		ExitCode      int      `json:"exit_code"`
+		Assistance    *assistance `json:"assistance,omitempty"`
+		FormatVersion int         `json:"format_version"`
+		Source        string      `json:"source"`
+		StateDir      string      `json:"state_dir"`
+		Errors        []string    `json:"errors"`
+		ExitCode      int         `json:"exit_code"`
 	}{FormatVersion: 1, Source: preference.Source, StateDir: root, Errors: []string{}}
 	if err != nil {
 		result.Errors = append(result.Errors, err.Error())
 		result.ExitCode = 3
+		result.Assistance = incident("source", "", syncer.Report{Exit: 3, Source: preference.Source}, err)
+		if action == "reset" || selected != "" {
+			result.Assistance.save(*dir)
+		} else {
+			result.Assistance.Effects = "read_only"
+		}
 	}
 	var outputErr error
 	if *machine {
@@ -114,6 +121,9 @@ func sourceCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 	if outputErr != nil {
 		fmt.Fprintln(stderr, outputErr)
 		return 3
+	}
+	if !*machine {
+		result.Assistance.offer(stderr, ui, *dir, "")
 	}
 	return result.ExitCode
 }

@@ -19,12 +19,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: go vet ./internal/syncer ./internal/skillcopy ./internal/bootstrap ./internal/cli ./internal/prompt ./cmd/hs ./cmd/harness-sync
+      - run: go vet ./internal/syncer ./internal/skillcopy ./internal/bootstrap ./internal/cli ./internal/prompt ./internal/handoff ./cmd/hs ./cmd/harness-sync
       - if: runner.os == 'Windows'
         run: go test -count=1 -run '^TestWindows(StateACL|PrivateState)' ./internal/securefs
       - run: go test -count=1 -run '^TestInstalledSync$' ./cmd/hs
-      - run: go test -count=1 -run '^Test(Sync|Skill|Rollback|Watch|Doctor|Validate|Diff|Update|GoUpdate)' ./internal/cli
-      - run: go test -count=1 ./internal/skillcopy ./internal/bootstrap ./internal/syncer ./internal/prompt
+      - run: go test -count=1 -run '^Test(Sync|Skill|Rollback|Watch|Doctor|Validate|Diff|Update|GoUpdate|Assist|Harness)' ./internal/cli
+      - run: go test -count=1 ./internal/skillcopy ./internal/bootstrap ./internal/syncer ./internal/prompt ./internal/handoff
       - if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/test-install.ps1

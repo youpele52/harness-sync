@@ -32,6 +32,7 @@ type Options struct {
 }
 
 type Report struct {
+	FailureCode   string                `json:"-"`
 	SourceChanged bool                  `json:"source_changed,omitempty"`
 	Version       int                   `json:"format_version"`
 	Source        string                `json:"source"`

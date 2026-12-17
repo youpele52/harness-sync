@@ -95,12 +95,13 @@ func watchCommand(args []string, out, stderr io.Writer) int {
 		err = runWatch(ctx, dir, f, out)
 	}
 	if err != nil {
-		if f.machine {
-			_ = json.NewEncoder(out).Encode(syncer.WatchStatus{Version: 1, Command: "watch", Status: "stopped", Error: err.Error(), Exit: 3})
-		} else {
-			o := newOutput(stderr)
-			o.line("Watch stopped: %s", err)
-			_ = o.flush(stderr)
+		var reported watchIncident
+		if !errors.As(err, &reported) {
+			w := stderr
+			if f.machine {
+				w = out
+			}
+			_ = watchFailure(w, f, syncer.WatchStatus{Version: 1, Command: "watch", Status: "stopped", Error: err.Error(), Exit: 3, Source: f.source, Targets: f.targets}, err)
 		}
 		return 3
 	}
@@ -209,7 +210,7 @@ func runWatch(ctx context.Context, dir string, f syncFlags, out io.Writer) (resu
 	}
 	if r.Exit != 0 {
 		_ = watchReport(out, f, r)
-		return fmt.Errorf("initial preview blocked; inspect hs diff")
+		return blockedWatch("initial preview blocked; inspect hs diff")
 	}
 	source := first.projection.Input.Roots[0]
 	w.flags.root = source
@@ -268,12 +269,7 @@ func runWatch(ctx context.Context, dir string, f syncFlags, out io.Writer) (resu
 					return e
 				}
 			}
-			if f.machine {
-				return json.NewEncoder(out).Encode(status)
-			}
-			o := newOutput(out)
-			o.line("Watch paused: %s. Waiting for the next source edit.", err)
-			return o.flush(out)
+			return watchFailure(out, f, status, err)
 		}
 		status.Status = "watching"
 		status.Error = ""
@@ -282,7 +278,7 @@ func runWatch(ctx context.Context, dir string, f syncFlags, out io.Writer) (resu
 			return err
 		}
 		if report.Exit != 0 {
-			return fmt.Errorf("%s; review before restarting", report.Status)
+			return blockedWatch(report.Status)
 		}
 		if err = w.guard(first.projection.Input); err != nil {
 			return err
@@ -359,14 +355,4 @@ func runWatch(ctx context.Context, dir string, f syncFlags, out io.Writer) (resu
 			quiet.Reset(500 * time.Millisecond)
 		}
 	}
-}
-
-func watchReport(out io.Writer, f syncFlags, r syncer.Report) error {
-	if f.machine {
-		return json.NewEncoder(out).Encode(struct {
-			Command string `json:"command"`
-			syncer.Report
-		}{"watch", r})
-	}
-	return printSummary(out, r, f.verbose)
 }

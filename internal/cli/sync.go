@@ -19,14 +19,18 @@ import (
 // Main is the user-facing entry point. Keep diagnostic commands on their
 // own parser so an incomplete inspection cannot become a write request.
 func Main(args []string, stdout, stderr io.Writer) int {
-	return mainWithUI(args, stdout, stderr, prompt.Terminal(stdout))
+	return mainWithUI(args, stdout, stderr, assistCaller(prompt.Terminal(stdout)))
 }
 
 func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "assist":
+			return assistCommand(args[1:], stdout, stderr, ui)
+		case "harness":
+			return harnessCommand(args[1:], stdout, stderr, ui)
 		case "update", "__update-installed":
-			return updateCommand(args[1:], stdout, stderr, args[0] == "__update-installed")
+			return updateCommand(args[1:], stdout, stderr, args[0] == "__update-installed", ui)
 		case "__install-release":
 			return installRelease(args[1:], stdout, stderr)
 		case "watch":
@@ -36,7 +40,7 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		case "skill":
 			return skillCommand(args[1:], stdout, stderr, ui)
 		case "diff", "doctor", "validate":
-			return diagnosticCommand(args[0], args[1:], stdout, stderr)
+			return diagnosticCommand(args[0], args[1:], stdout, stderr, ui)
 		case "source":
 			return sourceCommand(args[1:], stdout, stderr, ui)
 		case "version", "--version", "legacy-inspect", "detect":
@@ -68,6 +72,8 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
   hs rollback --list     Review history before undo or recovery
   hs skill               Read the bundled operating guide
   hs sync --resolve      Review conflicts interactively
+  hs assist              Investigate a recent failure
+  hs harness show        Show assistance preferences
   hs doctor [--deep]     Check local health and native evidence
   hs validate [--strict] Validate source and translations
   hs diff [--full]       Compare planned outputs without writing
@@ -125,14 +131,21 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		report.Errors = []string{err.Error()}
 		report.Exit = 3
 	}
+	advice := syncAssistance(f, report, err)
 	if f.machine {
-		err = json.NewEncoder(stdout).Encode(report)
+		err = json.NewEncoder(stdout).Encode(struct {
+			syncer.Report
+			Assistance *assistance `json:"assistance,omitempty"`
+		}{report, advice})
 	} else {
 		err = printSummary(stdout, report, f.verbose)
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 3
+	}
+	if !f.machine {
+		advice.offer(stdout, f.ui, f.state, report.Source)
 	}
 	if f.ui != nil && len(args) == 0 && report.Status == "synced" && report.Exit == 0 {
 		automaticUpdate(stderr)
@@ -186,15 +199,23 @@ func (f syncFlags) run() (syncer.Report, error) {
 		return r, err
 	}
 	if f.importFrom != "" {
+		r.Mode = "import"
+		if f.dry {
+			r.Mode = "import-preview"
+		}
 		return f.importItems(dir, pref, r)
 	}
 	source, err := state.ResolveSource(pref, f.source)
 	if err != nil {
+		if pref.Source == "" && f.source == "" {
+			r.FailureCode = "no_source"
+		}
 		return r, err
 	}
 	r.Source = source
 	targets, warnings, err := f.selectTargets(source)
 	if err != nil {
+		r.FailureCode = "scope"
 		return r, err
 	}
 	if source != pref.Source && pref.Source != "" {
@@ -231,6 +252,10 @@ func (f syncFlags) run() (syncer.Report, error) {
 	inventory := inventoryOptions{Root: f.root, StateRoot: dir, Targets: targets, PreparePi: prepare, Status: f.status, Prune: f.prune && !f.status}
 	input, excluded, err := syncInventory(&inv, source, inventory)
 	if err != nil {
+		r.FailureCode = "inventory"
+		for _, t := range targets {
+			r.Targets = append(r.Targets, t.Name)
+		}
 		return r, err
 	}
 	saveChoice := func(report syncer.Report) error {
@@ -249,7 +274,7 @@ func (f syncFlags) run() (syncer.Report, error) {
 				return err
 			}
 			pref = choice
-			fmt.Fprintln(f.out, "Default saved. Change it with hs source set.")
+			fmt.Fprintln(f.out, "Default saved. Assistance follows this source unless you set an override.")
 		}
 		return nil
 	}

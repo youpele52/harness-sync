@@ -120,6 +120,7 @@ func TestSyncAutomationNeverGuessesOrPrompts(t *testing.T) {
 		}
 	}
 	a.run(3, "source", "set", "--json")
+	a.keys = []string{"Exit"}
 	a.run(3, "--status")
 	a.run(0, "--source", "opencode", "--target", "cursor")
 	saved(t, "")
@@ -128,6 +129,7 @@ func TestSyncAutomationNeverGuessesOrPrompts(t *testing.T) {
 		t.Fatal(code, out.String())
 	}
 	a.run(0, "source", "set", "claude-code")
+	a.keys = []string{"Exit"}
 	a.run(3, "--status", "--target", "cursor")
 	saved(t, "claude-code")
 }
@@ -221,12 +223,14 @@ func TestSyncPickerNoSourceOrEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := answers{t: t}
+	a.keys = []string{"Exit"}
 	if out := a.run(3); !strings.Contains(out, "--source-root") {
 		t.Fatal(out)
 	}
 	if err := os.MkdirAll(filepath.Join(base, ".claude"), 0700); err != nil {
 		t.Fatal(err)
 	}
+	a.keys = []string{"Exit"}
 	if out := a.run(3); !strings.Contains(out, "empty or unsupported") {
 		t.Fatal(out)
 	}

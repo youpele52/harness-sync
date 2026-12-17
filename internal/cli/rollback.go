@@ -14,13 +14,14 @@ import (
 )
 
 type rollbackResult struct {
-	Version int           `json:"format_version"`
-	Command string        `json:"command"`
-	Status  string        `json:"status"`
-	Runs    []rollbackRow `json:"runs,omitempty"`
-	Changes []string      `json:"paths,omitempty"`
-	Errors  []string      `json:"errors"`
-	Exit    int           `json:"exit_code"`
+	Assistance *assistance   `json:"assistance,omitempty"`
+	Version    int           `json:"format_version"`
+	Command    string        `json:"command"`
+	Status     string        `json:"status"`
+	Runs       []rollbackRow `json:"runs,omitempty"`
+	Changes    []string      `json:"paths,omitempty"`
+	Errors     []string      `json:"errors"`
+	Exit       int           `json:"exit_code"`
 }
 type rollbackRow struct {
 	ID          string   `json:"run_id"`
@@ -87,6 +88,7 @@ func rollbackCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int 
 		return 2
 	}
 	r := rollbackResult{Version: 1, Command: "rollback", Status: "clean", Errors: []string{}}
+	authorized := false
 	run := func() error {
 		dir, err := preferenceDir(*stateDir)
 		if err != nil {
@@ -178,6 +180,7 @@ func rollbackCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int 
 				return prompt.ErrCanceled
 			}
 		}
+		authorized = true
 		if err = apply(); err != nil {
 			return err
 		}
@@ -195,6 +198,12 @@ func rollbackCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int 
 			r.Status = "blocked"
 			r.Exit = 3
 			r.Errors = append(r.Errors, err.Error())
+			r.Assistance = incident("rollback", "", syncer.Report{Exit: 3}, err)
+			if authorized && !*list && !*dry {
+				r.Assistance.save(*stateDir)
+			} else {
+				r.Assistance.Effects = "read_only"
+			}
 		}
 	}
 	var err error
@@ -206,6 +215,12 @@ func rollbackCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int 
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 3
+	}
+	if !*machine {
+		if *yes {
+			ui = nil
+		}
+		r.Assistance.offer(stdout, ui, *stateDir, "")
 	}
 	return r.Exit
 }

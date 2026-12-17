@@ -7,8 +7,10 @@ import (
 	"io"
 	"strings"
 
+	"harness-sync/internal/handoff"
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/plan"
+	"harness-sync/internal/prompt"
 	"harness-sync/internal/state"
 	"harness-sync/internal/syncer"
 )
@@ -29,6 +31,8 @@ type finding struct {
 	Remedy   string `json:"remedy,omitempty"`
 }
 type diagnostic struct {
+	Assistance *assistance   `json:"assistance,omitempty"`
+	Handoff    *assistHealth `json:"handoff,omitempty"`
 	syncer.Report
 	Command   string       `json:"command"`
 	Issues    []finding    `json:"issues"`
@@ -39,7 +43,8 @@ type diagnostic struct {
 	Unchanged []string     `json:"unchanged,omitempty"`
 }
 
-func diagnosticCommand(name string, args []string, out, stderr io.Writer) int {
+func diagnosticCommand(name string, args []string, out, stderr io.Writer, ui prompt.UI) int {
+	var help bool
 	var f diagnosticFlags
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -56,6 +61,7 @@ func diagnosticCommand(name string, args []string, out, stderr io.Writer) int {
 	case "validate":
 		fs.BoolVar(&f.strict, "strict", false, "fail on portability warnings")
 	case "doctor":
+		fs.BoolVar(&help, "assist", false, "review help for this health check without saving a report")
 		fs.StringVar(&f.claudeHash, "claude-sha256", "", "allow local claude agents listing only for this trusted executable digest (requires --deep)")
 		fs.BoolVar(&f.deep, "deep", false, "include available native recognition checks and manual steps")
 	case "diff":
@@ -77,12 +83,37 @@ func diagnosticCommand(name string, args []string, out, stderr io.Writer) int {
 	f.workers = 4
 	f.projection = &syncer.Projection{}
 	d := diagnostic{Command: name, Issues: []finding{}, Report: syncer.Report{Mode: name, Version: 1, Status: "ok"}}
+	if name == "doctor" {
+		dir, e := preferenceDir(f.state)
+		if e == nil {
+			_, h, e := assistPreference(dir, "")
+			if e == nil {
+				c := assistCapability(h)
+				d.Handoff = newAssistHealth(h, c)
+			}
+		}
+	}
 	if err := d.inspect(f); err != nil {
 		d.problem("inspection", err.Error(), "Check your source, selected paths and state.")
 		d.Status = "error"
 	}
 	if d.Exit != 0 && d.Status == "ok" {
 		d.Status = "failed"
+	}
+	if help || d.Exit != 0 && d.Status != "drift" && d.Status != "planned" && d.Status != "stale" || len(d.Conflicts) > 0 {
+		code := ""
+		if name == "doctor" && len(d.Conflicts) == 0 {
+			code = "health"
+			for _, issue := range d.Issues {
+				if issue.Code == "pending" {
+					code = "recovery_required"
+				}
+			}
+		}
+		if name == "validate" {
+			code = "invalid"
+		}
+		d.Assistance = incident(name, code, d.Report, nil)
 	}
 	var err error
 	if f.machine {
@@ -93,6 +124,12 @@ func diagnosticCommand(name string, args []string, out, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 3
+	}
+	if !f.machine {
+		if !help {
+			ui = nil
+		}
+		d.Assistance.offer(out, ui, f.state, "")
 	}
 	return d.Exit
 }
@@ -172,6 +209,28 @@ func (d diagnostic) print(out io.Writer, f diagnosticFlags) error {
 	o.line("%s   %s", strings.ToUpper(d.Command[:1])+d.Command[1:], strings.ReplaceAll(d.Status, "_", " "))
 	if d.Source != "" {
 		o.line("Source: %s (%s, %s)", harnessName(d.Source), countLabel(d.Skills, "skill"), countLabel(d.Agents, "agent"))
+	}
+	if h := d.Handoff; h != nil {
+		label := harnessName(h.Harness)
+		if label == "" {
+			label = "Not configured"
+		}
+		o.row("Assistance", label+" · "+h.Method)
+		clip := h.Clipboard
+		if clip == "" {
+			clip = "Unavailable"
+		}
+		if h.Remote {
+			clip += " (remote session)"
+		}
+		if h.Forward {
+			clip += "; delivery unconfirmed"
+		}
+		o.row("Clipboard", clip)
+		o.row("Launch surface", h.LaunchSurface)
+		o.row("Draft status", h.DraftStatus)
+		o.row("Fallback", h.Fallback)
+		o.row("Handoff reason", h.Reason)
 	}
 	for _, h := range d.Harnesses {
 		o.row(harnessName(h.Name), h.String())
@@ -263,5 +322,39 @@ func (d *diagnostic) validate(q inspection.Request, strict bool) {
 		d.Status = "failed"
 	} else if len(d.Issues) > 0 {
 		d.Status = "review"
+	}
+}
+
+type assistHealth struct {
+	Harness       string `json:"harness"`
+	Method        string `json:"method"`
+	Clipboard     string `json:"clipboard"`
+	LaunchSurface string `json:"launch_surface"`
+	DraftStatus   string `json:"draft_status"`
+	Fallback      string `json:"fallback"`
+	Reason        string `json:"reason"`
+	Remote        bool   `json:"remote"`
+	Forward       bool   `json:"forward"`
+}
+
+func newAssistHealth(harness string, c handoff.Capability) *assistHealth {
+	surface := "none"
+	if c.CanPrefill && c.CanLaunch && c.Harness == "opencode" {
+		surface = "verified OpenCode Desktop draft"
+	} else if c.CanLaunch {
+		surface = "local terminal (empty launch)"
+	}
+	draft := "not verified"
+	if c.CanPrefill && c.Harness == "opencode" && c.CanLaunch {
+		draft = "verified unsent draft"
+	}
+	fallback := "display"
+	if c.CanCopy {
+		fallback = "copy or display"
+	}
+	return &assistHealth{
+		Harness: harness, Method: assistMethod(c), Clipboard: c.Clipboard,
+		LaunchSurface: surface, DraftStatus: draft, Fallback: fallback, Reason: c.Reason,
+		Remote: c.Remote, Forward: c.Forward,
 	}
 }

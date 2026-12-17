@@ -156,7 +156,11 @@ func parseOptions(flags *flag.FlagSet, args []string, stdout io.Writer) (int, bo
 
 func optionValue(name string) string {
 	switch name {
-	case "source", "target", "render-target", "inspect-target", "import-from":
+	case "history":
+		return "on|off"
+	case "method":
+		return "MODE"
+	case "harness", "source", "target", "render-target", "inspect-target", "import-from":
 		return "HARNESS"
 	case "root", "target-root-for":
 		return "HARNESS=ABSOLUTE_DIR"
