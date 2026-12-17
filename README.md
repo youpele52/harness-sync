@@ -12,7 +12,7 @@ Supported harnesses: **OpenCode, Claude Code, Codex, Pi, Cursor, Gemini CLI, Git
 
 Install the prebuilt `hs` binary on macOS, Linux or Windows, on x86-64 or ARM64. No Go installation, repository checkout or administrator privileges needed.
 
-The curl installers download the [latest stable release](https://github.com/youpele52/harness-sync/releases/latest). For features newer than v0.1.0, [run from the checkout with Just](#run-from-the-checkout-with-just). Check `hs version` and `hs --help` before using a release binary.
+The curl installers download the [latest stable release](https://github.com/youpele52/harness-sync/releases/latest). See the [changelog](docs/CHANGELOG.md) for what’s included. To try unreleased features, [run from the checkout with Just](#run-from-the-checkout-with-just). Check `hs version` and `hs --help` before using a release binary.
 
 **macOS and Linux**
 
@@ -163,7 +163,7 @@ just status --json
 
 ## Harness Assist
 
-In the development checkout, a failed operation can offer help from your preferred harness. Start with `just harness show` and `just assist --help`. The examples below use `hs` built from this checkout; v0.1.1 does not include Assist.
+Starting with v0.1.2, a failed operation can offer help from your preferred harness. Run `hs harness show` to check your preference or `hs doctor --assist` to review current issues. From the checkout, use `just harness show` or `just doctor --assist`.
 
 Your saved source is also your preferred troubleshooting harness. A one-time sync or import never changes that preference. `hs harness set` lets you pick a different assistant even if it has no independent definitions. `hs harness set codex` chooses one directly; `hs harness reset` follows the saved source again. Neither command changes the sync source. `hs harness set --method display` puts display first; alternatives are `auto`, `prefill`, `copy-launch` and `copy`. A preference never grants permission to launch or share anything.
 
@@ -194,7 +194,7 @@ Agents should invoke operations with `--json` and set `HS_AGENT=1` when using a 
 
 ## Inspect before changing files
 
-These commands are in the development checkout, not the v0.1.0 download. Each accepts `--json`. They do not select a source interactively: configure one or pass `--source NAME`.
+These commands are available starting with v0.1.1. Each accepts `--json`. They do not select a source interactively: configure one or pass `--source NAME`.
 
 - `hs doctor` reports discovery, independent and managed counts, local problems, interrupted runs and drift. `hs doctor --deep` adds application-specific verification steps. File checks cannot prove agent invocation. By default neither command launches an application. To opt in to a local Claude Code user-agent listing, pass `--deep --claude-sha256 SHA256` with the independently trusted digest of the installed executable. This runs `claude agents`, not a model prompt. The application can read its own configuration; prefer an isolated profile. Unknown listing formats remain unverified.
 - `hs validate` checks the original definitions, skill trees and known prerequisites. Add `--target codex` or repeat `--target` to render and parse selected translations offline. `--strict` treats portability warnings as failures. Validation does not execute skill scripts.
