@@ -25,10 +25,15 @@ type Capability struct {
 	approvedHarness  string
 	launcherInfo     os.FileInfo
 	homeInfo         os.FileInfo
+	desktop          *Capability
 }
 
 // Inspect returns passive local candidates for a supported harness name.
 func Inspect(harness string) Capability {
+	return inspect(harness, trustedTerminal)
+}
+
+func inspect(harness string, terminal func(string) (string, error)) Capability {
 	name := canonicalHarness(harness)
 	c := Capability{Harness: name, Reason: "unsupported harness; display or copy the reviewed prompt", Remote: isRemote()}
 	c.Clipboard = clipboardLabel()
@@ -40,7 +45,7 @@ func Inspect(harness string) Capability {
 	var homeErr error
 	c.home, homeErr = verifiedEffectiveHome()
 	if homeErr != nil {
-		c.Reason = "effective OS account home could not be verified or matches redirected environment; display or copy only"
+		c.Reason = homeErr.Error() + "; display or copy only"
 		return c
 	}
 	info, e := os.Stat(c.home)
@@ -51,9 +56,10 @@ func Inspect(harness string) Capability {
 	c.homeInfo = info
 	c.approvedHome = c.home
 	if !c.Remote {
-		inspectDesktop(&c)
-		if c.CanPrefill {
-			return c
+		desktop := c
+		inspectDesktop(&desktop)
+		if desktop.CanPrefill {
+			c.desktop, c.CanPrefill, c.Reason = &desktop, true, desktop.Reason
 		}
 	}
 	candidate := launcherName(name)
@@ -61,8 +67,11 @@ func Inspect(harness string) Capability {
 		c.Reason = "no unambiguous supported local launcher; display or copy the prompt"
 		return c
 	}
-	path, err := trustedLauncher(candidate)
+	path, err := terminal(candidate)
 	if err != nil {
+		if c.CanPrefill {
+			return c
+		}
 		c.Reason = "no trusted absolute local launcher found; display or copy the prompt"
 		return c
 	}
@@ -73,9 +82,8 @@ func Inspect(harness string) Capability {
 	c.Launcher = path
 	c.approvedLauncher, c.approvedHome, c.approvedHarness = path, c.home, name
 	c.CanLaunch = true
-	c.CanPrefill = false
 	if c.Remote {
-		c.Reason = "SSH/tmux detected; local launch only, client forwarding is not enabled"
+		c.Reason = "Verified terminal launcher on this host; no desktop handoff over SSH"
 	}
 	return c
 }
@@ -109,14 +117,14 @@ func (c Capability) EnableClientForwarding() (Capability, error) {
 	}
 	c.Forward = true
 	c.CanCopy = true
-	c.Clipboard = "SSH client clipboard request (OSC 52; delivery unconfirmed)"
-	c.Reason = "explicit OSC 52 forwarding request; client delivery cannot be confirmed"
+	c.Clipboard = "SSH client clipboard (OSC 52)"
 	return c, nil
 }
 
 // Only a verified desktop adapter can receive draft text.
 func (c Capability) Launch(draft string) (foreground bool, err error) {
-	if c.CanPrefill && c.approvedHarness == "opencode-desktop" && !isRemote() {
+	if draft != "" && c.CanPrefill && c.desktop != nil && c.Harness == c.desktop.Harness && !isRemote() {
+		c = *c.desktop
 		currentHome, homeErr := verifiedEffectiveHome()
 		current, err := os.Stat(c.home)
 		if homeErr != nil || currentHome != c.approvedHome || err != nil || c.homeInfo == nil || !os.SameFile(c.homeInfo, current) {
@@ -182,8 +190,10 @@ func launcherName(harness string) string {
 		return "gemini"
 	case "copilot":
 		return "copilot"
-	// Cursor's generic `agent` binary and Devin's desktop identity are
-	// intentionally not inferred from executable names.
+	case "cursor":
+		return "cursor-agent"
+	case "devin-local":
+		return "devin"
 	default:
 		return ""
 	}

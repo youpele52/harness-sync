@@ -56,22 +56,27 @@ func canRetrieveLocal(id string) bool {
 
 type assistAction struct{ key, label string }
 
-func assistActions(c handoff.Capability, method string, portable bool) []assistAction {
+func terminalName(name string) string {
+	switch name {
+	case "cursor":
+		return "Cursor CLI"
+	case "devin-local":
+		return "Devin CLI"
+	}
+	return harnessName(name)
+}
+
+func assistActions(c handoff.Capability, method string) []assistAction {
 	var actions []assistAction
-	name := harnessName(c.Harness)
-	copyLabel := "Copy prompt"
-	if c.Forward {
-		copyLabel = "Request client clipboard copy"
-	}
-	if c.CanPrefill && !portable && !c.Remote {
-		actions = append(actions, assistAction{"prefill", "Open unsent draft in " + name})
-	}
 	if c.CanLaunch && c.CanCopy {
-		actions = append(actions, assistAction{"copy-launch", copyLabel + " and open " + name})
+		actions = append(actions, assistAction{"copy-launch", "Copy prompt and open " + terminalName(c.Harness)})
 	}
-	actions = append(actions, assistAction{"display", "Display diagnostic prompt"})
+	if c.CanPrefill && !c.Remote {
+		actions = append(actions, assistAction{"prefill", "Open unsent draft in " + harnessName(c.Harness) + " Desktop"})
+	}
+	actions = append(actions, assistAction{"display", "Review diagnostic prompt"})
 	if c.CanCopy {
-		actions = append(actions, assistAction{"copy", copyLabel + " only"})
+		actions = append(actions, assistAction{"copy", "Copy prompt only"})
 	}
 	actions = append(actions, assistAction{"choose", "Choose another harness"}, assistAction{"exit", "Exit"})
 	if method != "" {
@@ -90,11 +95,8 @@ func displayAssist(out io.Writer, text string) error {
 	return err
 }
 
-func copyAssist(out io.Writer, c handoff.Capability, text string) (bool, error) {
-	if !c.CanCopy {
-		return false, fmt.Errorf("no supported clipboard provider")
-	}
-	confirmed, err := c.Copy(text)
+func copyAssist(out io.Writer, copyPrompt func(string) (bool, error), text string) (bool, error) {
+	confirmed, err := copyPrompt(text)
 	if err != nil {
 		return false, err
 	}
@@ -114,34 +116,57 @@ func assistCapability(name string) handoff.Capability {
 		}
 		c.CanCopy = false
 		c.Clipboard = ""
-		c.Reason = "Remote clipboard delivery unavailable. Use display and manual paste."
+		if c.CanLaunch {
+			c.Reason = "Remote clipboard delivery unavailable. Use display and manual paste."
+		}
 	}
 	return c
 }
 
-func assistMenu(out io.Writer, ui prompt.UI, a *assistance, name, method string, portable bool) error {
+type assistSession struct {
+	handoff.Capability
+	copyPrompt func(string) (bool, error)
+	launch     func(string) (bool, error)
+}
+
+func assistMenu(out io.Writer, ui prompt.UI, a *assistance, name, method string, customState bool) error {
+	return runAssistMenu(out, ui, *a, name, method, customState, func(name string) assistSession {
+		c := assistCapability(name)
+		return assistSession{c, c.Copy, c.Launch}
+	})
+}
+
+func runAssistMenu(out io.Writer, ui prompt.UI, a assistance, name, method string, customState bool, inspect func(string) assistSession) error {
 	if ui == nil {
 		return fmt.Errorf("interactive assistance requires a terminal")
 	}
-	portable = portable || !canRetrieveLocal(a.ID)
+	if customState || !canRetrieveLocal(a.ID) {
+		a.ID = ""
+	}
+	text := a.text(false)
 	for {
-		c := assistCapability(name)
-		actions := assistActions(c, method, portable)
+		c := inspect(name)
+		actions := assistActions(c.Capability, method)
 		choices := make([]prompt.Choice, 0, len(actions))
 		for _, action := range actions {
 			choices = append(choices, prompt.Choice{Label: action.label})
 		}
 		o := newOutput(out)
 		scope := "Local report ID"
-		if portable {
-			scope = "Portable summary (review before sharing)"
+		if a.ID == "" {
+			scope = "Sanitized summary"
 		}
+		o.line("")
 		o.line("Harness Assist   %s", scope)
-		if c.CanLaunch && (c.CanCopy || c.CanPrefill) {
-			o.line("Open from home: %s", o.path(c.Launcher))
-		} else if name != "" {
-			o.line("%s: %s", harnessName(name), c.Reason)
+		if c.Forward {
+			o.line("  Copy requests the SSH client clipboard (OSC 52); delivery is unconfirmed.")
 		}
+		if c.CanLaunch && c.CanCopy {
+			o.line("  Open from home: %s", o.path(c.Launcher))
+		} else if name != "" {
+			o.line("  %s: %s", harnessName(name), c.Reason)
+		}
+		o.line("")
 		if err := o.flush(out); err != nil {
 			return err
 		}
@@ -150,7 +175,6 @@ func assistMenu(out io.Writer, ui prompt.UI, a *assistance, name, method string,
 			return err
 		}
 		action := actions[choice].key
-		text := a.text(portable)
 		switch action {
 		case "choose":
 			name, err = chooseAssistant(ui, name)
@@ -167,46 +191,22 @@ func assistMenu(out io.Writer, ui prompt.UI, a *assistance, name, method string,
 		case "exit":
 			return nil
 		}
-		if portable {
-			if err = displayAssist(out, text); err != nil {
-				return err
-			}
-			ok, err := ui.Confirm("Share this sanitized summary using the selected action?")
-			if err != nil {
-				return err
-			}
-			if !ok {
-				return prompt.ErrCanceled
-			}
-		}
 		draft := ""
 		if action == "prefill" {
 			draft = text
 		} else {
-			confirmed, e := copyAssist(out, c, text)
+			_, e := copyAssist(out, c.copyPrompt, text)
 			if e != nil {
 				fmt.Fprintln(out, "Clipboard unavailable. No harness opened.")
 				_ = displayAssist(out, text)
 				return e
-			}
-			if !confirmed {
-				_ = displayAssist(out, text)
-				if action != "copy" {
-					ok, e := ui.Confirm("Open the empty terminal harness anyway?")
-					if e != nil {
-						return e
-					}
-					if !ok {
-						return prompt.ErrCanceled
-					}
-				}
 			}
 			if action == "copy" {
 				return nil
 			}
 			fmt.Fprintln(out, "Paste into the empty prompt, review it and press Enter yourself.")
 		}
-		foreground, e := c.Launch(draft)
+		foreground, e := c.launch(draft)
 		if e != nil {
 			if action == "copy-launch" {
 				fmt.Fprintln(out, "Launch failed. The clipboard request was already made.")
@@ -216,7 +216,7 @@ func assistMenu(out io.Writer, ui prompt.UI, a *assistance, name, method string,
 			_ = displayAssist(out, text)
 			return e
 		}
-		if foreground && !portable {
+		if foreground && a.ID != "" {
 			yes, e := ui.Confirm("Run a new read-only hs doctor check for the saved default?")
 			if e != nil {
 				return e
@@ -231,13 +231,13 @@ func assistMenu(out io.Writer, ui prompt.UI, a *assistance, name, method string,
 
 func assistMethod(c handoff.Capability) string {
 	var choices []string
-	if c.CanPrefill {
-		choices = append(choices, "unsent draft")
-	}
 	if c.CanLaunch && c.CanCopy {
 		choices = append(choices, "copy and launch")
 	} else if c.CanCopy {
 		choices = append(choices, "copy only")
+	}
+	if c.CanPrefill {
+		choices = append(choices, "unsent draft")
 	}
 	if len(choices) == 0 {
 		return "display only"

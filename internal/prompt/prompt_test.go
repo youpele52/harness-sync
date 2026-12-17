@@ -49,7 +49,11 @@ func TestInvalidNumberDoesNotAcceptInitialChoice(t *testing.T) {
 func TestChooseCancellation(t *testing.T) {
 	for name, input := range map[string]string{"Ctrl+C": "\x03", "Escape": "\x1b", "EOF": "", "Partial escape EOF": "\x1b["} {
 		t.Run(name, func(t *testing.T) {
-			_, err := choose(strings.NewReader(input), &bytes.Buffer{}, "Pick", []Choice{{Label: "one"}}, 0, false)
+			var out bytes.Buffer
+			_, err := choose(strings.NewReader(input), &out, "Pick", []Choice{{Label: "one"}}, 0, false)
+			if !strings.HasSuffix(out.String(), "\r\n") {
+				t.Fatal("canceled prompt left cursor on the same line")
+			}
 			if !errors.Is(err, ErrCanceled) {
 				t.Fatalf("choose error = %v, want ErrCanceled", err)
 			}
@@ -167,5 +171,26 @@ func TestInvalidInteractiveNumberKeepsFooterRowForArrows(t *testing.T) {
 	}
 	if !strings.Contains(text, "\x1b[36m > 2) two") {
 		t.Fatalf("arrow navigation after invalid input did not repaint selection: %q", text)
+	}
+}
+
+func TestChoiceSpacingAndRedraw(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	choices := []Choice{{Label: "First"}, {Label: "Exit"}}
+	for _, plain := range []bool{false, true} {
+		var out bytes.Buffer
+		if err := writeChoices(&out, "Pick", choices, 0, plain, false); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(out.String(), "Pick\r\n\r\n > 1) First\r\n   2) Exit\r\n\r\n") {
+			t.Fatal(out.String())
+		}
+	}
+	var out bytes.Buffer
+	if _, err := updateSelection(&out, choices, 0, 1, false); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "\x1b[3A   1) First\x1b[3B") || !strings.Contains(out.String(), "\x1b[2A > 2) Exit\x1b[2B") {
+		t.Fatalf("misaligned redraw: %q", out.String())
 	}
 }

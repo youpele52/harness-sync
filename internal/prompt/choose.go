@@ -25,7 +25,7 @@ func (ui *terminalUI) Choose(title string, choices []Choice, initial int) (int, 
 	}
 	defer term.Restore(int(ui.input.Fd()), state)
 	width, height, err := term.GetSize(int(ui.output.Fd()))
-	plain := ui.plain || err != nil || height < len(choices)+3 || width < 46
+	plain := ui.plain || err != nil || height < len(choices)+4 || width < 46
 	for _, item := range choices {
 		if len(item.Label)+6 >= width {
 			plain = true
@@ -44,9 +44,11 @@ func choose(input io.Reader, out io.Writer, title string, choices []Choice, init
 	for {
 		key, err := readKey(input)
 		if err != nil {
+			_ = writeCRLF(out)
 			return -1, canceledOr(err)
 		}
 		if key == keyCancel {
+			_ = writeCRLF(out)
 			return -1, ErrCanceled
 		}
 		if key == keyEnter {
@@ -134,6 +136,9 @@ func writeChoices(out io.Writer, title string, choices []Choice, initial int, pl
 	if err := writePromptLine(out, cleanText(title)); err != nil {
 		return err
 	}
+	if err := writeCRLF(out); err != nil {
+		return err
+	}
 	for i := range choices {
 		if err := writeChoiceLine(out, choices, i, initial, color); err != nil {
 			return err
@@ -141,6 +146,9 @@ func writeChoices(out io.Writer, title string, choices []Choice, initial int, pl
 		if err := writeCRLF(out); err != nil {
 			return err
 		}
+	}
+	if err := writeCRLF(out); err != nil {
+		return err
 	}
 	if plain {
 		_, err := io.WriteString(out, "Number + Enter selects; Ctrl+C cancels: ")
@@ -181,13 +189,14 @@ func updateSelection(out io.Writer, choices []Choice, old, updated int, color bo
 		return updated, nil
 	}
 	for _, index := range []int{old, updated} {
-		if _, err := fmt.Fprintf(out, "\r\x1b[2K\x1b[%dA", len(choices)-index); err != nil {
+		rows := len(choices) - index + 1 // Include the blank line above the footer.
+		if _, err := fmt.Fprintf(out, "\r\x1b[2K\x1b[%dA", rows); err != nil {
 			return old, err
 		}
 		if err := writeChoiceLine(out, choices, index, updated, color); err != nil {
 			return old, err
 		}
-		if _, err := fmt.Fprintf(out, "\x1b[%dB", len(choices)-index); err != nil {
+		if _, err := fmt.Fprintf(out, "\x1b[%dB", rows); err != nil {
 			return old, err
 		}
 	}
@@ -240,7 +249,7 @@ func writeCRLF(out io.Writer) error {
 }
 
 func printSelection(out io.Writer, number string) error {
-	text := "↑/↓ or #  Enter OK  Esc cancel"
+	text := "  ↑/↓ or #    Enter OK    Esc cancel"
 	if number != "" {
 		text += "  [" + number + "]"
 	}

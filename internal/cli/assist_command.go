@@ -22,7 +22,7 @@ func assistCommand(args []string, out, stderr io.Writer, ui prompt.UI) int {
 	flags.SetOutput(stderr)
 	flags.Usage = func() {
 		printOptions(flags, `Usage: hs assist [show ID | --last | --list | --clear] [options]
-  hs assist                 Review the last stored failure
+  hs assist                 Review the last failure or copy and open an empty CLI
   hs assist show ID --json  Retrieve one sanitized local report
   hs assist --portable      Display a self-contained summary for another host`)
 	}
@@ -145,7 +145,7 @@ func (f assistOptions) run(out io.Writer, ui prompt.UI) error {
 				return prompt.ErrCanceled
 			}
 		}
-		confirmed, err := copyAssist(out, c, text)
+		confirmed, err := copyAssist(out, c.Copy, text)
 		if !confirmed {
 			_ = displayAssist(out, text)
 		}
@@ -178,5 +178,5 @@ func (f assistOptions) run(out io.Writer, ui prompt.UI) error {
 			return err
 		}
 	}
-	return assistMenu(out, ui, a, name, settings.Method, portable)
+	return assistMenu(out, ui, a, name, settings.Method, f.dir != "")
 }

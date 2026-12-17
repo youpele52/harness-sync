@@ -220,7 +220,7 @@ func (d diagnostic) print(out io.Writer, f diagnosticFlags) error {
 		if clip == "" {
 			clip = "Unavailable"
 		}
-		if h.Remote {
+		if h.Remote && !h.Forward {
 			clip += " (remote session)"
 		}
 		if h.Forward {
@@ -231,6 +231,7 @@ func (d diagnostic) print(out io.Writer, f diagnosticFlags) error {
 		o.row("Draft status", h.DraftStatus)
 		o.row("Fallback", h.Fallback)
 		o.row("Handoff reason", h.Reason)
+		o.section("Harnesses")
 	}
 	for _, h := range d.Harnesses {
 		o.row(harnessName(h.Name), h.String())
@@ -339,13 +340,16 @@ type assistHealth struct {
 
 func newAssistHealth(harness string, c handoff.Capability) *assistHealth {
 	surface := "none"
-	if c.CanPrefill && c.CanLaunch && c.Harness == "opencode" {
-		surface = "verified OpenCode Desktop draft"
-	} else if c.CanLaunch {
+	if c.CanLaunch {
 		surface = "local terminal (empty launch)"
+		if c.Harness == "devin-local" || c.Harness == "cursor" {
+			surface = terminalName(c.Harness) + " (empty launch)"
+		}
+	} else if c.CanPrefill {
+		surface = "verified OpenCode Desktop draft"
 	}
 	draft := "not verified"
-	if c.CanPrefill && c.Harness == "opencode" && c.CanLaunch {
+	if c.CanPrefill && c.Harness == "opencode" {
 		draft = "verified unsent draft"
 	}
 	fallback := "display"

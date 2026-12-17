@@ -18,18 +18,18 @@ import (
 func systemEffectiveHome() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	uid := strconv.Itoa(os.Getuid())
+	uid := strconv.Itoa(os.Geteuid())
 	out, err := exec.CommandContext(ctx, "/usr/bin/dscl", "-q", ".", "-search", "/Users", "UniqueID", uid).Output()
 	if err != nil {
 		return "", fmt.Errorf("resolve account uid: %w", err)
 	}
-	fields := strings.Fields(string(out))
-	if len(fields) < 2 || fields[len(fields)-1] != uid || strings.ContainsAny(fields[0], "/\\\n\r") {
-		return "", errors.New("Directory Services returned no unambiguous account for uid")
+	account, err := accountForUID(string(out), uid)
+	if err != nil {
+		return "", err
 	}
 	ctx, cancel = context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	home, err := exec.CommandContext(ctx, "/usr/bin/dscl", "-q", ".", "-read", "/Users/"+fields[0], "NFSHomeDirectory").Output()
+	home, err := exec.CommandContext(ctx, "/usr/bin/dscl", "-q", ".", "-read", "/Users/"+account, "NFSHomeDirectory").Output()
 	if err != nil {
 		return "", fmt.Errorf("resolve account home: %w", err)
 	}
@@ -40,4 +40,19 @@ func systemEffectiveHome() (string, error) {
 		return "", errors.New("Directory Services returned malformed account home")
 	}
 	return line, nil
+}
+
+func accountForUID(output, uid string) (string, error) {
+	fields := strings.Fields(output)
+	// dscl prints either a scalar UID or a parenthesized, multiline UniqueID array.
+	switch {
+	case len(fields) == 6 && fields[1] == "UniqueID" && fields[2] == "=" && fields[3] == "(" && fields[5] == ")":
+		fields = []string{fields[0], fields[4]}
+	case len(fields) == 4 && fields[1] == "UniqueID" && fields[2] == "=":
+		fields = []string{fields[0], fields[3]}
+	}
+	if len(fields) != 2 || fields[1] != uid || fields[0] == "." || fields[0] == ".." || strings.ContainsAny(fields[0], "/\\\x00") {
+		return "", errors.New("Directory Services returned no unambiguous account for uid")
+	}
+	return fields[0], nil
 }

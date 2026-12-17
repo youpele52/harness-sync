@@ -48,20 +48,25 @@ func trustedLauncher(name string) (string, error) {
 			continue
 		}
 		seen[candidate] = struct{}{}
-		identity, ok := inspectTrustedFile(candidate, true)
-		if !ok {
-			continue
+		if pinLauncher(candidate) {
+			return candidate, nil
 		}
-		launcherPins.Lock()
-		if pinned, exists := launcherPins.byPath[candidate]; exists && pinned != identity {
-			launcherPins.Unlock()
-			continue
-		}
-		launcherPins.byPath[candidate] = identity
-		launcherPins.Unlock()
-		return candidate, nil
 	}
 	return "", fmt.Errorf("trusted launcher %q not found", name)
+}
+
+func pinLauncher(path string) bool {
+	identity, ok := inspectTrustedFile(path, true)
+	if !ok {
+		return false
+	}
+	launcherPins.Lock()
+	defer launcherPins.Unlock()
+	if pinned, exists := launcherPins.byPath[path]; exists && pinned != identity {
+		return false
+	}
+	launcherPins.byPath[path] = identity
+	return true
 }
 
 func trustedPath(path string) bool {
@@ -84,20 +89,8 @@ func inspectTrustedFile(path string, reusePinned bool) (fileIdentity, bool) {
 	if err != nil || abs != filepath.Clean(path) || inCurrentProject(abs) {
 		return zero, false
 	}
-	volume := filepath.VolumeName(abs)
-	current := volume + string(filepath.Separator)
-	for _, component := range strings.Split(strings.TrimPrefix(abs, current), string(filepath.Separator)) {
-		if component == "" {
-			continue
-		}
-		current = filepath.Join(current, component)
-		info, err := os.Lstat(current)
-		if err != nil || info.Mode()&os.ModeSymlink != 0 {
-			return zero, false
-		}
-		if current != abs && !safeDirectory(info) {
-			return zero, false
-		}
+	if !trustedDirectory(filepath.Dir(abs)) {
+		return zero, false
 	}
 	info, err := os.Lstat(abs)
 	if err != nil || !info.Mode().IsRegular() || !isExecutable(info) || info.Mode().Perm()&0022 != 0 || !safeOwner(info) {
@@ -136,6 +129,23 @@ func sameUnixMetadata(a, b fileIdentity) bool {
 	return a.dev == b.dev && a.ino == b.ino && a.mode == b.mode && a.size == b.size && a.modTime == b.modTime && a.uid == b.uid
 }
 
+func trustedDirectory(path string) bool {
+	if !filepath.IsAbs(path) {
+		return false
+	}
+	for {
+		info, err := os.Lstat(path)
+		if err != nil || !safeDirectory(info) {
+			return false
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			return true
+		}
+		path = parent
+	}
+}
+
 func safeDirectory(info os.FileInfo) bool {
 	return info.IsDir() && info.Mode().Perm()&0022 == 0 && safeOwner(info)
 }
@@ -148,11 +158,11 @@ func safeOwner(info os.FileInfo) bool {
 func inCurrentProject(path string) bool {
 	cwd, err := os.Getwd()
 	if err != nil {
-		return false
+		return true
 	}
 	cwd, err = filepath.Abs(cwd)
 	if err != nil {
-		return false
+		return true
 	}
 	root := cwd
 	for dir := cwd; ; dir = filepath.Dir(dir) {
@@ -170,7 +180,7 @@ func inCurrentProject(path string) bool {
 		}
 	}
 	rel, err := filepath.Rel(root, path)
-	return err == nil && (rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))))
+	return err != nil || (rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))))
 }
 
 func preferredLauncherDirs() []string {

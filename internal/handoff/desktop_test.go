@@ -70,7 +70,17 @@ func TestLaunchDesktopUsesOnlyPinnedLocalDraftLink(t *testing.T) {
 		}
 		return nil
 	}
-	ok, err := launchDesktop(c, "synthetic draft & stay unsent")
+	for _, key := range []string{"SSH_CONNECTION", "SSH_TTY", "TMUX"} {
+		t.Setenv(key, "")
+	}
+	desktopOnly := inspect("opencode", func(string) (string, error) { return "", os.ErrNotExist })
+	if !desktopOnly.CanPrefill || desktopOnly.CanLaunch || desktopOnly.Launcher != "" {
+		t.Fatalf("desktop-only capability: %+v", desktopOnly)
+	}
+	if _, err := desktopOnly.Launch(""); err == nil || called {
+		t.Fatal("an empty terminal launch used the desktop route")
+	}
+	ok, err := desktopOnly.Launch("synthetic draft & stay unsent")
 	if err != nil || ok || !called {
 		t.Fatalf("launch = %v, %v, called=%v", ok, err, called)
 	}

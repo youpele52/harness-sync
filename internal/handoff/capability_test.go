@@ -129,7 +129,10 @@ func TestOSC52IsExplicitAndUnconfirmed(t *testing.T) {
 	t.Setenv("SSH_CONNECTION", "fixture")
 	t.Setenv("TMUX", "")
 	isTerminal = func(*os.File) bool { return true }
-	c, err := (Capability{Remote: true}).EnableClientForwarding()
+	c, err := (Capability{Remote: true, Reason: "launcher unavailable"}).EnableClientForwarding()
+	if c.Reason != "launcher unavailable" {
+		t.Fatal("clipboard forwarding masked the launch reason")
+	}
 	if err != nil || !c.Forward || !c.CanCopy {
 		t.Fatalf("explicit forwarding capability = %+v, %v", c, err)
 	}
@@ -234,4 +237,12 @@ func containsEnv(env []string, name, value string) bool {
 		}
 	}
 	return false
+}
+
+func TestTerminalNames(t *testing.T) {
+	for harness, want := range map[string]string{"opencode": "opencode", "claude-code": "claude", "codex": "codex", "pi": "pi", "cursor": "cursor-agent", "gemini": "gemini", "copilot": "copilot", "devin-local": "devin", "agent": ""} {
+		if got := launcherName(harness); got != want {
+			t.Errorf("%s: %q, want %q", harness, got, want)
+		}
+	}
 }

@@ -112,7 +112,7 @@ func TestAssistFollowsPreferenceAndOneOff(t *testing.T) {
 }
 func TestAssistFirstRunAndCancel(t *testing.T) {
 	_, dir := assistFixture(t)
-	a := answers{t: t, keys: []string{"OpenCode", "Display", "Exit"}}
+	a := answers{t: t, keys: []string{"OpenCode", "Review diagnostic", "Exit"}}
 	out := a.run(3, "--target", "claude-code")
 	saved(t, "")
 	if !strings.Contains(out, "OpenCode") || !strings.Contains(out, "conflict") || !strings.Contains(out, "Diagnostic:") {
@@ -183,18 +183,18 @@ func TestAssistPromptAllowlist(t *testing.T) {
 }
 func TestAssistMethodsDoNotSilentlyLaunch(t *testing.T) {
 	c := handoff.Capability{Harness: "opencode", CanLaunch: true, CanPrefill: true, CanCopy: true}
-	if got := assistActions(c, "", false)[0].key; got != "prefill" {
+	if got := assistActions(c, "prefill")[0].key; got != "prefill" {
 		t.Fatal(got)
 	}
-	if got := assistActions(c, "", true)[0].key; got != "copy-launch" {
+	if got := assistActions(c, "copy-launch")[0].key; got != "copy-launch" {
 		t.Fatal(got)
 	}
-	if got := assistActions(c, "display", false)[0].key; got != "display" {
+	if got := assistActions(c, "display")[0].key; got != "display" {
 		t.Fatal(got)
 	}
 	c.Remote = true
 	c.CanCopy = false
-	if got := assistActions(c, "", false)[0].key; got != "display" {
+	if got := assistActions(c, "")[0].key; got != "display" {
 		t.Fatal(got)
 	}
 }

@@ -23,6 +23,8 @@ var windowsLauncherPins = struct {
 	byPath map[string]windowsIdentity
 }{byPath: make(map[string]windowsIdentity)}
 
+func trustedTerminal(name string) (string, error) { return trustedLauncher(name) }
+
 func trustedLauncher(name string) (string, error) {
 	if name == "" || filepath.Base(name) != name || strings.ContainsAny(name, `/\\`) {
 		return "", fmt.Errorf("invalid launcher name %q", name)

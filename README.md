@@ -178,7 +178,11 @@ Your saved source is also your preferred troubleshooting harness. A one-time syn
 | Disable future recording or re-enable it             | `hs harness set --history off` or `hs harness set --history on` |
 | Clear only diagnostic reports                        | `hs assist --clear` (confirm or pass `--yes`)                   |
 
-**You send the prompt.** The menu identifies the harness and method. Choose copy and launch to put one line on the clipboard and open an empty interactive harness from your home folder. Paste it yourself after any login or trust prompts. Review expanded text before sharing. A clipboard may be synchronized by your OS; `hs` never reads your previous clipboard. If a launch fails there is no automatic second attempt. A verified draft opens unsent. Clipboard or display remains available when a client, version or home-folder launch is unverified. Never assume a detected executable is suitable for a handoff. Check `hs doctor` for availability.
+**You send the prompt.** Select **Copy prompt and open** once to copy a sanitized line and start your preferred CLI in your home folder, even for an unsaved `hs doctor --assist` report. This is the default when both actions are available. Paste it yourself after any login or trust prompts. Review expanded text before sharing.
+
+Cursor uses `cursor-agent`, never a generic `agent`; Devin Local offers `devin` explicitly as Devin CLI, not Desktop. If copying fails, the menu shows the prompt without launching. An unconfirmed SSH clipboard request still opens the CLI.
+
+A clipboard may be synchronized by your OS; `hs` never reads your previous clipboard. If a launch fails there is no automatic second attempt. A verified draft opens unsent. Clipboard or display remains available when a client, version or home-folder launch is unverified. Never assume a detected executable is suitable for a handoff. Check `hs doctor` for availability.
 
 The initial native draft adapter is restricted to verified OpenCode Desktop 2.6.0 on macOS. Terminal candidates are OpenCode, Claude Code, Codex, Pi, Gemini CLI and Copilot CLI. Cursor and Devin Local use manual handoff until verified desktop routes can select the user's home. Unknown or unsafe installations stay on copy/display. A launch is not a successful repair: the original exit code remains unchanged.
 

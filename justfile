@@ -144,7 +144,7 @@ skill *args:
 watch *args:
     @just sync watch "$@"
 
-# Review a sanitized local diagnostic or prepare a troubleshooting prompt.
+# Review a diagnostic or copy its prompt and open an empty CLI.
 assist *args:
     @just sync assist "$@"
 
