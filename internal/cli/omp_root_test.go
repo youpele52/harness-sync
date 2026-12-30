@@ -117,10 +117,13 @@ func TestDoctorOmpEnvFiles(t *testing.T) {
 			} {
 				var out bytes.Buffer
 				Main(args, &out, &out)
-				if strings.Contains(out.String(), secret) {
+				// Text output wraps by width, even inside a path.
+				packed := func(text string) string { return strings.Join(strings.Fields(text), "") }
+				text := packed(out.String())
+				if strings.Contains(text, secret) {
 					t.Fatalf("%v printed the value: %s", args, &out)
 				}
-				if warned := strings.Contains(out.String(), ".env"); warned != (tc.want != "") || !strings.Contains(out.String(), tc.want) {
+				if warned := strings.Contains(text, ".env"); warned != (tc.want != "") || !strings.Contains(text, packed(tc.want)) {
 					t.Fatalf("%v: %s", args, &out)
 				}
 			}

@@ -142,16 +142,18 @@ func TestSyncMuseRootAndDetection(t *testing.T) {
 	if item := found(); item.Root != museRoot(base) {
 		t.Fatalf("%+v", item)
 	}
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(base, ".config"))
+	saved := []string{"--state-dir", filepath.Dir(syncStatePath(t))} // on Linux the default folder follows XDG_CONFIG_HOME
 	custom := filepath.Join(base, "xdg")
 	t.Setenv("XDG_CONFIG_HOME", custom)
-	if got := runSync(t, 0); len(got.Completed) != 1 || filepath.Dir(got.Completed[0]) != filepath.Join(custom, "muse", "skills") {
+	if got := runSync(t, 0, saved...); len(got.Completed) != 1 || filepath.Dir(got.Completed[0]) != filepath.Join(custom, "muse", "skills") {
 		t.Fatalf("%+v", got)
 	}
 	t.Setenv("XDG_CONFIG_HOME", "relative")
-	if got := runSync(t, 3, "--target", "muse"); len(got.Errors) != 1 || !strings.Contains(got.Errors[0], "XDG_CONFIG_HOME") {
+	if got := runSync(t, 3, with(saved, "--target", "muse")...); len(got.Errors) != 1 || !strings.Contains(got.Errors[0], "XDG_CONFIG_HOME") {
 		t.Fatalf("%+v", got)
 	}
-	if got := runSync(t, 3, "--source", "muse", "--target", "grok"); len(got.Errors) != 1 || !strings.Contains(got.Errors[0], "XDG_CONFIG_HOME must be absolute") {
+	if got := runSync(t, 3, with(saved, "--source", "muse", "--target", "grok")...); len(got.Errors) != 1 || !strings.Contains(got.Errors[0], "XDG_CONFIG_HOME must be absolute") {
 		t.Fatalf("%+v", got)
 	}
 }

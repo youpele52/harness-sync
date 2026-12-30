@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"maps"
 	"os"
 	"os/exec"
@@ -176,7 +177,12 @@ func TestSyncDoesNotPointToTheMoveOtherwise(t *testing.T) {
 		single(t, only, "--target", "codex")
 		single(t, "cannot import over managed output", "--import-from", "opencode")
 		setSource(t, "antigravity")
-		single(t, "no such file or directory", "--target", "codex")
+		folder := filepath.Join(base, ".gemini", "config")
+		_, missing := os.Lstat(folder) // each system has its own words
+		if !errors.Is(missing, os.ErrNotExist) {
+			t.Fatal(missing)
+		}
+		single(t, folder+": "+errors.Unwrap(missing).Error(), "--target", "codex")
 	})
 	eachRetired(t, func(t *testing.T, old retiredCase) {
 		base, _, _ := upgraded(t, old)

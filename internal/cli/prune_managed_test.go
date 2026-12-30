@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -25,7 +26,11 @@ var activeFolders = map[string]string{
 // newItem adds a skill of the user's own to a harness.
 func newItem(t *testing.T, base, harness string) {
 	t.Helper()
-	skills, _, _, err := inspection.OutputPaths(inspection.Target{Name: harness, Root: filepath.Join(base, activeFolders[harness])})
+	folder := activeFolders[harness]
+	if harness == "devin-local" && runtime.GOOS == "windows" {
+		folder = "appdata/devin"
+	}
+	skills, _, _, err := inspection.OutputPaths(inspection.Target{Name: harness, Root: filepath.Join(base, folder)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,11 +73,7 @@ func upgraded(t *testing.T, old retiredCase) (base, left, other string) {
 // activeFiles is everything except the state and one folder.
 func activeFiles(t *testing.T, base, without string) map[string]string {
 	t.Helper()
-	files := tree(t, base)
-	maps.DeleteFunc(files, func(path, _ string) bool {
-		return strings.HasPrefix(path, without+string(filepath.Separator)) || strings.HasPrefix(path, filepath.Dir(syncStatePath(t))+string(filepath.Separator))
-	})
-	return files
+	return tree(t, base, without, filepath.Dir(syncStatePath(t)))
 }
 
 const (

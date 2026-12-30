@@ -60,11 +60,15 @@ func markOwner(t *testing.T, root, from, to string) {
 	}
 }
 
-// tree records every file and link target without following links.
-func tree(t *testing.T, root string) map[string]string {
+// tree records every file and link target without following links or opening
+// the skipped folders: Windows refuses to read a lock that hs holds.
+func tree(t *testing.T, root string, skip ...string) map[string]string {
 	t.Helper()
 	files := map[string]string{}
 	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err == nil && entry.IsDir() && slices.Contains(skip, path) {
+			return filepath.SkipDir
+		}
 		if err != nil || entry.IsDir() {
 			return err
 		}
