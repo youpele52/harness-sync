@@ -4,50 +4,51 @@ See what changed in harness-sync, which features are available in the latest dow
 
 ## What's new?
 
-- **[Get help with a failed sync](#get-help-with-a-failed-sync):** Use Harness Assist with OpenCode, Claude Code, Codex, Pi, Cursor, Gemini CLI or GitHub Copilot CLI. Where supported, copy a diagnostic prompt and open your preferred CLI in one step.
+- **[Use your skills and subagents in more tools](#sync-with-four-more-coding-tools):** Sync with Grok Build, Antigravity and Oh My Pi, or sync your skills with Muse Code.
+- **[Keep both when names clash](#keep-both-when-names-clash):** If a tool already has an agent or skill with the same name as yours, you keep both. This now works in every supported tool.
+- **[Move on from Gemini CLI and Cursor](#gemini-cli-and-cursor-are-no-longer-supported):** harness-sync no longer syncs with either one. See what to use instead and how to clean up old files.
+- **[Get help with a failed sync](#get-help-with-a-failed-sync):** Ask your preferred coding assistant what went wrong. Where supported, copy a diagnostic prompt and open your preferred CLI in one step.
 - **[Check changes before syncing](#check-changes-before-syncing):** Find invalid definitions and compare planned changes with the files already on your computer.
 - **[Resolve conflicts and undo changes](#resolve-conflicts-and-undo-changes):** Review local edits and preview what a rollback would restore.
 - **[Keep your tools in sync](#keep-your-tools-in-sync):** Watch your source for edits and update harness-sync without reinstalling it manually.
 
-## Unreleased
+## v0.1.3 (30 December, 2026)
 
-### Use Your Skills and Subagents in Grok Build
+### Sync With Four More Coding Tools
 
-- **Sync with Grok Build:** Use `grok` as a destination or source, or import from it. Harness Assist can open it too, where supported.
-- **Keep Grok's own agents and skills:** If yours has the same name as one that ships with Grok, it is added alongside with a `-custom` name, only in Grok. For example, your `code-review` skill becomes `code-review-custom`. The preview lists every rename.
-- **Keep access limits:** Tool, MCP and delegation limits that harness-sync recognizes are kept or narrowed. They have not been tested in a running Grok session, and one of Grok's run modes may ignore them, so each restricted agent has a warning.
-- **Check before your first sync:** An installed `grok` becomes an automatic destination after you upgrade. Run `hs --dry-run` first. See [Grok Build](../README.md#grok-build) for shared folders and other limits.
+- **Use more of your tools:** Sync your skills and subagents with Grok Build (`grok`), Antigravity (`antigravity`) and Oh My Pi (`omp`), and your skills with Muse Code (`muse`). Each can be a destination or your source, and you can import from it. Harness Assist can open them too, where supported.
+- **Preview your first sync:** After you upgrade, harness-sync includes any of these tools that it finds installed. Run `hs --dry-run` first to see what would change.
+- **Know that Muse Code agents stay behind:** Only skills are synced for now, because Muse Code does not say whether it loaded an agent. harness-sync names each agent it leaves out.
+- **Keep access limits, with care:** In Grok Build, Antigravity and Oh My Pi, the agent limits that harness-sync recognizes are kept or made stricter, and the summary names agents with reduced access. Some limits cannot be carried over. None have been tested in a running Grok or Antigravity session, so do not rely on them for security.
+- **Read the details for your tool:** See [Grok Build](../README.md#grok-build), [Antigravity](../README.md#antigravity), [Muse Code](../README.md#muse-code) and [Oh My Pi](../README.md#oh-my-pi) for folders, limits and known gaps.
 
-### Use Your Skills and Subagents in Antigravity
+### Keep Both When Names Clash
 
-- **Sync with Antigravity:** Use `antigravity` as a destination or source, or import from it. Harness Assist can open `agy` too, where supported.
-- **Keep Antigravity's own agents and skills:** Yours are added alongside with a `-custom` name where the names clash. For example, your `research` agent becomes `research-custom`.
-- **Know what changes:** Agents without command access cannot search in Antigravity, and agents limited to named agents cannot start others. The summary names agents with reduced access.
-- **Treat limits with care:** Access limits are kept or narrowed but have not been tested in a running session. The evidence that MCP limits work is one user's report, so each agent with one has a warning. See [Antigravity](../README.md#antigravity).
-
-### Use Your Skills in Muse Code
-
-- **Sync skills with Muse Code:** Use `muse` as a destination or source for skills, or import them. Harness Assist can open it too, except on Windows.
-- **Know that agents stay behind:** Muse Code agents are not synced yet, because it does not say whether it loaded one. harness-sync names each agent it leaves out.
-- **Keep Muse Code's own skills:** If yours has the same name as one of its 28, it is added alongside with a `-custom` name. For example, your `doctor` skill becomes `doctor-custom`.
-- **Keep agents from an earlier source:** If you make Muse Code your source, agents already in your other harnesses stay as they are. `hs --prune` is refused while Muse Code has agents of its own. See [Muse Code](../README.md#muse-code).
+- **Keep the tool's version and yours:** Every supported tool comes with agents or skills of its own. If yours has the same name, harness-sync adds it with `-custom` at the end, so neither one is lost. For example, Oh My Pi has its own `reviewer` agent, so yours becomes `reviewer-custom` there. The [README](../README.md#when-names-clash) shows examples for each tool.
+- **Keep your name everywhere else:** Only the tool with the clash gets the new name. Your original and your other tools still use `reviewer`.
+- **See every rename first:** `hs --dry-run` lists them. For example, a `code-review` skill becomes `code-review-custom` in Claude Code and Grok Build, and an `explore` agent becomes `explore-custom` in OpenCode.
+- **Let old files move over:** Earlier versions could hide a tool's own agent or skill behind yours. Your next sync replaces those files with the `-custom` ones. The preview shows each change, and `hs rollback` undoes it. A file you edited stays where it is, with a warning.
+- **Check text that uses the old name:** harness-sync warns when it finds a skill or agent that still mentions a renamed one. It does not find every mention.
+- **Watch for shared folders:** Some tools also read folders such as `~/.claude/skills`, so OpenCode may list both `run` and `run-custom`. In Grok Build, an original there can still replace the built-in skill. harness-sync warns you and shows the path.
 
 ### Gemini CLI and Cursor Are No Longer Supported
 
 - **Choose another harness:** Commands and settings that name `gemini` now point you to `antigravity` or `muse`, and `cursor` to `grok`. Your old settings, history and backups still load.
-- **Stay if you need to:** Gemini CLI still works with an enterprise licence or a paid API key. If you sync to it or to Cursor, stay on v0.1.2.
+- **Stay if you need to:** Gemini CLI still works with an enterprise licence or a paid API key. If you sync to it or to Cursor, stay on v0.1.2. If you installed harness-sync with curl, run `hs update --auto off` before your next sync, because v0.1.2 can otherwise update itself.
 - **Clean up old files:** `hs --prune` without `--target` now also removes unchanged files that harness-sync left in `~/.gemini` and `~/.cursor`. Preview with `hs --dry-run --prune`. Files you changed are kept, and you can undo the cleanup with `hs rollback`. If you used Cursor or Gemini CLI as your default source, you may need to move your originals first, because harness-sync never moves them for you. It tells you when that is the case; see the [upgrade steps](../README.md#if-cursor-or-gemini-cli-was-your-default-source).
-- **Expect a different result from `hs --prune`:** If your source also holds copies that harness-sync wrote, `hs --prune` used to stop with an error and exit code 3. It now exits 0, cleans only the old Cursor and Gemini CLI folders, removes nothing from your other harnesses and lists what it kept. Until you clean up, files in `~/.gemini` can take priority over the new ones in Antigravity.
+- **Expect a different result from `hs --prune`:** If your source also holds copies that harness-sync wrote, `hs --prune` used to stop with an error and exit code 3. It now exits 0, cleans only the old Cursor and Gemini CLI folders, lists what it kept and removes nothing else from your other harnesses, except old files that [get a new name](#keep-both-when-names-clash). Until you clean up, files in `~/.gemini` can take priority over the new ones in Antigravity.
 - **Bring your own files along:** Move them by following the [upgrade steps](../README.md#if-cursor-or-gemini-cli-was-your-default-source). You can import them instead only if harness-sync never synced to your new default; the steps show how.
 - **Keep using the Cursor desktop app:** Turn on third-party imports in its settings so that it can read `~/.grok/agents`. harness-sync does not test this.
 
-### Sync With Oh My Pi
+### Clearer Imports and Safer Syncs
 
-- **Use your skills and subagents in Oh My Pi:** Sync to `omp`, use it as your source or import from it. Harness Assist can open it too, where supported.
-- **Keep omp's own agents:** Agents that ship with omp stay available. If yours has the same name, it is added alongside with a `-custom` name, only in omp. For example, your `reviewer` becomes `reviewer-custom`. The preview lists every rename.
-- **Keep access limits:** Tool, MCP and delegation limits that harness-sync recognizes are kept or narrowed in omp, and the summary names each affected agent. Limits in unsupported fields or in most tools' separate settings files are not carried over. A Claude Code or Copilot CLI hook that checks every tool before use leaves the omp agent without tools, because the hook does not run there. omp's `read` tool can still open URLs unless you set `fetch.enabled: false`. See [Oh My Pi](../README.md#oh-my-pi) for the full list.
-- **Avoid folder clashes with Pi:** If Pi and omp share a folder, automatic sync skips omp and tells you how to separate them.
-- **Check before your first sync:** An installed `omp` becomes an automatic destination after you upgrade. Run `hs --dry-run` first. The same guide explains how to return to an older version.
+- **Know what an import leaves behind:** The import summary names access limits that were not carried over to your source, so you can check those agents before you use them.
+- **See what blocks an import:** If an earlier import already uses the same name, the error now tells you which item it is, where it came from and what to rename.
+- **Keep unfinished files out of your tools:** If writing an item fails partway, harness-sync now clears the unfinished copy from your coding tool's folder, where it could have been loaded by mistake.
+- **Recover after a forced stop:** If harness-sync is closed in the middle of a sync, `hs rollback --recover` can now finish or undo it, whichever step it had reached. You can run it again if recovery is stopped too. An interrupted undo still needs a manual check.
+- **Find renamed items by their original name:** `hs diff --agent reviewer` and `hs diff --skill code-review` also show the `-custom` versions.
+- **Check what Oh My Pi can load:** On macOS and Linux, `hs doctor --deep --omp-sha256 SHA256` lists the synced files that load in a temporary omp profile, without using your own omp settings. Replace `SHA256` with the trusted checksum of your omp program.
+- **Prepare before going back to v0.1.2:** It stops with an error if one of the new tools is your default source, last source or preferred assistant. Choose another source and assistant and run a sync first. If you have imported to or from a new tool, stay on the newer version.
 
 ## v0.1.2 (18 December, 2026)
 
