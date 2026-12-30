@@ -11,7 +11,7 @@ func syncDir(path string) error {
 		return err
 	}
 	defer f.Close()
-	return f.Sync()
+	return flush(f)
 }
 
 // Unix identities are stable across a same-filesystem rename.

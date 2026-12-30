@@ -24,7 +24,7 @@ func (b *batch) stage(op plan.Intent, stage string) (created os.FileInfo, err er
 			_, err = f.Write(b.payload[op.Destination])
 		}
 		if err == nil {
-			err = f.Sync()
+			err = flush(f)
 		}
 		return created, errors.Join(err, f.Close())
 	case "link":

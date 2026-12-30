@@ -114,14 +114,32 @@ func readFile(path string) ([]byte, error) {
 	return p.ReadRegular(8 << 20)
 }
 
+// checkpoint marks each place where a killed process leaves a different state.
+// Only tests replace it.
+var checkpoint = func() {}
+
+// flush waits until the data is on the disk. Only tests replace it.
+var flush = (*os.File).Sync
+
+// exclusive moves an object to a name that must not exist yet.
+func exclusive(from, to string) error {
+	checkpoint()
+	err := moveExclusive(from, to)
+	checkpoint()
+	return err
+}
+
 func writeNew(path string, data []byte) error {
+	checkpoint()
 	f, err := securefs.CreatePrivate(path)
 	if err != nil {
 		return err
 	}
+	checkpoint()
 	if _, err = f.Write(data); err == nil {
-		err = f.Sync()
+		err = flush(f)
 	}
+	checkpoint()
 	return errors.Join(err, f.Close())
 }
 
@@ -143,6 +161,7 @@ func writeState(path string, data []byte, prior plan.ObservedOutput) error {
 	}
 	if now.Exists {
 		err = os.Rename(stage, path)
+		checkpoint()
 	} else {
 		err = exclusive(stage, path)
 	}

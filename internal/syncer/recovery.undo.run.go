@@ -125,14 +125,10 @@ func recordManualReceipt(prior RecoveryRun, actions []inverseAction, id, backupD
 		}
 	}
 	r := RunReceipt{Version: receiptVersion, ID: id, Type: "rollback", Created: nowUTC(), Source: prior.Receipt.Source, Targets: prior.Receipt.Targets, Parent: prior.Receipt.Parent, ParentRunID: prior.Receipt.ID, Backup: backupDir, Ops: ops, Before: before}
-	data, err := json.Marshal(r)
-	if err != nil {
+	if err := encodeRecord(backupDir, "receipt.json", r); err != nil {
 		return err
 	}
-	if err = writeNew(filepath.Join(backupDir, "receipt.json"), data); err != nil {
-		return err
-	}
-	if err = directory(filepath.Join(backupDir, "events"), true); err != nil {
+	if err := directory(filepath.Join(backupDir, "events"), true); err != nil {
 		return err
 	}
 	return recordReceiptEvent(stateDir, id, ReceiptEvent{State: "prepared", Detail: "manual rollback backup verified"})
@@ -171,6 +167,7 @@ func clearPending(stateDir, marker string, data []byte, id string) error {
 }
 
 func finishRecovery(stateDir string, root *os.Root, lock *state.MutationLock, run RecoveryRun, receiptID string) error {
+	run.pending = true
 	if err := manifestAtPrior(stateDir, run); err != nil {
 		return err
 	}
@@ -194,10 +191,14 @@ func finishRecovery(stateDir string, root *os.Root, lock *state.MutationLock, ru
 	if err = restorePriorManifest(stateDir, run, actions, receiptID); err != nil {
 		return err
 	}
-	if err = recordReceiptEvent(stateDir, receiptID, ReceiptEvent{State: "outcome", Detail: "rolled_back"}); err != nil {
+	return finishRestored(stateDir, receiptID)
+}
+
+func finishRestored(stateDir, id string) error {
+	if err := recordReceiptEvent(stateDir, id, ReceiptEvent{State: "outcome", Detail: "rolled_back"}); err != nil {
 		return err
 	}
-	return clearPendingForRun(stateDir, &RecoveryRun{Receipt: RunReceipt{ID: receiptID}})
+	return clearPendingForRun(stateDir, &RecoveryRun{Receipt: RunReceipt{ID: id}})
 }
 
 func compensateApplyFailure(stateDir, id, marker string, markerData []byte, root *os.Root, lock *state.MutationLock) error {
@@ -205,6 +206,7 @@ func compensateApplyFailure(stateDir, id, marker string, markerData []byte, root
 	if err != nil {
 		return err
 	}
+	run.pending = true
 	if err := manifestAtPrior(stateDir, run); err != nil {
 		return err
 	}
@@ -285,6 +287,11 @@ func restorePriorManifest(stateDir string, run RecoveryRun, actions []inverseAct
 		prior, err := observe(path, false)
 		if err != nil {
 			return err
+		}
+		if run.pending {
+			if err = recordReceiptEvent(stateDir, run.Receipt.ID, ReceiptEvent{State: stateManifestRestoring, Path: path, Detail: digest(data)}); err != nil {
+				return err
+			}
 		}
 		return writeState(path, data, prior)
 	}

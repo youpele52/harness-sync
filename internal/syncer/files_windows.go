@@ -17,7 +17,7 @@ func reparse(info os.FileInfo) bool {
 
 // Windows has no portable directory fsync. Files are flushed before moving.
 func syncDir(string) error { return nil }
-func exclusive(from, to string) error {
+func moveExclusive(from, to string) error {
 	a, err := windows.UTF16PtrFromString(from)
 	if err != nil {
 		return err

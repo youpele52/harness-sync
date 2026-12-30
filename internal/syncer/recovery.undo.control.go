@@ -64,6 +64,9 @@ func RecoverPending(stateDir string, reviewed RecoveryRun) error {
 		if !reflect.DeepEqual(*run, reviewed) {
 			return fmt.Errorf("pending recovery changed after preview; inspect again")
 		}
+		if manifestRestored(stateDir, *run) {
+			return finishRestored(stateDir, run.Receipt.ID)
+		}
 		committed, commitErr := manifestCommitted(root, run.Receipt.ID)
 		if commitErr != nil {
 			return commitErr

@@ -39,6 +39,9 @@ func (b *batch) perform(op plan.Intent) (result plan.ObservedOutput, fail error)
 	}
 	if op.Action == "remove" {
 		quarantine := filepath.Join(b.report.Backup, "held-"+token())
+		if err := recordDisplacing(b, op, quarantine); err != nil {
+			return empty, err
+		}
 		if err := exclusive(path, quarantine); err != nil {
 			return empty, err
 		}
@@ -96,6 +99,9 @@ func (b *batch) perform(op plan.Intent) (result plan.ObservedOutput, fail error)
 		err = exclusive(stage, path)
 	} else {
 		old = filepath.Join(b.report.Backup, "held-"+token())
+		if err = recordDisplacing(b, op, old); err != nil {
+			return empty, err
+		}
 		if err = exclusive(path, old); err != nil {
 			return empty, err
 		}

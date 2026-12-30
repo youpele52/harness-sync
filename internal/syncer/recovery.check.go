@@ -23,6 +23,14 @@ func checkPendingReceipt(root *os.Root, data []byte, run *RecoveryRun) error {
 	if err != nil || digest(data) != digest(stored) {
 		return fmt.Errorf("pending marker cannot be verified against backup")
 	}
+	if manifestRestored(root.Name(), *run) {
+		if err = checkRestored(root.Name(), *run); err != nil {
+			return err
+		}
+		run.Eligibility = "cleanup"
+		run.Reason = "Earlier files are already restored. Clear the marker only."
+		return nil
+	}
 	committed, err := manifestCommitted(root, pointer.ID)
 	if err != nil {
 		return err
@@ -84,7 +92,7 @@ func checkCommitted(root *os.Root, run RecoveryRun) error {
 func verifyInterruptedOutput(run RecoveryRun, index int, now plan.ObservedOutput, last, stage ReceiptEvent) error {
 	op, before := run.Receipt.Ops[index], run.Receipt.Before[index]
 	if before.Exists {
-		if last.State != "displaced" && last.State != "removed" || filepath.Dir(last.Path) != run.Receipt.Backup {
+		if last.State != stateDisplacing && last.State != "displaced" && last.State != "removed" || filepath.Dir(last.Path) != run.Receipt.Backup {
 			return fmt.Errorf("missing displacement evidence: %s", op.Destination)
 		}
 		held, err := observe(last.Path, before.Object.Kind == "copy")

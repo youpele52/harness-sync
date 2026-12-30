@@ -21,6 +21,7 @@ type inverseAction struct {
 	Before   plan.ObservedOutput
 	After    plan.ObservedOutput
 	Active   bool
+	Done     bool
 	Restored plan.ObservedOutput
 }
 
@@ -34,6 +35,7 @@ func inversePlan(stateDir string, run RecoveryRun) ([]inverseAction, error) {
 	actions := make([]inverseAction, len(run.Receipt.Ops))
 	latest := make(map[int]ReceiptEvent)
 	staged := make(map[int]ReceiptEvent)
+	progress := make([]restoreProgress, len(actions))
 	for _, event := range run.Events {
 		var i int
 		if _, err := fmt.Sscanf(event.OperationID, "%06d", &i); err != nil || i < 0 || i >= len(actions) {
@@ -49,7 +51,8 @@ func inversePlan(stateDir string, run RecoveryRun) ([]inverseAction, error) {
 				staged[i] = event
 			}
 		}
-		if event.State == "observed" || event.State == "removed" || event.State == "displaced" {
+		progress[i].add(event)
+		if event.State == stateDisplacing || event.State == "observed" || event.State == "removed" || event.State == "displaced" {
 			latest[i] = event
 		}
 	}
@@ -67,8 +70,15 @@ func inversePlan(stateDir string, run RecoveryRun) ([]inverseAction, error) {
 			actions[i] = a
 			continue
 		}
+		if restored, ok := progress[i].done(op, before); ok {
+			a.After, a.Restored, a.Active, a.Done = restored, restored, true, true
+			actions[i] = a
+			continue
+		}
 		event := latest[i]
-		if event.State == "displaced" || event.State == "removed" || event.State == "" {
+		if progress[i].removed(run, op, now) {
+			event.Observed = &now
+		} else if event.State == stateDisplacing || event.State == "displaced" || event.State == "removed" || event.State == "" {
 			if err := verifyInterruptedOutput(run, i, now, event, staged[i]); err != nil {
 				return nil, err
 			}
@@ -210,6 +220,9 @@ func verifyRecoveryBackup(path string, want state.OwnedEntry) error {
 func (r RunReceipt) BackupRoot() string { return filepath.Dir(filepath.Dir(r.Backup)) }
 
 func applyInverseAction(run RecoveryRun, action *inverseAction) error {
+	if action.Done {
+		return nil
+	}
 	path := action.Intent.Destination
 	dir := filepath.Dir(path)
 	if err := directory(dir, false); err != nil {
@@ -225,6 +238,9 @@ func applyInverseAction(run RecoveryRun, action *inverseAction) error {
 			return err
 		}
 		quarantine = filepath.Join(run.Receipt.Backup, ".hs-recovery-"+token())
+		if err = recordRestoreStep(run, action.Index, stateWithdrawing, quarantine, action.After); err != nil {
+			return err
+		}
 		if err = exclusive(path, quarantine); err != nil {
 			return fmt.Errorf("cannot exclusively quarantine %s: %w", path, err)
 		}
@@ -261,6 +277,9 @@ func applyInverseAction(run RecoveryRun, action *inverseAction) error {
 	defer release()
 	staged.Object.Identity, err = publishedID()
 	if err != nil {
+		return err
+	}
+	if err = recordRestoreStep(run, action.Index, stateRestoring, stage, staged); err != nil {
 		return err
 	}
 	if err = recoveryIntervene("before-publication", path); err != nil {

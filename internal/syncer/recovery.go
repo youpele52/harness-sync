@@ -48,6 +48,7 @@ type ReceiptEvent struct {
 
 type RecoveryRun struct {
 	preimages   map[int]string
+	pending     bool
 	Receipt     RunReceipt     `json:"receipt"`
 	Events      []ReceiptEvent `json:"events"`
 	Outcome     string         `json:"outcome"`
@@ -76,14 +77,10 @@ func beginReceipt(b *batch, id string) error {
 	}
 	r := RunReceipt{Version: receiptVersion, ID: id, Type: b.report.Mode, Created: time.Now().UTC(), Source: b.report.Source, Targets: append([]string{}, b.report.Targets...), Parent: parent, Backup: b.report.Backup, Ops: append([]plan.Intent{}, b.report.Operations...), Before: before, PriorImports: append([]state.ImportRecord{}, b.manifest.Imports...), PriorManifestSHA256: manifestHash}
 	dir := filepath.Join(b.Input.State, "backups", id)
-	data, err := json.Marshal(r)
-	if err != nil {
+	if err := encodeRecord(dir, "receipt.json", r); err != nil {
 		return err
 	}
-	if err = writeNew(filepath.Join(dir, "receipt.json"), data); err != nil {
-		return err
-	}
-	if err = directory(filepath.Join(dir, "events"), true); err != nil {
+	if err := directory(filepath.Join(dir, "events"), true); err != nil {
 		return err
 	}
 	return syncDir(dir)
@@ -110,12 +107,7 @@ func recordReceiptEvent(stateDir, id string, event ReceiptEvent) error {
 	if event.At.IsZero() {
 		event.At = time.Now().UTC()
 	}
-	data, err := json.Marshal(event)
-	if err != nil {
-		return err
-	}
-	path := filepath.Join(dir, fmt.Sprintf("%06d.json", event.Sequence))
-	if err = writeNew(path, data); err != nil {
+	if err := encodeRecord(filepath.Dir(dir), filepath.Join("events", fmt.Sprintf("%06d.json", event.Sequence)), event); err != nil {
 		return err
 	}
 	receiptWriter.seq = event.Sequence
@@ -293,6 +285,10 @@ func PendingRecovery(stateDir string) (*RecoveryRun, error) {
 	return &run, nil
 }
 
+func recordDisplacing(b *batch, op plan.Intent, quarantine string) error {
+	return recordOperationEvent(b, op, ReceiptEvent{State: stateDisplacing, Path: quarantine})
+}
+
 func recordDisplacement(b *batch, op plan.Intent, quarantine string) error {
 	return recordOperationEvent(b, op, ReceiptEvent{State: "displaced", Path: quarantine, Detail: "verified prior object held in non-destructive quarantine"})
 }
@@ -314,7 +310,7 @@ func recordOperationEvent(b *batch, op plan.Intent, event ReceiptEvent) error {
 		return fmt.Errorf("operation is missing from its run receipt")
 	}
 	event.OperationID = fmt.Sprintf("%06d", i)
-	if op.Action == "remove" {
+	if op.Action == "remove" && event.State == "displaced" {
 		event.State = "removed"
 		event.Observed = &plan.ObservedOutput{}
 	}

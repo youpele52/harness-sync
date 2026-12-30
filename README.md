@@ -511,7 +511,7 @@ hs rollback --to RUN_ID --dry-run
 hs rollback --recover --dry-run
 ```
 
-The list shows ten recent runs by default; `--keep-runs N` changes the display limit, not retention. Ordinary rollback undoes the latest eligible change without jumping past a newer blocker. `--to` restores the state **after** a specified run when every later generation can be verified. For a pending run, use `--recover` instead. Remove `--dry-run` to review and confirm interactively. Noninteractive mutations require `--yes`; never add it just to silence an error. Verify afterward with `hs diff`.
+The list shows ten recent runs by default; `--keep-runs N` changes the display limit, not retention. Ordinary rollback undoes the latest eligible change without jumping past a newer blocker. `--to` restores the state **after** a specified run when every later generation can be verified. For a pending run, use `--recover` instead. It handles a sync that was stopped at any point, and you can run it again if recovery itself was stopped. An interrupted undo still needs manual review. Remove `--dry-run` to review and confirm interactively. Noninteractive mutations require `--yes`; never add it just to silence an error. Verify afterward with `hs diff`.
 
 The new writer keeps displaced objects in the private run backup. Updating or removing an existing object requires a filesystem that supports exclusive moves between the destination and backup directory. If those paths are on different volumes, the operation can be blocked rather than risk overwriting data.
 
