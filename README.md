@@ -1,4 +1,4 @@
-# harness-sync
+# harness-sync (hs)
 
 **Write your skills and subagents once. Use them across your AI coding harnesses.**
 
