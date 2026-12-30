@@ -34,9 +34,19 @@ func (f syncFlags) selectTargets(source string) ([]inspection.Target, []string, 
 		return nil, nil, errors.New(strings.Join(detection.Errors, "; "))
 	}
 	var result []inspection.Target
+	piRoot := ""
 	for _, d := range detection.Harnesses {
+		if d.Name == source && f.root == "" {
+			warnings = append(warnings, d.RootWarnings...)
+		}
 		if auto {
 			if d.Name == source {
+				if d.Name == "pi" {
+					piRoot = d.Root
+					if f.root != "" {
+						piRoot = f.root
+					}
+				}
 				continue
 			}
 			if !d.AutoTarget || d.State != "unverified" {
@@ -55,6 +65,15 @@ func (f syncFlags) selectTargets(source string) ([]inspection.Target, []string, 
 			return nil, nil, fmt.Errorf("%s: %s", d.Name, d.RootResolution)
 		}
 		t := inspection.Target{Name: d.Name, Root: d.Root}
+		if d.Name == "pi" {
+			piRoot = d.Root
+		}
+		// omp comes after Pi in the detection order.
+		if auto && d.Name == "omp" && piRoot != "" && inspection.SharedRoots(piRoot, d.Root) {
+			warnings = append(warnings, "Skipped Oh My Pi: it shares "+d.Root+" with Pi. Give omp its own folder with OMP_PROFILE.")
+			continue
+		}
+		warnings = append(warnings, d.RootWarnings...)
 		if d.Name == "codex" {
 			t.SkillsRoot = f.skillRoot
 		}

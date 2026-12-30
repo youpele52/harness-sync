@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
+
+	"harness-sync/internal/mdsource"
 )
 
 var toolOrder = []string{"read", "grep", "find", "ls", "bash", "edit", "write", "webfetch", "websearch"}
@@ -58,22 +61,40 @@ func jsonQuote(value string) string {
 // candidates. Callers must surface source-field losses and never treat a
 // generated marker as proof of ownership or harness recognition.
 func renderAdapter(doc document, names []string, target string) (string, error) {
+	content, _, err := renderAssigned(doc, names, target, nil)
+	return content, err
+}
+
+// renderAssigned matches source names and prints the names in changed. The
+// policy is empty for every target except omp.
+func renderAssigned(doc document, names []string, target string, changed map[string]string) (string, mdsource.OmpPolicy, error) {
+	var policy mdsource.OmpPolicy
+	fail := func(err error) (string, mdsource.OmpPolicy, error) { return "", policy, err }
 	if !supportedRenderTarget(target) {
-		return "", fmt.Errorf("unsupported adapter %q", target)
+		return fail(fmt.Errorf("unsupported adapter %q", target))
 	}
+	name := assignedName(changed, doc.name)
 	description, ok := doc.metadata["description"].(string)
 	if !ok || strings.TrimSpace(description) == "" || !validName.MatchString(doc.name) {
-		return "", fmt.Errorf("invalid agent identity or description")
+		return fail(fmt.Errorf("invalid agent identity or description"))
 	}
 	targets, err := relationships(doc, names)
 	if err != nil {
-		return "", err
+		return fail(err)
 	}
-	body, err := rewriteReferences(doc.body, names)
+	for i, target := range targets {
+		targets[i] = assignedName(changed, target)
+	}
+	sort.Strings(targets)
+	body, err := rewriteReferences(doc.body, names, changed)
 	if err != nil {
-		return "", err
+		return fail(err)
 	}
 	body = strings.Trim(body, "\n")
+	if target == "omp" {
+		policy = ompPermissions(doc.base, doc.own, targets)
+		targets = policy.Spawns
+	}
 	if len(targets) > 0 {
 		quoted := make([]string, len(targets))
 		for i, name := range targets {
@@ -86,19 +107,25 @@ func renderAdapter(doc document, names []string, target string) (string, error) 
 		if target == "pi" {
 			guidance = "Pi core does not provide native subagents. With the installed `pi-subagents` extension, use its `subagent` tool when delegating to these named targets: " + strings.Join(quoted, ", ") + "."
 		}
+		if target == "omp" {
+			guidance = "Use the `task` tool to delegate to these agents: " + strings.Join(quoted, ", ") + "."
+		}
 		if body != "" {
 			body += "\n\n"
 		}
 		body += "## Delegation guidance\n\n" + guidance
 	}
 	body = strings.TrimRight(body, " \t\r\n") + "\n"
-	flags, err := toolFlags(doc.metadata)
-	if err != nil {
-		return "", err
-	}
 	source := doc.source
 	if source == "" {
 		source = "agents/" + doc.name + ".md"
+	}
+	if target == "omp" {
+		return mdsource.OmpFrontmatter(name, description, policy) + "\n<!-- harness-sync:managed version=2 target=omp source=" + source + " -->\n\n" + body, policy, nil
+	}
+	flags, err := toolFlags(doc.metadata)
+	if err != nil {
+		return fail(err)
 	}
 	if target == "codex" {
 		var enabled, disabled []string
@@ -120,11 +147,11 @@ func renderAdapter(doc document, names []string, target string) (string, error) 
 			mode = value
 		}
 		body = strings.TrimRight(body, "\n") + "\n\n## OpenCode compatibility context\nCodex custom roles use developer_instructions for prompt context. OpenCode mode, tool permissions, and delegation metadata are represented here as guidance rather than unsupported Codex TOML fields.\nSource OpenCode mode: `" + mode + "`.\nNormalized OpenCode tool intent (advisory): enabled: " + join(enabled) + "; disabled: " + join(disabled) + ".\n"
-		return "# harness-sync:managed version=2 target=codex source=" + source + "\nname = " + jsonQuote(doc.name) + "\ndescription = " + jsonQuote(description) + "\ndeveloper_instructions = " + jsonQuote(body) + "\n", nil
+		return "# harness-sync:managed version=2 target=codex source=" + source + "\nname = " + jsonQuote(name) + "\ndescription = " + jsonQuote(description) + "\ndeveloper_instructions = " + jsonQuote(body) + "\n", policy, nil
 	}
 	if target != "claude" && target != "pi" {
-		front := "---\nname: " + doc.name + "\ndescription: " + jsonQuote(description) + "\n---\n"
-		return front + "\n<!-- harness-sync:managed version=2 target=" + target + " source=" + source + " -->\n\n" + body, nil
+		front := "---\nname: " + name + "\ndescription: " + jsonQuote(description) + "\n---\n"
+		return front + "\n<!-- harness-sync:managed version=2 target=" + target + " source=" + source + " -->\n\n" + body, policy, nil
 	}
 	var tools []string
 	if target == "claude" {
@@ -144,12 +171,12 @@ func renderAdapter(doc document, names []string, target string) (string, error) 
 			tools = append(tools, "subagent")
 		}
 	}
-	front := "---\nname: " + doc.name + "\ndescription: " + jsonQuote(description) + "\ntools: " + strings.Join(tools, ", ") + "\n"
+	front := "---\nname: " + name + "\ndescription: " + jsonQuote(description) + "\ntools: " + strings.Join(tools, ", ") + "\n"
 	if target == "pi" {
 		front += "systemPromptMode: replace\ninheritProjectContext: true\ninheritSkills: true\n"
 		if len(targets) > 0 {
 			front += "maxSubagentDepth: 1\n"
 		}
 	}
-	return front + "---\n\n<!-- harness-sync:managed version=2 target=" + target + " source=" + source + " -->\n\n" + body, nil
+	return front + "---\n\n<!-- harness-sync:managed version=2 target=" + target + " source=" + source + " -->\n\n" + body, policy, nil
 }

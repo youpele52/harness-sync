@@ -100,7 +100,11 @@ func Inspect(rootPath string, options Options) (Inventory, error) {
 			}
 			file, fallback, issue := sourcePath(root, dir, entry, options)
 			if issue != "" {
-				result.Issues = append(result.Issues, Issue{Path: path.Join(dir, entry.Name()), Reason: issue})
+				item := Issue{Path: path.Join(dir, entry.Name()), Reason: issue}
+				if dir == "agents" && entry.IsDir() && options.DevinProfileDirs {
+					item.Names = devinDeclaredNames(root, item.Path)
+				}
+				result.Issues = append(result.Issues, item)
 				continue
 			}
 			data, err := ReadDefinition(root, file)
@@ -129,14 +133,18 @@ func Inspect(rootPath string, options Options) (Inventory, error) {
 				if kind, exists := parsed.Metadata["kind"]; exists {
 					text, ok := kind.(string)
 					if !ok || text != "local" {
-						result.Issues = append(result.Issues, Issue{Path: file, Reason: "nonlocal or invalid agent kind cannot be imported as a local profile"})
+						result.Issues = append(result.Issues, Issue{Path: file, Reason: "nonlocal or invalid agent kind cannot be imported as a local profile", Names: declaredNames(parsed.Metadata)})
 						continue
 					}
 				}
 			}
 			name, reason := documentName(parsed.Metadata, fallback, dir == "agents", options.RequireAgentName)
 			if reason != "" {
-				result.Issues = append(result.Issues, Issue{Path: file, Reason: reason})
+				item := Issue{Path: file, Reason: reason}
+				if dir == "agents" {
+					item.Names = declaredNames(parsed.Metadata)
+				}
+				result.Issues = append(result.Issues, item)
 				continue
 			}
 			if seen[name] {
@@ -194,6 +202,13 @@ func sourcePath(root *os.Root, dir string, entry fs.DirEntry, options Options) (
 		name = strings.TrimSuffix(name, ".agent")
 	}
 	return path.Join(dir, entry.Name()), name, ""
+}
+
+func declaredNames(metadata map[string]any) []string {
+	if name, ok := metadata["name"].(string); ok {
+		return []string{name}
+	}
+	return nil
 }
 
 func documentName(metadata map[string]any, fallback string, agent, requireAgentName bool) (string, string) {

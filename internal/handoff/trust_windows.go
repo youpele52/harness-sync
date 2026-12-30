@@ -35,6 +35,9 @@ func trustedLauncher(name string) (string, error) {
 	candidates := make([]string, 0, 8)
 	if local := os.Getenv("LOCALAPPDATA"); filepath.IsAbs(local) {
 		candidates = append(candidates, filepath.Join(local, "Programs", "bin", name))
+		if strings.EqualFold(name, "omp.exe") {
+			candidates = append(candidates, filepath.Join(local, "omp", name))
+		}
 	}
 	if home, err := effectiveHomeLookup(); err == nil && filepath.IsAbs(home) {
 		candidates = append(candidates, filepath.Join(home, "bin", name))

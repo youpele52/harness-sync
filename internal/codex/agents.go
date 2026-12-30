@@ -5,11 +5,23 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"regexp"
 	"strings"
 
 	"harness-sync/internal/markdown"
 	"harness-sync/internal/mdsource"
 )
+
+var nameLine = regexp.MustCompile(`(?m)^[ \t]*["']?name["']?[ \t]*=[ \t]*["']+([a-z0-9-]+)["']`)
+
+// declaredNames also works for a file that is not valid TOML.
+func declaredNames(data []byte) []string {
+	var names []string
+	for _, match := range nameLine.FindAllSubmatch(data, -1) {
+		names = append(names, string(match[1]))
+	}
+	return names
+}
 
 func readAgents(root *os.Root, skip mdsource.SkipManaged) ([]mdsource.AgentDocument, []mdsource.Issue, error) {
 	info, err := root.Lstat("agents")
@@ -56,12 +68,12 @@ func readAgents(root *os.Root, skip mdsource.SkipManaged) ([]mdsource.AgentDocum
 		}
 		fields, err := parseAgentTOML(data)
 		if err != nil {
-			issues = append(issues, mdsource.Issue{Path: file, Reason: "unsupported or malformed TOML: " + err.Error()})
+			issues = append(issues, mdsource.Issue{Path: file, Reason: "unsupported or malformed TOML: " + err.Error(), Names: declaredNames(data)})
 			continue
 		}
 		name, ok := fields["name"].(string)
 		if !ok || !mdsource.ValidName(name) || name != strings.TrimSuffix(entry.Name(), ".toml") {
-			issues = append(issues, mdsource.Issue{Path: file, Reason: "agent name is nonportable or differs from filename"})
+			issues = append(issues, mdsource.Issue{Path: file, Reason: "agent name is nonportable or differs from filename", Names: declaredNames(data)})
 			continue
 		}
 		metadata := map[string]any{}

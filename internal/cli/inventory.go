@@ -93,7 +93,11 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 		if len(renderers) == 0 && options.Skip == nil {
 			inventory, portability, err = opencode.Inspect(root, hasBinary)
 		} else {
-			inventory, portability, request.Rendered, err = opencode.InspectFiltered(root, hasBinary, renderers, options.Skip)
+			hints, hintErr := nameHints(options.StateRoot, selected, root, targets, renderers)
+			if hintErr != nil {
+				return hintErr
+			}
+			inventory, portability, request.Rendered, err = opencode.InspectFiltered(root, hasBinary, renderers, options.Skip, hints)
 		}
 		if err != nil {
 			return err
@@ -164,7 +168,7 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 		docs, label = inventory.Inventory, "Codex"
 		request.Roots = []string{root, inventory.SkillRoot}
 		request.Skills = inventory.SkillRoot
-	case "cursor", "gemini", "copilot", "devin-local":
+	case "cursor", "gemini", "copilot", "devin-local", "omp":
 		r.Source, r.Scope = selected, "native-source-inventory"
 		root, err := resolveNativeRoot(selected, options.Root)
 		if err != nil {
@@ -185,8 +189,12 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 		portability := classifyMarkdownSkills(docs)
 		r.Portability = &portability
 		request.Agents, request.Issues = docs.Agents, docs.Issues
+		hints, err := nameHints(options.StateRoot, selected, r.Root, targets, renderers)
+		if err != nil {
+			return err
+		}
 		for _, target := range renderers {
-			agents, err := mdsource.RenderTarget(docs, label, target)
+			agents, err := mdsource.RenderNamedTarget(docs, mdsource.RenderOptions{SourceID: selected, Label: label, Target: target, Hints: hints[target]})
 			if err != nil {
 				return err
 			}

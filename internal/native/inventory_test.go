@@ -13,6 +13,7 @@ func TestRestrictedNativeInventoriesReportGaps(t *testing.T) {
 		{"gemini", "review.md", "---\nname: reviewer\ndescription: Review\n---\nBody\n", "reviewer", "enablement"},
 		{"copilot", "review.agent.md", "---\ndescription: Review\n---\nBody\n", "review", "nested"},
 		{"devin-local", "review.md", "---\nname: review\ndescription: Review\n---\nBody\n", "review", "Desktop"},
+		{"omp", "review.md", "---\nname: review\ndescription: Review\n---\nBody\n", "review", "not verified"},
 	} {
 		t.Run(tc.harness, func(t *testing.T) {
 			root := t.TempDir()

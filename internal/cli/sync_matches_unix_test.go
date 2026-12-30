@@ -17,6 +17,9 @@ func syncPythonHome(t *testing.T) (string, string) {
 	for env, rel := range map[string]string{"HOME": ".", "XDG_CONFIG_HOME": ".config", "CLAUDE_CONFIG_DIR": ".claude", "CODEX_HOME": ".codex", "PI_CODING_AGENT_DIR": ".pi/agent"} {
 		t.Setenv(env, filepath.Join(home, rel))
 	}
+	for _, name := range []string{"OMP_PROFILE", "PI_PROFILE", "PI_CONFIG_DIR"} {
+		t.Setenv(name, "")
+	}
 	return source, home
 }
 

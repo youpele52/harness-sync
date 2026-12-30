@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	"harness-sync/internal/pathcheck"
 	"harness-sync/internal/pi"
@@ -54,6 +55,7 @@ type detection struct {
 	Name                     string                   `json:"name"`
 	Root                     string                   `json:"config_root"`
 	RootResolution           string                   `json:"root_resolution"`
+	RootWarnings             []string                 `json:"root_warnings,omitempty"`
 	State                    string                   `json:"state"`
 	DiscoveryStatus          string                   `json:"discovery_status"`
 	InstallationVerification installationVerification `json:"installation_verification"`
@@ -111,6 +113,12 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 		return fallback
 	}
 	geminiHome := root("GEMINI_CLI_HOME", home)
+	devinDir := filepath.Join(home, ".config", "devin")
+	// Windows uses APPDATA for Devin's documented user root.
+	if os.PathSeparator == '\\' && filepath.IsAbs(os.Getenv("APPDATA")) {
+		devinDir = filepath.Join(os.Getenv("APPDATA"), "devin")
+	}
+	ompDir, ompOrigin, ompErr := resolveOmpRoot(home)
 	items := []struct{ name, dir, binary string }{
 		{"opencode", filepath.Join(config, "opencode"), "opencode"},
 		{"claude-code", root("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude")), "claude"},
@@ -119,11 +127,8 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 		{"cursor", filepath.Join(home, ".cursor"), "agent"},
 		{"gemini", filepath.Join(geminiHome, ".gemini"), "gemini"},
 		{"copilot", root("COPILOT_HOME", filepath.Join(home, ".copilot")), "copilot"},
-		{"devin-local", filepath.Join(home, ".config", "devin"), ""},
-	}
-	// Windows uses APPDATA for Devin's documented user root.
-	if os.PathSeparator == '\\' && filepath.IsAbs(os.Getenv("APPDATA")) {
-		items[7].dir = filepath.Join(os.Getenv("APPDATA"), "devin")
+		{"devin-local", devinDir, ""},
+		{"omp", ompDir, "omp"},
 	}
 	for _, item := range items {
 		d := detection{Name: item.name, Root: item.dir, State: "not_found_in_checked_locations", Evidence: []string{}, CheckedScope: []string{}, Version: "unknown", Capabilities: []featureDetection{
@@ -138,6 +143,13 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 			d.Root = dir
 			d.RootResolution = "explicit override"
 			d.Evidence = append(d.Evidence, "explicit config root (not installation proof)")
+		} else if item.name == "omp" {
+			d.RootResolution = ompOrigin
+			d.RootWarnings = ompEnvWarnings(home, d.Root, ompOrigin)
+			if ompErr != nil {
+				d.Evidence = append(d.Evidence, ompErr.Error()+"; displayed default is only a candidate")
+				unknown = true
+			}
 		} else if envName := detectionRootEnvironment(item.name); envName != "" && os.Getenv(envName) != "" {
 			if filepath.IsAbs(os.Getenv(envName)) {
 				d.RootResolution = "environment candidate: " + envName
@@ -200,6 +212,13 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 		} else if pathcheck.MissingAncestor(d.Root) != nil {
 			unknown = true
 			d.Evidence = append(d.Evidence, "config path ancestor could not be inspected safely")
+		}
+		// Pi uses the same variable, so its folder says nothing about omp.
+		if item.name == "omp" && strings.HasSuffix(d.RootResolution, "PI_CODING_AGENT_DIR") {
+			d.Evidence = append(d.Evidence, "PI_CODING_AGENT_DIR is shared with Pi (not evidence of omp)")
+			if _, lookupErr := exec.LookPath(item.binary); errors.Is(lookupErr, exec.ErrNotFound) {
+				candidateFound, unknown = false, false
+			}
 		}
 		if item.binary != "" {
 			d.CheckedScope = append(d.CheckedScope, "PATH lookup: "+item.binary)

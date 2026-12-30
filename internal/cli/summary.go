@@ -4,8 +4,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
+	"harness-sync/internal/agentname"
+	"harness-sync/internal/inspection"
+	"harness-sync/internal/mdsource"
 	"harness-sync/internal/plan"
 	"harness-sync/internal/syncer"
 )
@@ -70,6 +74,23 @@ func (o *output) changes(r syncer.Report, verbose bool) {
 	if len(paths) < len(r.Operations) && r.Status != "synced" {
 		o.line("  Add --verbose for every planned path.")
 	}
+	var renames []string
+	for _, rename := range r.AgentRenames {
+		if verbose || rename.Reason != agentname.OriginalName && len(r.Operations)+len(r.Conflicts) > 0 {
+			renames = append(renames, renameText(rename.Target, rename.SourceName, rename.Name))
+		}
+	}
+	o.list("Renamed agents", renames, len(renames))
+}
+
+func renameText(target, source, name string) string {
+	switch agentname.Reason(inspection.Renderer(target), source) {
+	case agentname.NativeAgent:
+		return fmt.Sprintf("%s has its own `%s`; yours is `%s` there.", target, source, name)
+	case agentname.ReservedName:
+		return fmt.Sprintf("%s reserves `%s`; yours is `%s` there.", target, source, name)
+	}
+	return fmt.Sprintf("`%s` keeps its original name `%s` in %s.", source, name, target)
 }
 
 func (o *output) conflicts(items []plan.IntentConflict, verbose bool) {
@@ -107,9 +128,23 @@ func (o *output) notes(warnings []string, verbose bool) {
 	var notes []string
 	seen := map[string]bool{}
 	stale, skipped, translations := 0, 0, 0
+	var reduced []string
 	for _, w := range warnings {
 		if !verbose {
 			id, msg, _ := strings.Cut(w, ": ")
+			if agent, detail, ok := strings.Cut(strings.TrimPrefix(msg, "agent "), ": "); ok && id == "omp" {
+				if strings.HasPrefix(detail, mdsource.OmpReduced) {
+					if !slices.Contains(reduced, agent) {
+						reduced = append(reduced, agent)
+					}
+					continue
+				}
+				if detail == mdsource.OmpPromptsWarning {
+					translations++
+					continue
+				}
+				w = "omp: " + detail
+			}
 			switch {
 			case strings.HasPrefix(w, "Python stale: "):
 				stale++
@@ -117,12 +152,16 @@ func (o *output) notes(warnings []string, verbose bool) {
 			case strings.HasPrefix(w, "preserved original "):
 				skipped++
 				continue
-			case displayNames[id] != "" && (msg == "native recognition and effective permissions are not verified" || strings.HasPrefix(msg, `source field "`) || strings.Contains(msg, "tool policy and delegation semantics")):
+			case displayNames[id] != "" && (msg == "native recognition and effective permissions are not verified" || strings.HasPrefix(msg, `source field "`) || strings.Contains(msg, "delegation semantics")):
 				translations++
 				continue
 			case strings.HasPrefix(w, "skipped ") && strings.Contains(w, "configuration or ambiguous launcher alone"):
 				name := strings.TrimPrefix(id, "skipped ")
 				w = harnessName(name) + " skipped. Select explicitly with --target " + name + "."
+			case w == inspection.OmpSettingsWarning:
+				w = "omp: its settings can hide synced items."
+			case strings.HasSuffix(w, mdsource.OmpURLWarning):
+				w = mdsource.OmpURLWarning
 			case strings.HasPrefix(w, "Cursor CLI ignores") || strings.HasPrefix(w, "cursor: Cursor CLI does not load"):
 				w = "Cursor: user agents work in the editor, not the CLI."
 			case strings.HasPrefix(w, "extension referenced in user settings;") || w == "pi: Pi extension loading and delegation are not verified":
@@ -147,6 +186,14 @@ func (o *output) notes(warnings []string, verbose bool) {
 	}
 	if skipped > 0 {
 		notes = append(notes, countLabel(skipped, "original item")+" preserved at the source.")
+	}
+	if len(reduced) > 0 {
+		slices.Sort(reduced)
+		text := "omp: access reduced for " + strings.Join(reduced[:min(len(reduced), 4)], ", ")
+		if more := len(reduced) - 4; more > 0 {
+			text += " and " + countLabel(more, "more agent")
+		}
+		notes = append(notes, text+". See --verbose.")
 	}
 	if translations > 0 {
 		notes = append(notes, "Agent permissions and behavior may differ. See --verbose.")

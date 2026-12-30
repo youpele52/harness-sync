@@ -133,8 +133,17 @@ func relationships(doc document, names []string) ([]string, error) {
 func wordByte(b byte) bool {
 	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '_' || b == '-'
 }
-func hasMention(text, name string) bool { return replaceMention(text, name, false) != text }
-func replaceMention(text, name string, rewrite bool) string {
+func hasMention(text, name string) bool { return replaceMention(text, name, "") != text }
+
+func assignedName(changed map[string]string, name string) string {
+	if next := changed[name]; next != "" {
+		return next
+	}
+	return name
+}
+
+// replaceMention only reports a match when there is no replacement.
+func replaceMention(text, name, replacement string) string {
 	needle := "@" + name
 	var out strings.Builder
 	for len(text) > 0 {
@@ -145,11 +154,11 @@ func replaceMention(text, name string, rewrite bool) string {
 		}
 		end := i + len(needle)
 		if (i == 0 || (!wordByte(text[i-1]) && text[i-1] != '@')) && (end == len(text) || !wordByte(text[end])) {
-			if !rewrite {
+			if replacement == "" {
 				return "found"
 			}
 			out.WriteString(text[:i])
-			out.WriteString("the `" + name + "` agent")
+			out.WriteString("the `" + replacement + "` agent")
 			text = text[end:]
 		} else {
 			out.WriteString(text[:end])
@@ -159,7 +168,7 @@ func replaceMention(text, name string, rewrite bool) string {
 	return out.String()
 }
 
-func rewriteReferences(body string, names []string) (string, error) {
+func rewriteReferences(body string, names []string, changed map[string]string) (string, error) {
 	ordered := append([]string{}, names...)
 	sort.Slice(ordered, func(i, j int) bool {
 		if len(ordered[i]) != len(ordered[j]) {
@@ -168,9 +177,11 @@ func rewriteReferences(body string, names []string) (string, error) {
 		return ordered[i] < ordered[j]
 	})
 	return prose(body, func(segment string) (string, error) {
-		segment = agentReference.ReplaceAllString(segment, "the `$1` agent")
+		segment = agentReference.ReplaceAllStringFunc(segment, func(match string) string {
+			return "the `" + assignedName(changed, strings.TrimPrefix(match, "@agent::")) + "` agent"
+		})
 		for _, name := range ordered {
-			segment = replaceMention(segment, name, true)
+			segment = replaceMention(segment, name, assignedName(changed, name))
 		}
 		return segment, nil
 	})

@@ -1,5 +1,11 @@
 # Practical sync status
 
+## Oh My Pi — December 30, 2026
+
+- `omp` is a source and target. The filesystem fixtures now exercise all 72 directed pairs across nine harnesses. They do not run the applications.
+- Focused tests cover renamed agents, imports, shared Pi folders, root selection, access translation and the isolated probe with a mock launcher. They ran on macOS. Linux and Windows builds were cross-vetted, not run.
+- Upstream behavior was checked with omp 19.8.12 on macOS while planning. `TestDoctorOmpNativeRecognition` is opt-in; a skipped run is not a pass. Recognition on Linux and Windows remains unverified. See the [plan](2026-12-30-omp-support-plan.md).
+
 ## Development checkout — December 15, 2026
 
 The [reliability plan](2026-12-15-reliability-and-agent-operations.md) builds on v0.1.0. This section distinguishes local implementation from published release behavior.
@@ -16,7 +22,7 @@ The [simplified plan](2026-11-28-harness-sync-go-rewrite-plan.md) replaces the e
 | Area          | Evidence and limits                                                                                                                                                                                                                                                                           |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Executable    | Installed into a temporary Go bin directory. A bare `hs` discovered synthetic launchers, synced to temporary homes, repeated without writes, then reported clean status on macOS and Linux arm64.                                                                                             |
-| Adapter pairs | The Go CLI fixture exercises all 56 directed combinations of eight harnesses using explicit roots. It checks files, source preservation and repeat status. It uses a separate Codex skill directory and explicit Pi agent preparation where needed. It does not run the harness applications. |
+| Adapter pairs | The Go CLI fixture exercised all 56 directed combinations of the eight harnesses supported at the time using explicit roots. It checks files, source preservation and repeat status. It uses a separate Codex skill directory and explicit Pi agent preparation where needed. It does not run the harness applications. |
 | Ownership     | Focused tests cover managed updates, retained stale entries, explicit prune, same-content foreign replacements, cross-target preflight, interrupted publication, state contention and Python migration.                                                                                       |
 | Platform      | macOS race tests and unprivileged Linux container fixtures passed. Windows amd64 cross-build and vet passed. The [native workflow](../../.github/workflows/native-sync.yml) includes all three operating systems. Windows runtime and actual application recognition remain unverified.       |
 | Pi            | Package management tests use a fake runner. No real extension was installed. Native recognition and desktop version support still need separate checks.                                                                                                                                       |

@@ -171,6 +171,8 @@ func canonicalHarness(harness string) string {
 		return "copilot"
 	case "devin", "devin-local":
 		return "devin-local"
+	case "omp", "oh-my-pi":
+		return "omp"
 	default:
 		return ""
 	}
@@ -194,6 +196,8 @@ func launcherName(harness string) string {
 		return "cursor-agent"
 	case "devin-local":
 		return "devin"
+	case "omp":
+		return "omp"
 	default:
 		return ""
 	}

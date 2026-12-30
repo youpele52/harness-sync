@@ -16,33 +16,42 @@ import (
 	"harness-sync/internal/mdsource"
 )
 
-// Native providers load user settings. A PATH match alone never authorizes
-// executing a launcher, including one with matching package metadata.
-func probeClaude(root, expected string) ([]string, error) {
-	path, err := exec.LookPath("claude")
+// A PATH match alone never authorizes executing a launcher, including one with
+// matching package metadata.
+func verifiedExecutable(name, label, expected string) (string, error) {
+	path, err := exec.LookPath(name)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	path, err = filepath.EvalSymlinks(path)
 	if err != nil || !filepath.IsAbs(path) {
-		return nil, fmt.Errorf("cannot resolve Claude Code executable")
+		return "", fmt.Errorf("cannot resolve %s executable", label)
 	}
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > 512<<20 || info.Mode().Perm()&0022 != 0 {
-		return nil, fmt.Errorf("untrusted Claude Code executable")
+		return "", fmt.Errorf("untrusted %s executable", label)
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	defer file.Close()
 	hash := sha256.New()
 	if _, err = io.Copy(hash, io.LimitReader(file, (512<<20)+1)); err != nil || !strings.EqualFold(hex.EncodeToString(hash.Sum(nil)), expected) {
-		return nil, fmt.Errorf("Claude Code executable checksum mismatch")
+		return "", fmt.Errorf("%s executable checksum mismatch", label)
 	}
 	current, err := os.Lstat(path)
 	if err != nil || !os.SameFile(info, current) {
-		return nil, fmt.Errorf("Claude Code executable changed")
+		return "", fmt.Errorf("%s executable changed", label)
+	}
+	return path, nil
+}
+
+// Native providers load user settings.
+func probeClaude(root, expected string) ([]string, error) {
+	path, err := verifiedExecutable("claude", "Claude Code", expected)
+	if err != nil {
+		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

@@ -96,7 +96,7 @@ func TestPackageMetadataCheckIsNarrowAndDoesNotLaunch(t *testing.T) {
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("APPDATA", filepath.Join(home, "appdata"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
-	for _, key := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR", "GEMINI_CLI_HOME", "COPILOT_HOME"} {
+	for _, key := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR", "OMP_PROFILE", "PI_PROFILE", "PI_CONFIG_DIR", "GEMINI_CLI_HOME", "COPILOT_HOME"} {
 		t.Setenv(key, "")
 	}
 	binDir := filepath.Join(home, "bin")

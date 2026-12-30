@@ -18,6 +18,8 @@ This guide describes only commands bundled with this build. Start with `hs versi
 3. Preview the exact intended action: `hs --dry-run --json --source NAME --target TARGET`. Read `status`, `targets`, `operations`, `stale`, `conflicts`, `warnings`, and `errors`. `no_targets` is not success. Resolve every conflict and verify paths before requesting authorization.
 4. Apply only after explicit user authorization, using the same source, target, roots, state directory, and options with `--dry-run` removed. Check the exit status and report. A direct user request for that precise ordinary sync counts as authorization; if the scope changes, preview again and ask. Verify with `hs --status --json` using the same scope. Separately verify that the real harness recognizes the output.
 
+`agent_renames` lists agents that need a different name in one target. omp keeps its own agents, so a user's `reviewer` becomes `reviewer-custom` there and nowhere else. Tell the user about each rename. Never rename or delete the omp file by hand: change the source and sync again, or review `--prune` for a stale file.
+
 `planned` means previewed; `synced` means file operations were verified, not that a harness loaded them; `clean` means no drift in checked outputs; `stale` requires review. Exit 0 is success, 2 is invalid usage, 3 requires investigation, 4 means Pi bootstrap failed and 130 means cancellation. A failed operation may have modified an output even when not listed as completed. Read [recovery](references/recovery.md) before responding to an interrupted or failed write.
 
 ## Sources, imports, and conflicts
@@ -25,6 +27,8 @@ This guide describes only commands bundled with this build. Start with `hs versi
 Use `hs source show`, `hs source set NAME`, and `hs source reset` to manage the default. Changing the default requires explicit approval. Use `hs --import-from NAME --dry-run --json` to inspect independent definitions before importing. Imports copy authored files; do not combine with prune, source switching, or migration. Do not delete a colliding user definition to force a sync. See [commands](references/commands.md) for examples and option boundaries.
 
 ## Health, differences and recovery
+
+Pi and omp can share one folder through `PI_CODING_AGENT_DIR`. Automatic selection then skips omp with a warning; an explicit selection of both is refused. Suggest `OMP_PROFILE` or a separate root, not deleting files. A synced omp agent may have fewer tools than its source. Report `access reduced` warnings and any fields listed as not translated, because those limits may not apply in omp. An agent with no tools may come from a pre-tool hook that covers every tool. Do not loosen the output by hand.
 
 Use `hs doctor --json` for file health, `hs validate --strict --target NAME --json` for portability, and `hs diff --json` to compare planned native outputs. `hs diff --full` can expose prompt bodies; never share them without authorization. `hs doctor --deep` offers native verification instructions, not proof of execution. If asked to help with a conflict, inspect it and explain `hs sync --resolve` to the user. Skipping a conflict leaves it unresolved.
 

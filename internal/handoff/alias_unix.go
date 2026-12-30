@@ -24,7 +24,7 @@ func trustedTerminal(name string) (string, error) {
 				return "", fmt.Errorf("untrusted managed launcher %q", name)
 			}
 		}
-	case "opencode", "codex", "gemini", "copilot":
+	case "opencode", "codex", "gemini", "copilot", "omp":
 	default:
 		return "", fmt.Errorf("unknown terminal launcher %q", name)
 	}

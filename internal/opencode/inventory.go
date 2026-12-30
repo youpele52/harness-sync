@@ -33,7 +33,7 @@ func Inspect(rootPath string, hasBinary func(string) bool) (Inventory, Portabili
 	return inspect(rootPath, hasBinary, nil, nil)
 }
 
-func inspect(rootPath string, hasBinary func(string) bool, skip mdsource.SkipManaged, visit func([]document) error) (Inventory, Portability, error) {
+func inspect(rootPath string, hasBinary func(string) bool, skip mdsource.SkipManaged, visit func(agents []document, skipped []string) error) (Inventory, Portability, error) {
 	info, err := os.Lstat(rootPath)
 	if err != nil {
 		return Inventory{}, Portability{}, err
@@ -61,22 +61,27 @@ func inspect(rootPath string, hasBinary func(string) bool, skip mdsource.SkipMan
 	if err != nil {
 		return Inventory{}, Portability{}, err
 	}
-	inline, err := readConfigAgents(root, names(agents))
+	inline, base, err := readConfigAgents(root, names(agents))
 	if err != nil {
 		return Inventory{}, Portability{}, err
 	}
 	var skipped []SourceIssue
+	var skippedNames []string
 	for _, agent := range inline {
 		if agent.skipReason != "" {
 			skipped = append(skipped, SourceIssue{Path: strings.Replace(agent.source, "%23", "#", 1), Reason: agent.skipReason})
+			skippedNames = append(skippedNames, agent.name)
 			continue
 		}
 		agents = append(agents, agent)
 	}
 	sort.Slice(agents, func(i, j int) bool { return agents[i].name < agents[j].name })
+	for i := range agents {
+		agents[i].base = base
+	}
 	inv := Inventory{Skills: names(skills), Agents: names(agents), SkillCount: len(skills), AgentCount: len(agents), Skipped: skipped}
 	if visit != nil {
-		if err := visit(agents); err != nil {
+		if err := visit(agents, skippedNames); err != nil {
 			return Inventory{}, Portability{}, err
 		}
 	}

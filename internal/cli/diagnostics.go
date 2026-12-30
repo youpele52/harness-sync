@@ -18,7 +18,8 @@ import (
 type diagnosticFlags struct {
 	syncFlags
 	strict, deep, full, exitCode bool
-	skill, agent, claudeHash     string
+	skill, agent                 string
+	claudeHash, ompHash          string
 }
 
 type finding struct {
@@ -63,6 +64,7 @@ func diagnosticCommand(name string, args []string, out, stderr io.Writer, ui pro
 	case "doctor":
 		fs.BoolVar(&help, "assist", false, "review help for this health check without saving a report")
 		fs.StringVar(&f.claudeHash, "claude-sha256", "", "allow local claude agents listing only for this trusted executable digest (requires --deep)")
+		fs.StringVar(&f.ompHash, "omp-sha256", "", "list files in an isolated omp profile, only with this trusted executable digest (requires --deep)")
 		fs.BoolVar(&f.deep, "deep", false, "include available native recognition checks and manual steps")
 	case "diff":
 		fs.BoolVar(&f.full, "full", false, "include private text changes and asset hashes")
@@ -75,7 +77,7 @@ func diagnosticCommand(name string, args []string, out, stderr io.Writer, ui pro
 	if code, done := parseOptions(fs, args, out); done {
 		return code
 	}
-	if (f.claudeHash != "" && !f.deep) || f.agent != "" && f.skill != "" {
+	if (f.claudeHash+f.ompHash != "" && !f.deep) || f.agent != "" && f.skill != "" {
 		fs.Usage()
 		return 2
 	}
@@ -311,6 +313,9 @@ func (d *diagnostic) validate(q inspection.Request, strict bool) {
 		for _, a := range render.Agents {
 			if err := validateRendered(render.Target, []byte(a.Content)); err != nil {
 				d.problem("render", fmt.Sprintf("%s/%s: %v", render.Target, a.Name, err), "Check the original definition.")
+			}
+			if a.SourceName != "" {
+				d.Issues = append(d.Issues, finding{Code: "renamed_agent", Severity: "info", Harness: render.Target, Item: a.SourceName, Message: renameText(render.Target, a.SourceName, a.Name)})
 			}
 			for _, msg := range a.Warnings {
 				if msg != "native recognition and effective permissions are not verified" {

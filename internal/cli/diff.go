@@ -9,6 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"harness-sync/internal/agentname"
+	"harness-sync/internal/inspection"
 	"harness-sync/internal/plan"
 	"harness-sync/internal/skillcopy"
 	"harness-sync/internal/syncer"
@@ -21,6 +23,10 @@ type fileChange struct {
 
 func (d *diagnostic) filterDiff(f diagnosticFlags) {
 	p := f.projection
+	sources := map[string]string{}
+	for _, rename := range d.AgentRenames {
+		sources[rename.Destination] = rename.SourceName
+	}
 	match := func(path string) bool {
 		if f.agent == "" && f.skill == "" {
 			return true
@@ -34,7 +40,7 @@ func (d *diagnostic) filterDiff(f diagnosticFlags) {
 		if kind != "file" {
 			return f.skill != "" && name == f.skill
 		}
-		return f.agent != "" && (name == f.agent+".md" || name == f.agent+".agent.md" || name == f.agent+".toml")
+		return f.agent != "" && (sources[path] == f.agent || staleSource(*p, path) == f.agent || name == f.agent+".md" || name == f.agent+".agent.md" || name == f.agent+".toml")
 	}
 	d.Operations = slices.DeleteFunc(d.Operations, func(op plan.Intent) bool { return !match(op.Destination) })
 	d.Stale = slices.DeleteFunc(d.Stale, func(path string) bool { return !match(path) })
@@ -71,6 +77,20 @@ func (d *diagnostic) filterDiff(f diagnosticFlags) {
 		budget -= len(text)
 		d.Details = append(d.Details, fileChange{op.Destination, text})
 	}
+}
+
+// staleSource finds the source name of a renamed output that is no longer planned.
+func staleSource(p syncer.Projection, path string) string {
+	if _, planned := p.Desired[path]; planned {
+		return ""
+	}
+	for _, target := range p.Input.Targets {
+		if _, agents, suffix, err := inspection.OutputPaths(target); err == nil && filepath.Dir(path) == agents {
+			source, _ := agentname.Source(inspection.Renderer(target.Name), strings.TrimSuffix(filepath.Base(path), suffix))
+			return source
+		}
+	}
+	return ""
 }
 
 func changeText(p syncer.Projection, op plan.Intent) string {

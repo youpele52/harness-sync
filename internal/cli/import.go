@@ -72,7 +72,14 @@ func (f syncFlags) importItems(dir string, pref state.Preference, r syncer.Repor
 		return r, fmt.Errorf("no independent portable definitions to import from %s", f.importFrom)
 	}
 	// Detect native names even when the file path differs (including inline profiles).
-	for _, name := range input.Agents {
+	names := input.Agents
+	for _, render := range input.Rendered {
+		names = nil
+		for _, agent := range render.Agents {
+			names = append(names, agent.Name)
+		}
+	}
+	for _, name := range names {
 		if !slices.Contains(dest.Agents, name) {
 			continue
 		}

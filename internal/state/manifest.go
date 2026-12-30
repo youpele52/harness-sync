@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 )
@@ -29,11 +30,13 @@ type Manifest struct {
 
 // ImportRecord binds a returned editable definition to its original harness.
 type ImportRecord struct {
-	From   string     `json:"from"`
-	Root   string     `json:"root"`
-	Into   string     `json:"into"`
-	Name   string     `json:"name"`
-	Output OwnedEntry `json:"output"`
+	From string `json:"from"`
+	Root string `json:"root"`
+	Into string `json:"into"`
+	Name string `json:"name"`
+	// OriginalName is the name in From when Into required a different one.
+	OriginalName string     `json:"original_name,omitempty"`
+	Output       OwnedEntry `json:"output"`
 }
 
 // SourceRoot records a previously applied source identity. It is not itself
@@ -102,6 +105,9 @@ func ParseManifest(data []byte) (Manifest, error) {
 		if !knownSource(record.From) || !knownSource(record.Into) || record.From == record.Into || record.Name == "" || !filepath.IsAbs(record.Root) || filepath.Clean(record.Root) != record.Root || record.Output.Kind != "copy" && record.Output.Kind != "file" {
 			return Manifest{}, fmt.Errorf("invalid import receipt")
 		}
+		if record.OriginalName != "" && (!portableName.MatchString(record.OriginalName) || record.OriginalName == record.Name) {
+			return Manifest{}, fmt.Errorf("invalid original name in import receipt")
+		}
 		entries = append(entries, record.Output)
 	}
 	for _, entry := range entries {
@@ -140,6 +146,8 @@ func ParseManifest(data []byte) (Manifest, error) {
 	return manifest, nil
 }
 
+var portableName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
 func validHash(value string) bool {
 	if len(value) != 64 || strings.ToLower(value) != value {
 		return false
@@ -150,7 +158,7 @@ func validHash(value string) bool {
 
 func knownSource(source string) bool {
 	switch source {
-	case "opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local":
+	case "opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp":
 		return true
 	default:
 		return false

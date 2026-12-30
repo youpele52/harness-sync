@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 
+	"harness-sync/internal/agentname"
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/mdsource"
 	"harness-sync/internal/pi"
@@ -34,6 +35,9 @@ func (b *batch) target(t inspection.Target) error {
 	}
 	if t.Name == "devin-local" {
 		b.report.Warnings = append(b.report.Warnings, "Devin Desktop agent recognition remains unverified")
+	}
+	if t.Name == "omp" {
+		b.report.Warnings = append(b.report.Warnings, inspection.OmpSettingsWarning)
 	}
 	active := t.Name != "pi" || q.PreparePi
 	if t.Name == "pi" {
@@ -65,7 +69,7 @@ func (b *batch) target(t inspection.Target) error {
 	if skills != "" {
 		var names []string
 		for _, name := range q.Portability.Shared {
-			if !b.fromOrigin(t.Name, name, "copy") {
+			if !b.fromOrigin(t, name, "copy") {
 				names = append(names, name)
 			}
 		}
@@ -101,8 +105,21 @@ func (b *batch) target(t inspection.Target) error {
 		found = true
 		for _, a := range render.Agents {
 			seen++
-			if b.fromOrigin(t.Name, a.Name, "file") {
+			source := a.SourceName
+			if source == "" {
+				source = a.Name
+			}
+			if b.fromOrigin(t, source, "file") {
 				continue
+			}
+			path := filepath.Join(agents, a.Name+suffix)
+			b.sources[path] = source
+			if source != a.Name {
+				reason := agentname.Reason(render.Target, source)
+				if reason == "" {
+					reason = agentname.OriginalName
+				}
+				b.report.AgentRenames = append(b.report.AgentRenames, AgentRename{Target: t.Name, SourceName: source, Name: a.Name, Reason: reason, Destination: path})
 			}
 			if b.ImportInto != "" {
 				a.Content, err = editable(a.Content)
@@ -139,7 +156,21 @@ func (b *batch) target(t inspection.Target) error {
 		wanted = append(wanted, f.Desired)
 		b.payload[f.Desired.Destination] = f.Content
 	}
-	return b.group(t.Name, agents, suffix, wanted)
+	before := len(b.report.Stale)
+	if err := b.group(t.Name, agents, suffix, wanted); err != nil {
+		return err
+	}
+	if b.Input.Prune {
+		return nil
+	}
+	for _, path := range b.report.Stale[before:] {
+		name := strings.TrimSuffix(filepath.Base(path), suffix)
+		renderer := inspection.Renderer(t.Name)
+		if _, renamed := agentname.Source(renderer, name); b.observed[path].Exists && (renamed || agentname.Reason(renderer, name) != "") {
+			b.report.Warnings = append(b.report.Warnings, fmt.Sprintf("%s still loads %s until you run hs --prune.", t.Name, name))
+		}
+	}
+	return nil
 }
 
 func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) error {

@@ -8,6 +8,26 @@ import (
 	"testing"
 )
 
+func TestParseManifestValidatesOriginalName(t *testing.T) {
+	root := t.TempDir()
+	for original, valid := range map[string]bool{"": true, "reviewer": true, "reviewer-custom": false, "../x": false, "Upper": false, "a b": false} {
+		m := Manifest{ManagedBy: "harness-sync", Version: 1, Generation: "g", LastTransaction: "t", LastAppliedSource: "omp", LastAppliedRoots: []SourceRoot{{Path: root, Identity: "id"}}, Entries: []OwnedEntry{}, Imports: []ImportRecord{{
+			From: "claude-code", Root: root, Into: "omp", Name: "reviewer-custom", OriginalName: original,
+			Output: OwnedEntry{Destination: filepath.Join(root, "agents", "reviewer-custom.md"), Kind: "file", Identity: "id", ContentSHA256: strings.Repeat("a", 64)},
+		}}}
+		data, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), "original_name") != (original != "") {
+			t.Fatalf("unexpected field: %s", data)
+		}
+		if _, err := ParseManifest(data); (err == nil) != valid {
+			t.Errorf("%q: %v", original, err)
+		}
+	}
+}
+
 func TestParseManifestValidatesOwnership(t *testing.T) {
 	root := t.TempDir()
 	link := OwnedEntry{Destination: filepath.Join(root, "skill"), Kind: "link", Identity: "fixture-id", Target: filepath.Join(root, "source")}

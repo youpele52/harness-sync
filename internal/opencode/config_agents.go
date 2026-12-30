@@ -125,7 +125,7 @@ func parseInlineAgents(config map[string]any, filename string, fileAgents []stri
 				}
 			}
 			seen[name] = true
-			result = append(result, document{name: name, body: body, metadata: metadata, source: source})
+			result = append(result, document{name: name, body: body, metadata: metadata, source: source, own: permissionLayer{fields: metadata, path: []string{item.key, name}}})
 		}
 	}
 	return result, nil

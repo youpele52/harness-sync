@@ -14,6 +14,14 @@ hs diff --json --source claude-code --target opencode
 hs --import-from opencode --dry-run --json
 ```
 
+Preview Oh My Pi and check `agent_renames` before applying:
+
+```sh
+hs --dry-run --json --source claude-code --target omp
+```
+
+A renamed agent appears as `{"target":"omp","source_name":"reviewer","name":"reviewer-custom","reason":"native_agent","destination":"..."}`. Other reasons are `reserved_name` and `original_name`, which restores the name an import changed. `hs diff --agent reviewer` finds the renamed file. `hs doctor --deep --omp-sha256 SHA256` runs omp in a temporary profile; use it only with a digest the user trusts and their approval.
+
 To apply, repeat the reviewed preview without `--dry-run`, only after the user authorizes those exact inputs and destinations. Check the result; never infer that a failed command changed nothing.
 
 In a source checkout, use `just` recipes instead of copying repository commands into an installed environment. `just dry-run --json`, `just detect --json`, and `just status --json` are previews/reads. `just sync` writes by default. `hs skill install --target NAME --dry-run` previews installation; actual skill installation requires an explicit confirmation. `hs skill update` and `hs skill uninstall` affect only verified registrations and require confirmation. Do not use any command absent from `hs --help` for this installed version.

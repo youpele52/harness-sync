@@ -19,6 +19,7 @@ func TestDetectReportsInvalidRootOverride(t *testing.T) {
 	t.Setenv("GEMINI_CLI_HOME", "")
 	t.Setenv("COPILOT_HOME", "")
 	t.Setenv("APPDATA", filepath.Join(home, "appdata"))
+	clearOmpEnv(t)
 	t.Setenv("PI_CODING_AGENT_DIR", "relative")
 	var out, stderr bytes.Buffer
 	if code := Run([]string{"detect", "--json"}, &out, &stderr); code != 0 {

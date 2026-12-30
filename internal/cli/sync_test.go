@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"harness-sync/internal/syncer"
@@ -15,9 +16,10 @@ import (
 func syntheticHome(t *testing.T) string {
 	t.Helper()
 	base := t.TempDir()
-	for name, sub := range map[string]string{"HOME": ".", "USERPROFILE": ".", "APPDATA": "appdata", "LOCALAPPDATA": "local", "ProgramFiles": "programs", "XDG_CONFIG_HOME": ".config", "XDG_DATA_HOME": "data", "CODEX_HOME": ".codex", "PI_CODING_AGENT_DIR": ".pi/agent", "CLAUDE_CONFIG_DIR": ".claude", "GEMINI_CLI_HOME": ".", "COPILOT_HOME": ".copilot", "PATH": "bin"} {
+	for name, sub := range map[string]string{"HOME": ".", "USERPROFILE": ".", "APPDATA": "appdata", "LOCALAPPDATA": "local", "ProgramFiles": "programs", "XDG_CONFIG_HOME": ".config", "XDG_DATA_HOME": "data", "CODEX_HOME": ".codex", "CLAUDE_CONFIG_DIR": ".claude", "GEMINI_CLI_HOME": ".", "COPILOT_HOME": ".copilot", "PATH": "bin"} {
 		t.Setenv(name, filepath.Join(base, sub))
 	}
+	clearOmpEnv(t)
 	for _, dir := range []string{"bin", ".config/opencode/agents", ".config/opencode/skills/example/assets"} {
 		if err := os.MkdirAll(filepath.Join(base, dir), 0700); err != nil {
 			t.Fatal(err)
@@ -106,7 +108,7 @@ func TestSyncLifecycle(t *testing.T) {
 func TestSyncParallelAndForeign(t *testing.T) {
 	base := syntheticHome(t)
 	args := []string{"--source", "opencode", "--prepare-pi-agents"}
-	for _, name := range []string{"claude-code", "codex", "pi", "gemini", "copilot", "devin-local", "cursor"} {
+	for _, name := range []string{"claude-code", "codex", "pi", "gemini", "copilot", "devin-local", "cursor", "omp"} {
 		args = append(args, "--target", name)
 	}
 	foreign := filepath.Join(base, ".claude/agents/review.md")
@@ -125,7 +127,7 @@ func TestSyncParallelAndForeign(t *testing.T) {
 	if err := os.Rename(foreign, foreign+".saved"); err != nil {
 		t.Fatal(err)
 	}
-	if got := runSync(t, 0, args...); len(got.Completed) != 14 {
+	if got := runSync(t, 0, args...); len(got.Completed) != 16 {
 		t.Fatal(got)
 	}
 	if got := runSync(t, 0, append(args, "--status")...); got.Status != "clean" {
@@ -195,5 +197,28 @@ func TestSyncPreferenceSwitchAndPending(t *testing.T) {
 	}
 	if got := runSync(t, 3, append(args, "--source", "opencode", "--switch-source")...); got.Status != "error" {
 		t.Fatal(got)
+	}
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// mockLauncher makes a harness an automatic target. It is never executed.
+func mockLauncher(t *testing.T, base, name string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	path := filepath.Join(base, "bin", name)
+	writeFile(t, path, "fixture")
+	if err := os.Chmod(path, 0700); err != nil {
+		t.Fatal(err)
 	}
 }

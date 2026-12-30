@@ -77,8 +77,11 @@ func (b *batch) importGroup(target, suffix string, wanted []plan.DesiredOutput) 
 		if item.Kind == "copy" {
 			receipt.Root = b.Input.Skills
 		}
+		if source := b.sources[path]; source != name {
+			receipt.OriginalName = source
+		}
 		if old, ok := b.imports[path]; ok {
-			if old.From != receipt.From || old.Root != receipt.Root || old.Into != target || old.Name != name {
+			if old.From != receipt.From || old.Root != receipt.Root || old.Into != target || old.Name != name || old.OriginalName != receipt.OriginalName {
 				return fmt.Errorf("another import already owns %s", path)
 			}
 			prior = append(prior, old.Output)
@@ -94,28 +97,34 @@ func (b *batch) importGroup(target, suffix string, wanted []plan.DesiredOutput) 
 }
 
 // Do not send imported definitions straight back to their original author.
-func (b *batch) fromOrigin(target, name, kind string) bool {
+// name is the source name, never a name the target required.
+func (b *batch) fromOrigin(target inspection.Target, name, kind string) bool {
+	records := make([]state.ImportRecord, 0, len(b.imports))
 	for _, record := range b.imports {
-		if record.Into != b.Input.Source || record.From != target || record.Name != name || record.Output.Kind != kind {
-			continue
+		records = append(records, record)
+	}
+	if !PreservedOrigins(records, b.Input.Source, target, kind)[name] {
+		return false
+	}
+	b.report.Warnings = append(b.report.Warnings, "preserved original "+target.Name+" item: "+name)
+	return true
+}
+
+// PreservedOrigins lists source items whose original still belongs to target.
+func PreservedOrigins(records []state.ImportRecord, source string, target inspection.Target, kind string) map[string]bool {
+	root := target.Root
+	if kind == "copy" {
+		skills, _, _, err := inspection.OutputPaths(target)
+		if err != nil {
+			return nil
 		}
-		for _, spec := range b.Input.Targets {
-			if spec.Name != target {
-				continue
-			}
-			root := spec.Root
-			if kind == "copy" {
-				skills, _, _, err := inspection.OutputPaths(spec)
-				if err != nil {
-					continue
-				}
-				root = skills
-			}
-			if key(record.Root) == key(root) {
-				b.report.Warnings = append(b.report.Warnings, "preserved original "+target+" item: "+name)
-				return true
-			}
+		root = skills
+	}
+	names := map[string]bool{}
+	for _, record := range records {
+		if record.Into == source && record.From == target.Name && record.Output.Kind == kind && key(record.Root) == key(root) {
+			names[record.Name] = true
 		}
 	}
-	return false
+	return names
 }

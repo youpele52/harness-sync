@@ -36,7 +36,7 @@ var assistVersionPattern = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*
 
 var assistHarnesses = map[string]bool{
 	"opencode": true, "claude-code": true, "codex": true, "pi": true,
-	"cursor": true, "gemini": true, "copilot": true, "devin-local": true,
+	"cursor": true, "gemini": true, "copilot": true, "devin-local": true, "omp": true,
 }
 var assistOperations = map[string]bool{
 	"sync": true, "import": true, "watch": true, "rollback": true,

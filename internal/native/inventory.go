@@ -36,6 +36,9 @@ func InspectFiltered(harness, root string, skip mdsource.SkipManaged) (Inventory
 		}
 		options.DevinProfileDirs = true
 		warning = "current Devin Local Desktop identity, directory-profile precedence and native recognition are not verified"
+	case "omp":
+		options.RequireAgentName = true
+		warning = "omp native recognition and settings that hide skills or agents are not verified"
 	default:
 		return Inventory{}, fmt.Errorf("unsupported Markdown source %q", harness)
 	}

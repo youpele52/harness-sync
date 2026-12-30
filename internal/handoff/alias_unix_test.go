@@ -124,3 +124,39 @@ func TestTrustedTerminalRejectsWritableManagedAncestor(t *testing.T) {
 		t.Fatal("world-writable managed ancestor accepted")
 	}
 }
+
+func TestTrustedTerminalAcceptsRegularOmpLauncher(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("PATH", "")
+	oldLookup := effectiveHomeLookup
+	effectiveHomeLookup = func() (string, error) { return home, nil }
+	t.Cleanup(func() { effectiveHomeLookup = oldLookup })
+	launcher := filepath.Join(home, ".local", "bin", "omp")
+	if err := os.MkdirAll(filepath.Dir(launcher), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(launcher, []byte("safe synthetic terminal fixture"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	got, err := trustedTerminal("omp")
+	if !trustedDirectory(home) || inCurrentProject(home) {
+		if err == nil {
+			t.Fatal("accepted fixture under untrusted ancestry")
+		}
+		return
+	}
+	if err != nil || got != launcher {
+		t.Fatalf("trustedTerminal(omp) = %q, %v", got, err)
+	}
+	// Package managers install links, which stay with manual paste.
+	elsewhere := filepath.Join(home, "managed-omp")
+	if err := os.Rename(launcher, elsewhere); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, launcher); err != nil {
+		t.Skipf("symlink creation unavailable: %v", err)
+	}
+	if got, err := trustedTerminal("omp"); err == nil {
+		t.Fatalf("accepted unknown alias to %q", got)
+	}
+}

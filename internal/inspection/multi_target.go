@@ -47,6 +47,9 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 			return nil, fmt.Errorf("source cannot target itself")
 		}
 	}
+	if err := CheckSharedRoots(req.Source, sourceRoots, specs); err != nil {
+		return nil, err
+	}
 	if len(sourceRoots) == 0 || !filepath.IsAbs(sourceSkills) || filepath.Clean(sourceSkills) != sourceSkills || !filepath.IsAbs(statePath) || filepath.Clean(statePath) != statePath || len(specs) == 0 {
 		return nil, fmt.Errorf("absolute source/state roots and at least one target are required")
 	}
@@ -247,7 +250,7 @@ func Renderer(target string) string {
 	switch target {
 	case "claude-code":
 		return "claude"
-	case "opencode", "codex", "pi", "cursor", "gemini", "copilot", "devin-local":
+	case "opencode", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp":
 		return target
 	default:
 		return ""

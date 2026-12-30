@@ -13,7 +13,7 @@ import (
 )
 
 func TestInspectNamesAndFailClosedFeatures(t *testing.T) {
-	for _, name := range []string{"opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local"} {
+	for _, name := range []string{"opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp"} {
 		c := Inspect(name)
 		if c.Harness != name {
 			t.Errorf("Inspect(%q).Harness = %q", name, c.Harness)
@@ -240,7 +240,7 @@ func containsEnv(env []string, name, value string) bool {
 }
 
 func TestTerminalNames(t *testing.T) {
-	for harness, want := range map[string]string{"opencode": "opencode", "claude-code": "claude", "codex": "codex", "pi": "pi", "cursor": "cursor-agent", "gemini": "gemini", "copilot": "copilot", "devin-local": "devin", "agent": ""} {
+	for harness, want := range map[string]string{"opencode": "opencode", "claude-code": "claude", "codex": "codex", "pi": "pi", "cursor": "cursor-agent", "gemini": "gemini", "copilot": "copilot", "devin-local": "devin", "omp": "omp", "agent": ""} {
 		if got := launcherName(harness); got != want {
 			t.Errorf("%s: %q, want %q", harness, got, want)
 		}

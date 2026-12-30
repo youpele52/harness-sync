@@ -9,6 +9,16 @@ See what changed in harness-sync, which features are available in the latest dow
 - **[Resolve conflicts and undo changes](#resolve-conflicts-and-undo-changes):** Review local edits and preview what a rollback would restore.
 - **[Keep your tools in sync](#keep-your-tools-in-sync):** Watch your source for edits and update harness-sync without reinstalling it manually.
 
+## Unreleased
+
+### Sync With Oh My Pi
+
+- **Use your skills and subagents in Oh My Pi:** Sync to `omp`, use it as your source or import from it. Harness Assist can open it too, where supported.
+- **Keep omp's own agents:** Agents that ship with omp stay available. If yours has the same name, it is added alongside with a `-custom` name, only in omp. For example, your `reviewer` becomes `reviewer-custom`. The preview lists every rename.
+- **Keep access limits:** Tool, MCP and delegation limits that harness-sync recognizes are kept or narrowed in omp, and the summary names each affected agent. Limits in unsupported fields or in most tools' separate settings files are not carried over. A Claude Code or Copilot CLI hook that checks every tool before use leaves the omp agent without tools, because the hook does not run there. omp's `read` tool can still open URLs unless you set `fetch.enabled: false`. See [Oh My Pi](../README.md#oh-my-pi) for the full list.
+- **Avoid folder clashes with Pi:** If Pi and omp share a folder, automatic sync skips omp and tells you how to separate them.
+- **Check before your first sync:** An installed `omp` becomes an automatic destination after you upgrade. Run `hs --dry-run` first. The same guide explains how to return to an older version.
+
 ## v0.1.2 (18 December, 2026)
 
 ### Get Help With a Failed Sync

@@ -19,6 +19,7 @@ func TestDetectMissingRootOverrideDoesNotImplyInstallation(t *testing.T) {
 	t.Setenv("GEMINI_CLI_HOME", "")
 	t.Setenv("COPILOT_HOME", "")
 	t.Setenv("APPDATA", filepath.Join(home, "appdata"))
+	clearOmpEnv(t)
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "pi"))
 	var out, stderr bytes.Buffer
 	if code := detectWithDesktop([]string{"--json", "--root", "cursor=" + root}, &out, &stderr, func(string) []string { return []string{filepath.Join(home, "desktop")} }); code != 0 {
@@ -27,6 +28,9 @@ func TestDetectMissingRootOverrideDoesNotImplyInstallation(t *testing.T) {
 	var report detectionReport
 	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
 		t.Fatal(err)
+	}
+	if omp := report.Harnesses[8]; omp.Name != "omp" || omp.State != "not_found_in_checked_locations" || omp.Root != filepath.Join(home, "pi") {
+		t.Fatalf("Pi's folder counted as omp: %+v", omp)
 	}
 	candidate := report.Harnesses[4]
 	if candidate.Root != root || candidate.State != "not_found_in_checked_locations" || len(candidate.Evidence) == 0 || candidate.Evidence[0] != "explicit config root (not installation proof)" {

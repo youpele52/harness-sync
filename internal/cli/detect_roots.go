@@ -6,7 +6,7 @@ import "path/filepath"
 // loading behavior or verified override semantics.
 func candidateRoots(name, configRoot, home string) (skills, agents, note string) {
 	switch name {
-	case "opencode", "claude-code", "pi", "cursor", "gemini", "copilot", "devin-local":
+	case "opencode", "claude-code", "pi", "cursor", "gemini", "copilot", "devin-local", "omp":
 		skills, agents = filepath.Join(configRoot, "skills"), filepath.Join(configRoot, "agents")
 	case "codex":
 		skills, agents = filepath.Join(home, ".agents", "skills"), filepath.Join(configRoot, "agents")
@@ -20,6 +20,8 @@ func candidateRoots(name, configRoot, home string) (skills, agents, note string)
 		note = "Devin Local Desktop agent recognition remains unverified; legacy Windsurf is excluded"
 	case "gemini":
 		note = "agent discovery depends on the experimental agent feature gate"
+	case "omp":
+		note = "omp settings and project folders can change which items load"
 	default:
 		note = "native discovery and any override semantics have not been verified"
 	}

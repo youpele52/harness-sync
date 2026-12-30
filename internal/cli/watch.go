@@ -29,6 +29,7 @@ type watchScope struct {
 	targets    []inspection.Target
 	identities map[string]string
 	skills     string
+	warnings   []string // selection warnings for the first report
 }
 
 func watchCommand(args []string, out, stderr io.Writer) int {
@@ -117,7 +118,7 @@ func pinWatch(dir string, f syncFlags) (*watchScope, error) {
 	if err != nil {
 		return nil, err
 	}
-	targets, _, err := f.selectTargets(source)
+	targets, warnings, err := f.selectTargets(source)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +145,7 @@ func pinWatch(dir string, f syncFlags) (*watchScope, error) {
 		f.targets = append(f.targets, t.Name)
 		f.named[t.Name] = t.Root
 	}
-	w := &watchScope{flags: f, pref: pref, targets: targets, identities: map[string]string{}}
+	w := &watchScope{flags: f, pref: pref, targets: targets, identities: map[string]string{}, warnings: warnings}
 	w.flags.guard = w.guard
 	return w, nil
 }
@@ -209,6 +210,7 @@ func runWatch(ctx context.Context, dir string, f syncFlags, out io.Writer) (resu
 		return err
 	}
 	if r.Exit != 0 {
+		r.Warnings = append(w.warnings, r.Warnings...)
 		_ = watchReport(out, f, r)
 		return blockedWatch("initial preview blocked; inspect hs diff")
 	}
@@ -274,6 +276,8 @@ func runWatch(ctx context.Context, dir string, f syncFlags, out io.Writer) (resu
 		status.Status = "watching"
 		status.Error = ""
 		status.Exit = 0
+		report.Warnings = append(w.warnings, report.Warnings...)
+		w.warnings = nil
 		if err = watchReport(out, f, report); err != nil {
 			return err
 		}

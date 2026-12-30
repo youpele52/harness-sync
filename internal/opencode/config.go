@@ -11,61 +11,67 @@ import (
 
 // readConfigAgents reads one unambiguous config. Inline profiles are
 // illustrative only; native major, merge precedence and recognition remain unverified.
-func readConfigAgents(root *os.Root, agents []string) ([]document, error) {
+// It also returns the top-level permissions, which apply beneath every agent.
+func readConfigAgents(root *os.Root, agents []string) ([]document, permissionLayer, error) {
+	var base permissionLayer
 	before, err := configFiles(root)
 	if err != nil {
-		return nil, err
+		return nil, base, err
 	}
 	name := ""
 	for _, candidate := range []string{"opencode.json", "opencode.jsonc"} {
 		if before[candidate] != nil {
 			if name != "" {
-				return nil, fmt.Errorf("both opencode.json and opencode.jsonc exist; precedence is unverified")
+				return nil, base, fmt.Errorf("both opencode.json and opencode.jsonc exist; precedence is unverified")
 			}
 			name = candidate
 		}
 	}
 	if name == "" {
-		return nil, fmt.Errorf("OpenCode config not found: %w", os.ErrNotExist)
+		return nil, base, fmt.Errorf("OpenCode config not found: %w", os.ErrNotExist)
 	}
 	if !before[name].Mode().IsRegular() {
-		return nil, fmt.Errorf("%s must be a real regular file", name)
+		return nil, base, fmt.Errorf("%s must be a real regular file", name)
 	}
 	data, err := readFile(root, name)
 	if err != nil {
-		return nil, err
+		return nil, base, err
 	}
 	if name == "opencode.jsonc" {
 		data, err = stripJSONComments(data)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", name, err)
+			return nil, base, fmt.Errorf("%s: %w", name, err)
 		}
 	}
 	if err := jsoncheck.Validate(data); err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
+		return nil, base, fmt.Errorf("%s: %w", name, err)
 	}
 	var config map[string]any
 	if err := json.Unmarshal(data, &config); err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
+		return nil, base, fmt.Errorf("%s: %w", name, err)
 	}
 	if config == nil {
-		return nil, fmt.Errorf("%s must be an object", name)
+		return nil, base, fmt.Errorf("%s must be an object", name)
 	}
+	base = permissionLayer{fields: config, data: data}
 	inline, err := parseInlineAgents(config, name, agents)
 	if err != nil {
-		return nil, err
+		return nil, base, err
+	}
+	for i := range inline {
+		inline[i].own.data = data
 	}
 	after, err := configFiles(root)
 	if err != nil {
-		return nil, err
+		return nil, base, err
 	}
 	for _, candidate := range []string{"opencode.json", "opencode.jsonc"} {
 		a, b := before[candidate], after[candidate]
 		if (a == nil) != (b == nil) || (a != nil && (!os.SameFile(a, b) || a.Mode() != b.Mode() || a.Size() != b.Size() || !a.ModTime().Equal(b.ModTime()))) {
-			return nil, fmt.Errorf("OpenCode config candidates changed during inspection")
+			return nil, base, fmt.Errorf("OpenCode config candidates changed during inspection")
 		}
 	}
-	return inline, nil
+	return inline, base, nil
 }
 
 func configFiles(root *os.Root) (map[string]fs.FileInfo, error) {

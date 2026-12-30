@@ -8,7 +8,7 @@ import (
 
 // Real filesystem round trips, not native harness activation tests.
 func TestSyncEverySourceAndDestination(t *testing.T) {
-	harnesses := []string{"opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local"}
+	harnesses := []string{"opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp"}
 	for _, src := range harnesses {
 		t.Run(src, func(t *testing.T) {
 			base := syntheticHome(t)
@@ -53,7 +53,7 @@ func TestSyncEverySourceAndDestination(t *testing.T) {
 			}
 			before := snapshot(t, source)
 			d := readDiagnostic(t, 0, append([]string{"diff"}, args...)...)
-			if len(d.Operations) != 14 {
+			if len(d.Operations) != 16 {
 				t.Fatal(d)
 			}
 			validation := append([]string{"validate"}, args[:4]...)
@@ -64,11 +64,11 @@ func TestSyncEverySourceAndDestination(t *testing.T) {
 			}
 			readDiagnostic(t, 0, validation...)
 			preview := runSync(t, 0, append(args, "--dry-run")...)
-			if len(preview.Operations) != 14 {
+			if len(preview.Operations) != 16 {
 				t.Fatal(preview)
 			}
 			applied := runSync(t, 0, args...)
-			if len(applied.Completed) != 14 {
+			if len(applied.Completed) != 16 {
 				t.Fatal(applied)
 			}
 			for _, path := range applied.Completed {

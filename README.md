@@ -6,7 +6,7 @@ When you use several coding tools, improving a skill in one place can leave an o
 
 `hs` lets you choose where you maintain the originals. It discovers local destinations, shares portable skills and translates compatible agents into the formats each tool expects. If you create something in another tool, you can import it into your default without switching your workflow.
 
-Supported harnesses: **OpenCode, Claude Code, Codex, Pi, Cursor, Gemini CLI, GitHub Copilot CLI and Devin Local**. See [native formats and limitations](#select-destinations) for extension requirements and differences between tools.
+Supported harnesses: **OpenCode, Claude Code, Codex, Pi, Cursor, Gemini CLI, GitHub Copilot CLI, Devin Local and Oh My Pi (`omp`)**. See [native formats and limitations](#select-destinations) for extension requirements and differences between tools.
 
 ## Install with curl (recommended)
 
@@ -184,7 +184,7 @@ Cursor uses `cursor-agent`, never a generic `agent`; Devin Local offers `devin` 
 
 A clipboard may be synchronized by your OS; `hs` never reads your previous clipboard. If a launch fails there is no automatic second attempt. A verified draft opens unsent. Clipboard or display remains available when a client, version or home-folder launch is unverified. Never assume a detected executable is suitable for a handoff. Check `hs doctor` for availability.
 
-The initial native draft adapter is restricted to verified OpenCode Desktop 2.6.0 on macOS. Terminal candidates are OpenCode, Claude Code, Codex, Pi, Gemini CLI and Copilot CLI. Cursor and Devin Local use manual handoff until verified desktop routes can select the user's home. Unknown or unsafe installations stay on copy/display. A launch is not a successful repair: the original exit code remains unchanged.
+The initial native draft adapter is restricted to verified OpenCode Desktop 2.6.0 on macOS. Terminal candidates are OpenCode, Claude Code, Codex, Pi, Gemini CLI, Copilot CLI and Oh My Pi. An `omp` launcher that is a link, as some package managers install it, stays on copy/display. Cursor and Devin Local use manual handoff until verified desktop routes can select the user's home. Unknown or unsafe installations stay on copy/display. A launch is not a successful repair: the original exit code remains unchanged.
 
 **Machine boundary.** If you SSH from A to B and run `hs` on B, the installation, saved settings and report belong to B. The launch uses B's user home. Direct SSH terminals may offer an explicit OSC 52 client-clipboard request; delivery is unconfirmed. Use display and manual paste when forwarding is unavailable, including ambiguous tmux sessions. For advice on A, transfer only the reviewed portable summary. A does not need `hs` to read that text and cannot use B's ID to fetch its files. Use `--state-dir` consistently. A non-default state root or uncertain local executable uses a self-contained summary instead of a lookup command.
 
@@ -196,7 +196,7 @@ Agents should invoke operations with `--json` and set `HS_AGENT=1` when using a 
 
 These commands are available starting with v0.1.1. Each accepts `--json`. They do not select a source interactively: configure one or pass `--source NAME`.
 
-- `hs doctor` reports discovery, independent and managed counts, local problems, interrupted runs and drift. `hs doctor --deep` adds application-specific verification steps. File checks cannot prove agent invocation. By default neither command launches an application. To opt in to a local Claude Code user-agent listing, pass `--deep --claude-sha256 SHA256` with the independently trusted digest of the installed executable. This runs `claude agents`, not a model prompt. The application can read its own configuration; prefer an isolated profile. Unknown listing formats remain unverified.
+- `hs doctor` reports discovery, independent and managed counts, local problems, interrupted runs and drift. `hs doctor --deep` adds application-specific verification steps. File checks cannot prove agent invocation. By default neither command launches an application. To opt in to a local Claude Code user-agent listing, pass `--deep --claude-sha256 SHA256` with the independently trusted digest of the installed executable. This runs `claude agents`, not a model prompt. The application can read its own configuration; prefer an isolated profile. Unknown listing formats remain unverified. For Oh My Pi, `--deep --omp-sha256 SHA256` lists the synced files that load in a temporary, isolated profile. It does not reflect your omp settings and is unavailable on Windows.
 - `hs validate` checks the original definitions, skill trees and known prerequisites. Add `--target codex` or repeat `--target` to render and parse selected translations offline. `--strict` treats portability warnings as failures. Validation does not execute skill scripts.
 - `hs diff` uses the ordinary preview planner. `--full` includes private prompt text, literal link targets or changed asset hashes. Avoid sending this output to shared logs. Filter by `--agent NAME` or `--skill NAME`; conflicts still block and remain visible. `--exit-code` returns 3 for differences. `--prune` here previews removals, never performs them.
 
@@ -237,10 +237,53 @@ Repeat the same selection for every command. With a single `--target`, `--target
 | `gemini`      | `~/.gemini`                            | `agents/*.md`, subject to native feature settings           |
 | `copilot`     | `~/.copilot`                           | `agents/*.agent.md`                                         |
 | `devin-local` | `~/.config/devin` or `%APPDATA%\devin` | `agents/*.md`, Desktop recognition unverified               |
+| `omp`         | `~/.omp/agent`                         | `agents/*.md`, some names get `-custom`                     |
 
 Skills are directories containing `SKILL.md` and supporting assets under `skills/`. Codex uses the shared `~/.agents/skills` instead. On macOS and Linux, skill directories are symlinks. Windows uses verified copies without needing Developer Mode. `--copy-skills` opts into copies for new skills elsewhere. Existing outputs retain their mode. Rerun sync to refresh copies and rendered agent files. Unsupported or incomplete definitions and translation losses are reported. Do not assume hooks, tool permissions, models or automatic delegation transfer.
 
 Pi uses its native `skills/` directory. When Pi settings already point to the source directory, `hs` leaves that entry alone and avoids duplicating those skills. It warns because existing discovery can expose excluded skills. A `pi-subagents` package reference enables agent preparation, not proof of loading. Otherwise agents are skipped unless `--prepare-pi-agents` or `--bootstrap` is explicit. `hs --target pi --bootstrap` can install `npm:pi-subagents@0.65.0`, backs up settings first and checks the package and offline doctor. Normal sync never installs anything.
+
+### Oh My Pi
+
+**omp keeps its own agents.** omp includes agents named `scout`, `reviewer`, `security-reviewer`, `task` and `sonic`, and reserves `main` and `sub`. If you have an agent with one of these names, `hs` writes yours as `<name>-custom`, only in omp. If that name is taken, it uses `-custom-2` and so on. Your source and other destinations keep the original name. The preview lists every rename, and `--json` has them in `agent_renames`.
+
+- `hs` updates recognized agent references in OpenCode sources and warns about mentions it leaves alone. It does not rewrite text from other sources or scan skills, so check skills that mention a renamed agent.
+- omp ships no skills of its own, so skills are never renamed. omp also reads shared folders such as `~/.agents/skills`. A skill there with the same name but different content appears under a prefixed name.
+
+**Recognized limits are kept or narrowed.** For omp, `hs` reads these fields:
+
+| Source      | Fields                                                                                                                                         |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenCode    | `tools`, `permission` and `permissions`, in the agent and at the top level of `opencode.json`                                                  |
+| Claude Code | `tools`, `disallowedTools`, `permissionMode` and `PreToolUse` hooks                                                                            |
+| Pi          | `tools`, `excludeTools`, `allowedAgents`, `allowNestedSubagents`, `maxSubagentDepth` and `extensions`                                          |
+| Codex       | `sandbox_mode`, `default_permissions`, `permissions`, `approval_policy`, `web_search`, `tools`, `features`, `mcp_servers`, `apps` and `agents` |
+| Cursor      | `readonly` and `tools`                                                                                                                         |
+| Copilot CLI | `tools`, `agents`, `github`, `hooks` and tool limits in `mcp-servers`                                                                          |
+| Gemini CLI  | `tools` and tool limits in `mcp_servers`                                                                                                       |
+| Devin Local | `allowed-tools`, `tools` and `max-nesting`                                                                                                     |
+
+Where omp cannot enforce a limit, `hs` removes the affected tools or MCP servers, or all of them if the field is unclear. `ask` and pattern rules count as denied. A `PreToolUse` hook removes the tools it matches, so one that covers every tool leaves the agent with none. For Copilot CLI, any such hook does this. The summary names the agents with reduced access, and `--verbose` gives the reasons.
+
+These gaps remain:
+
+- Other fields are not checked. `--verbose` lists them as not translated. Examples are Claude Code's `PermissionRequest` hooks and `mcpServers`.
+- Limits set outside the agent file are not read, except in `opencode.json`. This includes Claude Code's `settings.json`, Codex's `config.toml` and Gemini CLI policies.
+- Some denials have no separate omp tool, such as Claude Code's `Skill` or `LS`. `hs` warns and keeps `read`.
+- When OpenCode's `external_directory` is denied or set to `ask`, `hs` removes `bash`, `edit` and `write`. `read`, `grep` and `glob` can still reach folders outside the project. A `*` rule alone does not count as an `external_directory` limit.
+- omp's `read` tool can also open URLs, even for an agent that was denied web access. `hs` warns about this. Set `fetch.enabled: false` in omp to turn it off for all agents.
+- omp adds extension and custom tools to every agent. `hs` cannot limit them per agent.
+- Your omp setting `task.agentMcp` replaces a synced agent's MCP limit.
+- Synced agents can delegate further only if you raise `task.maxRecursionDepth`, which defaults to 1.
+- Settings such as `skills.enabled`, `skills.ignoredSkills` and `task.disabledAgents` can hide synced items.
+
+**Choosing the folder.** `hs` follows `OMP_PROFILE`, `PI_PROFILE`, `PI_CONFIG_DIR` and `PI_CODING_AGENT_DIR` from your environment. It warns if one of omp's user `.env` files may select another folder, without showing the value. Project `.env` files are not checked. Use `--target-root-for omp=DIR` to choose the folder yourself.
+
+`PI_CODING_AGENT_DIR` applies to both Pi and omp. If they share a folder, automatic sync skips omp and explains why. Selecting both explicitly is an error. Set `OMP_PROFILE` to give omp its own folder. Syncing omp into the shared folder would change the files Pi uses.
+
+An `omp` launcher on `PATH` makes omp an automatic destination. After upgrading `hs`, run `hs --dry-run` first. If you stop syncing an agent, omp still loads the old file until you run `hs --prune`.
+
+**Going back to an older hs.** Versions without omp support stop with an invalid-state error if omp is your default source, your last source, your preferred assistant or part of an import. They do not overwrite the state. Before downgrading, choose another default and assistant, then run a sync with it. If you imported to or from omp, keep the newer version. Never edit the manifest by hand.
 
 ## Choose a source
 

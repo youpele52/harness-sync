@@ -17,6 +17,7 @@ func TestDetectDoesNotLaunchPathCandidate(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	clearOmpEnv(t)
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "pi"))
 	t.Setenv("PATH", home)
 	marker := filepath.Join(home, "launched")

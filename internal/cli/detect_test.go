@@ -19,7 +19,7 @@ func TestDetectCandidatesArePassive(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, "custom-claude"))
 	t.Setenv("CODEX_HOME", "")
-	t.Setenv("PI_CODING_AGENT_DIR", "")
+	clearOmpEnv(t)
 	t.Setenv("GEMINI_CLI_HOME", "")
 	t.Setenv("COPILOT_HOME", "")
 	if err := os.MkdirAll(filepath.Join(home, ".cursor"), 0700); err != nil {
@@ -34,7 +34,7 @@ func TestDetectCandidatesArePassive(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.FormatVersion != 1 || report.Scope != "passive-candidates" || len(report.Harnesses) != 8 {
+	if report.FormatVersion != 1 || report.Scope != "passive-candidates" || len(report.Harnesses) != 9 {
 		t.Fatalf("unexpected report: %+v", report)
 	}
 	for _, item := range report.Harnesses {

@@ -24,7 +24,7 @@ func TestCodexRenderingRoundTripsTOMLSpecialCharacters(t *testing.T) {
 
 func TestRenderTargetReportsUntranslatedFields(t *testing.T) {
 	inventory := Inventory{AgentDocuments: []AgentDocument{{Name: "review", Path: "agents/review.md", Body: "Review context.\n", Metadata: map[string]any{"description": "Review changes", "model": "source-model", "tools": []any{"read"}}}}}
-	for _, target := range []string{"claude", "codex", "pi", "cursor", "gemini", "copilot", "devin-local"} {
+	for _, target := range []string{"claude", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp"} {
 		rendered, err := RenderTarget(inventory, "fixture source", target)
 		if err != nil || len(rendered) != 1 || !strings.Contains(rendered[0].Content, "Review context.") || !strings.Contains(rendered[0].Content, "target="+target) {
 			t.Fatalf("%s: %+v %v", target, rendered, err)

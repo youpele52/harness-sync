@@ -20,7 +20,7 @@ import (
 	"harness-sync/internal/syncer"
 )
 
-var displayNames = map[string]string{"opencode": "OpenCode", "claude-code": "Claude Code", "codex": "Codex", "pi": "Pi", "gemini": "Gemini CLI", "copilot": "GitHub Copilot CLI", "cursor": "Cursor", "devin-local": "Devin Local"}
+var displayNames = map[string]string{"opencode": "OpenCode", "claude-code": "Claude Code", "codex": "Codex", "pi": "Pi", "gemini": "Gemini CLI", "copilot": "GitHub Copilot CLI", "cursor": "Cursor", "devin-local": "Devin Local", "omp": "Oh My Pi (omp)"}
 
 type sourceOption struct {
 	name                    string

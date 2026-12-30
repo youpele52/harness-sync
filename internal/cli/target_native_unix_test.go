@@ -14,7 +14,7 @@ import (
 
 func TestRestrictedNativeTargetInspectionsAreNotAuthorizations(t *testing.T) {
 	for _, tc := range []struct{ harness, agentName string }{
-		{"cursor", "review.md"}, {"gemini", "review.md"}, {"copilot", "review.agent.md"}, {"devin-local", "review.md"},
+		{"cursor", "review.md"}, {"gemini", "review.md"}, {"copilot", "review.agent.md"}, {"devin-local", "review.md"}, {"omp", "review.md"},
 	} {
 		t.Run(tc.harness, func(t *testing.T) {
 			base := t.TempDir()

@@ -8,6 +8,9 @@ import (
 	"harness-sync/internal/plan"
 )
 
+// OmpSettingsWarning covers user settings that this tool does not read.
+const OmpSettingsWarning = "omp settings such as skills.enabled, skills.ignoredSkills and task.disabledAgents can hide synced items"
+
 // Native discovery aliases are not additional write destinations.
 type layout struct {
 	roots                  []string
@@ -51,6 +54,8 @@ func targetLayout(spec Target) (layout, error) {
 			return layout{}, err
 		}
 		l.warnings = append(l.warnings, "current Devin Local Desktop identity and agent recognition are not verified")
+	case "omp":
+		l.warnings = append(l.warnings, OmpSettingsWarning)
 	}
 	l.capabilities = []plan.TargetCapability{
 		{Target: spec.Name, Artifact: "skills", Status: "not_checked", Scope: "user", Evidence: "native skill recognition not checked"},

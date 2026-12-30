@@ -99,6 +99,11 @@ func (d *diagnostic) health(dir string, f diagnosticFlags) {
 		if item.State == "unknown" {
 			d.problem("root", harnessName(item.Name)+": "+item.RootResolution, "Check the root and permissions.")
 		}
+		if item.State != "not_found_in_checked_locations" {
+			for _, msg := range item.RootWarnings {
+				d.Issues = append(d.Issues, finding{Code: "root", Severity: "warning", Harness: item.Name, Message: msg})
+			}
+		}
 		if item.State == "unverified" {
 			var q inspection.Request
 			skipped := 0
@@ -140,6 +145,14 @@ func (d *diagnostic) health(dir string, f diagnosticFlags) {
 						h.Native = fmt.Sprintf("Native listing: %d user agents (%s). Skills and execution unverified.", len(names), strings.Join(names, ", "))
 					}
 				}
+				if item.Name == "omp" && f.ompHash != "" {
+					skills, agents, err := probeOmp(item.Root, f.ompHash)
+					if err != nil {
+						d.problem("native_probe", err.Error(), "Check the local executable and version.")
+					} else {
+						h.Native = fmt.Sprintf("%s (%s) and %s (%s): files load in an isolated omp profile. Your omp settings and execution are unverified.", countLabel(len(skills), "skill"), strings.Join(skills, ", "), countLabel(len(agents), "agent"), strings.Join(agents, ", "))
+					}
+				}
 			}
 		}
 		d.Harnesses = append(d.Harnesses, h)
@@ -147,6 +160,6 @@ func (d *diagnostic) health(dir string, f diagnosticFlags) {
 }
 
 func nativeEvidence(item detection) string {
-	step := map[string]string{"opencode": "Check the agent list and skill picker in OpenCode.", "claude-code": "Check /agents and the skill menu in Claude Code.", "codex": "Check /skills and the custom agent list in Codex.", "pi": "Check pi-subagents and the Pi skill picker.", "cursor": "Check the Cursor editor, not home agents in the CLI.", "copilot": "Check the agent picker and skill list in Copilot CLI.", "gemini": "Check the agent feature gate and skills list in Gemini CLI.", "devin-local": "Check the agent and skill selectors in Devin Local."}[item.Name]
+	step := map[string]string{"opencode": "Check the agent list and skill picker in OpenCode.", "claude-code": "Check /agents and the skill menu in Claude Code.", "codex": "Check /skills and the custom agent list in Codex.", "pi": "Check pi-subagents and the Pi skill picker.", "cursor": "Check the Cursor editor, not home agents in the CLI.", "copilot": "Check the agent picker and skill list in Copilot CLI.", "gemini": "Check the agent feature gate and skills list in Gemini CLI.", "devin-local": "Check the agent and skill selectors in Devin Local.", "omp": "Check the skill list and task agents in Oh My Pi."}[item.Name]
 	return "Unverified. " + step
 }

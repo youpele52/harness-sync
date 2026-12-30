@@ -18,7 +18,7 @@ func (roots *rootOverrides) Set(value string) error {
 		return fmt.Errorf("expected HARNESS=ABSOLUTE_DIR")
 	}
 	switch name {
-	case "opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local":
+	case "opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp":
 	default:
 		return fmt.Errorf("unknown harness %q", name)
 	}

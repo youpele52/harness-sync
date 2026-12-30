@@ -17,7 +17,7 @@ import (
 func TestAllRestrictedInspectionDirections(t *testing.T) {
 	base := t.TempDir()
 	t.Setenv("HOME", base)
-	harnesses := []string{"opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local"}
+	harnesses := []string{"opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp"}
 	mkdir := func(dir string) {
 		t.Helper()
 		if err := os.MkdirAll(dir, 0700); err != nil {

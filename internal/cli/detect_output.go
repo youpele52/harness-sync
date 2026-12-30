@@ -73,6 +73,9 @@ func printDetection(out io.Writer, report detectionReport, verbose bool) error {
 	for _, d := range report.Harnesses {
 		o.section(harnessName(d.Name) + "  (" + d.Name + ")")
 		o.line("  Config: %s (%s)", d.Root, d.RootResolution)
+		for _, warning := range d.RootWarnings {
+			o.line("  Warning: %s", warning)
+		}
 		for _, path := range d.CheckedScope {
 			o.line("  Checked: %s", path)
 		}

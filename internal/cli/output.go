@@ -166,7 +166,7 @@ func optionValue(name string) string {
 		return "HARNESS=ABSOLUTE_DIR"
 	case "auto":
 		return "on|off|status"
-	case "claude-sha256":
+	case "claude-sha256", "omp-sha256":
 		return "SHA256"
 	case "skill", "agent":
 		return "ID"

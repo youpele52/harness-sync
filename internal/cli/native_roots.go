@@ -23,6 +23,9 @@ func resolveNativeRoot(harness, explicit string) (string, error) {
 		return value, nil
 	}
 	switch harness {
+	case "omp":
+		dir, _, err := resolveOmpRoot(home)
+		return dir, err
 	case "cursor":
 		return filepath.Join(home, ".cursor"), nil
 	case "gemini":

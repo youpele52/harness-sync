@@ -7,6 +7,7 @@ type document struct {
 	source                  string
 	skipReason              string
 	metadata                map[string]any
+	base, own               permissionLayer // for omp only
 }
 
 func parseDocument(data []byte, name string) (document, error) {
@@ -14,5 +15,5 @@ func parseDocument(data []byte, name string) (document, error) {
 	if err != nil {
 		return document{}, err
 	}
-	return document{name: name, body: parsed.Body, frontmatter: parsed.Frontmatter, metadata: parsed.Metadata}, nil
+	return document{name: name, body: parsed.Body, frontmatter: parsed.Frontmatter, metadata: parsed.Metadata, own: permissionLayer{fields: parsed.Metadata, data: []byte(parsed.Frontmatter)}}, nil
 }
