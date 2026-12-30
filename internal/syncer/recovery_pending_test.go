@@ -4,6 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"harness-sync/internal/plan"
+	"harness-sync/internal/state"
 )
 
 func TestPendingCleanupVerifiesTheReviewedGeneration(t *testing.T) {
@@ -93,5 +96,40 @@ func TestPublicationGapRequiresStageAndDisplacement(t *testing.T) {
 	}
 	if _, err = inversePlan(o.Input.State, run); err == nil {
 		t.Fatal("accepted unverified displacement")
+	}
+}
+
+// The interrupted runs cover this only on NTFS, so check the evidence itself.
+func TestPublicationGapAcceptsOnlyTheRenamedStage(t *testing.T) {
+	dir := t.TempDir()
+	output := func(name, identity, hash string) plan.ObservedOutput {
+		return plan.ObservedOutput{Exists: true, Object: state.OwnedEntry{Destination: filepath.Join(dir, name), Kind: "file", Identity: identity, ContentSHA256: hash}}
+	}
+	const id = "windows:1:2:3:4:5"
+	for name, c := range map[string]struct {
+		now       plan.ObservedOutput
+		leftStage bool
+		want      bool
+	}{
+		"same identity":     {now: output("a.md", id, "new"), want: true},
+		"new creation time": {now: output("a.md", "windows:1:2:3:9:9", "new"), want: true},
+		"another file":      {now: output("a.md", "windows:1:2:8:4:5", "new")},
+		"edited":            {now: output("a.md", "windows:1:2:3:9:9", "edited")},
+		"stage still there": {now: output("a.md", "windows:1:2:3:9:9", "new"), leftStage: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			staged := output(".hs-"+token(), id, "new")
+			path := staged.Object.Destination
+			if c.leftStage {
+				if err := writeNew(path, []byte("new")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			run := RecoveryRun{Receipt: RunReceipt{Ops: []plan.Intent{{Destination: c.now.Object.Destination, Action: "create", Kind: "file"}}, Before: []plan.ObservedOutput{{}}}}
+			err := verifyInterruptedOutput(run, 0, c.now, ReceiptEvent{}, ReceiptEvent{State: "staged", Path: path, Observed: &staged})
+			if (err == nil) != c.want {
+				t.Fatal(err)
+			}
+		})
 	}
 }

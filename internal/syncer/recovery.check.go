@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"harness-sync/internal/plan"
+	"harness-sync/internal/securefs"
 	"harness-sync/internal/state"
 )
 
@@ -87,6 +88,15 @@ func checkCommitted(root *os.Root, run RecoveryRun) error {
 	return nil
 }
 
+// samePublished compares an output with its recorded stage. The process can be
+// killed after the rename but before it records the identity that NTFS changed.
+func samePublished(now, stage plan.ObservedOutput) bool {
+	if securefs.SameAfterRename(stage.Object.Identity, now.Object.Identity) {
+		stage.Object.Identity = now.Object.Identity
+	}
+	return sameEvidence(now, stage)
+}
+
 // A crash can land after exclusive publication but before the success receipt.
 // A matching digest alone does not establish that the object came from us.
 func verifyInterruptedOutput(run RecoveryRun, index int, now plan.ObservedOutput, last, stage ReceiptEvent) error {
@@ -103,7 +113,7 @@ func verifyInterruptedOutput(run RecoveryRun, index int, now plan.ObservedOutput
 			return nil
 		}
 	}
-	if op.Action == "remove" || stage.Observed == nil || !now.Exists || !sameEvidence(now, *stage.Observed) || filepath.Dir(stage.Path) != filepath.Dir(op.Destination) {
+	if op.Action == "remove" || stage.Observed == nil || !now.Exists || !samePublished(now, *stage.Observed) || filepath.Dir(stage.Path) != filepath.Dir(op.Destination) {
 		return fmt.Errorf("ambiguous postimage: %s", op.Destination)
 	}
 	if _, err := os.Lstat(stage.Path); !os.IsNotExist(err) {
