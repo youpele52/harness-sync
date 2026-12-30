@@ -17,7 +17,36 @@ func TestSyncOmpGoldenOutput(t *testing.T) {
 		t.Run(source, func(t *testing.T) {
 			file := filepath.Join("testdata", "omp", source)
 			want := strings.ReplaceAll(readFile(t, file+".golden"), "\r\n", "\n")
-			if got := ompGolden(t, source, strings.ReplaceAll(readFile(t, file+".txt"), "\r\n", "\n")); got != want {
+			input := strings.ReplaceAll(readFile(t, file+".txt"), "\r\n", "\n")
+			var got string
+			if source == "cursor" {
+				// Old Cursor files are now read as a Grok source. Only its last
+				// case changed on purpose: `mcpServers` now fails closed.
+				input, _, _ = strings.Cut(input, "## other\n")
+				want, _, _ = strings.Cut(want, "## other\n")
+				got = strings.ReplaceAll(ompGolden(t, "grok", input), "! grok ", "! cursor ")
+			} else if source == "gemini" {
+				// Old Gemini CLI files are now read as an Antigravity source.
+				// There, a missing or partial list means less than it did, so
+				// only these cases still match.
+				keep := func(text string) string {
+					var kept string
+					for _, part := range strings.SplitAfter(text, "\n## ") {
+						if strings.HasPrefix(part, "tools-") {
+							kept += part
+						}
+					}
+					return kept
+				}
+				got = strings.ReplaceAll(ompGolden(t, "antigravity", input), "! antigravity ", "! gemini ")
+				got, want = keep(got), keep(want)
+				if strings.Count(want, "tools-") != 3 {
+					t.Fatal(want)
+				}
+			} else {
+				got = ompGolden(t, source, input)
+			}
+			if got != want {
 				a, b := strings.Split(got, "\n"), strings.Split(want, "\n")
 				for i := range min(len(a), len(b)) {
 					if a[i] != b[i] {

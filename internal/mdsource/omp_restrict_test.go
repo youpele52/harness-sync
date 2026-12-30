@@ -221,9 +221,11 @@ func TestOmpCopilotAndGeminiRestrictions(t *testing.T) {
 		{"hooks empty", map[string]any{"hooks": map[string]any{"preToolUse": []any{}}}, "", ""},
 		{"hooks after use", map[string]any{"hooks": map[string]any{"postToolUse": []any{map[string]any{"bash": "log.sh"}}}}, "", ""},
 	})
-	checkRestrictions(t, "gemini", []restriction{
-		{"server exclusion", map[string]any{"mcp_servers": servers(map[string]any{"exclude_tools": []any{"write"}})}, noMCP, "`mcp_servers`"},
-		{"server inclusion", map[string]any{"mcpServers": servers(map[string]any{"include_tools": []any{"get"}})}, noMCP, "`mcpServers`"},
-		{"server definition", map[string]any{"mcp_servers": servers(map[string]any{"command": "x"})}, "", ""},
+	// Older Gemini CLI files are read as Antigravity ones. Only "*" still means
+	// every tool, so the other cases use it to show the server limits alone.
+	checkRestrictions(t, "antigravity", []restriction{
+		{"server exclusion", map[string]any{"tools": "*", "mcp_servers": servers(map[string]any{"exclude_tools": []any{"write"}})}, noMCP, "`mcp_servers`"},
+		{"server inclusion", map[string]any{"tools": "*", "mcpServers": servers(map[string]any{"include_tools": []any{"get"}})}, noMCP, "`mcpServers`"},
+		{"server definition", map[string]any{"tools": "*", "mcp_servers": servers(map[string]any{"command": "x"})}, noMCP, "`mcp_servers`"},
 	})
 }

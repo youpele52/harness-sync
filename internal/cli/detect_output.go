@@ -103,10 +103,6 @@ func printDetection(out io.Writer, report detectionReport, verbose bool) error {
 			for _, note := range feature.Evidence {
 				o.line("    %s", note)
 			}
-			for _, surface := range feature.Surfaces {
-				o.line("    %s %s: %s", surface.Name, surface.Scope, surface.Status)
-				o.line("      %s", surface.Evidence)
-			}
 		}
 	}
 	return o.flush(out)

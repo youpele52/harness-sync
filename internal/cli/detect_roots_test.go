@@ -18,7 +18,7 @@ func TestCandidateRootsKeepCodexSkillsSeparate(t *testing.T) {
 func TestCandidateRootsReportConditionalAgents(t *testing.T) {
 	home := t.TempDir()
 	for _, tc := range []struct{ harness, expected string }{
-		{"pi", "verified compatible extension"}, {"cursor", "not Cursor CLI"}, {"devin-local", "legacy Windsurf is excluded"}, {"gemini", "feature gate"}, {"omp", "omp settings"},
+		{"pi", "verified compatible extension"}, {"grok", "other harnesses' folders"}, {"devin-local", "legacy Windsurf is excluded"}, {"antigravity", "can take priority"}, {"muse", "agents are not synced yet"}, {"omp", "omp settings"},
 	} {
 		skills, agents, note := candidateRoots(tc.harness, filepath.Join(home, tc.harness), home)
 		if skills == "" || agents == "" || !strings.Contains(note, tc.expected) {

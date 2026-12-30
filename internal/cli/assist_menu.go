@@ -11,7 +11,7 @@ import (
 	"harness-sync/internal/prompt"
 )
 
-var assistantNames = []string{"opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp"}
+var assistantNames = []string{"opencode", "claude-code", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp"}
 
 func chooseAssistant(ui prompt.UI, initial string) (string, error) {
 	choices := make([]prompt.Choice, 0, len(assistantNames))
@@ -58,8 +58,6 @@ type assistAction struct{ key, label string }
 
 func terminalName(name string) string {
 	switch name {
-	case "cursor":
-		return "Cursor CLI"
 	case "devin-local":
 		return "Devin CLI"
 	}

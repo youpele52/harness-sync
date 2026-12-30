@@ -195,6 +195,7 @@ func TestSkippedAgentFindsTheFileOfItsOriginalName(t *testing.T) {
 		record.Into = into
 		b := &batch{Options: o, report: &Report{}, owned: map[string]state.OwnedEntry{path: {Kind: "file"}}, imports: map[string]state.ImportRecord{"imported": record}}
 		old, err := b.warnSkipped(o.Input.Targets[0], dir, ".md", []string{"imported"})
+		b.warnLeft()
 		if err != nil || old[path] != want || strings.Contains(b.report.Warnings[0], path) != want {
 			t.Fatal(into, old, b.report.Warnings, err)
 		}

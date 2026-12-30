@@ -4,7 +4,7 @@ import "runtime"
 
 func detectionRootEnvironment(harness string) string {
 	switch harness {
-	case "opencode":
+	case "opencode", "muse":
 		return "XDG_CONFIG_HOME"
 	case "claude-code":
 		return "CLAUDE_CONFIG_DIR"
@@ -12,8 +12,8 @@ func detectionRootEnvironment(harness string) string {
 		return "CODEX_HOME"
 	case "pi":
 		return "PI_CODING_AGENT_DIR"
-	case "gemini":
-		return "GEMINI_CLI_HOME"
+	case "grok":
+		return "GROK_HOME"
 	case "copilot":
 		return "COPILOT_HOME"
 	case "devin-local":

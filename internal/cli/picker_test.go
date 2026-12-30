@@ -122,7 +122,7 @@ func TestSyncAutomationNeverGuessesOrPrompts(t *testing.T) {
 	a.run(3, "source", "set", "--json")
 	a.keys = []string{"Exit"}
 	a.run(3, "--status")
-	a.run(0, "--source", "opencode", "--target", "cursor")
+	a.run(0, "--source", "opencode", "--target", "grok")
 	saved(t, "")
 	var out bytes.Buffer
 	if code := Main([]string{"--dry-run"}, &out, &out); code != 3 || !strings.Contains(out.String(), "--source") {
@@ -130,7 +130,7 @@ func TestSyncAutomationNeverGuessesOrPrompts(t *testing.T) {
 	}
 	a.run(0, "source", "set", "claude-code")
 	a.keys = []string{"Exit"}
-	a.run(3, "--status", "--target", "cursor")
+	a.run(3, "--status", "--target", "grok")
 	saved(t, "claude-code")
 }
 
@@ -140,16 +140,16 @@ func TestSyncPickerOneOff(t *testing.T) {
 	a := answers{t: t, yes: true}
 	a.run(0, "source", "set", "opencode")
 	a.keys = []string{"Use another", "Claude Code"}
-	a.run(0, "--target", "cursor")
+	a.run(0, "--target", "grok")
 	saved(t, "opencode")
-	if _, err := os.Stat(filepath.Join(base, ".cursor/agents/extra.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(base, ".grok/agents/extra.md")); err != nil {
 		t.Fatal(err)
 	}
 	a.keys = []string{"enter"}
-	a.run(0, "--target", "cursor")
+	a.run(0, "--target", "grok")
 	saved(t, "opencode")
 	a.keys = []string{"Change my", "Claude Code"}
-	a.run(0, "--target", "cursor")
+	a.run(0, "--target", "grok")
 	saved(t, "claude-code")
 }
 
@@ -194,7 +194,7 @@ func TestSyncPickerImportRoundTrip(t *testing.T) {
 	if info, err := os.Lstat(filepath.Join(target, "skills/new")); err != nil || !info.IsDir() {
 		t.Fatal("import is not an independent copy")
 	}
-	a.run(0, "--target", "claude-code", "--target", "cursor", "--json")
+	a.run(0, "--target", "claude-code", "--target", "grok", "--json")
 	writeAuthored(t, base, "updated")
 	a.run(0, "--import-from", "claude-code", "--json")
 	for _, path := range []string{agent, asset} {
@@ -234,7 +234,7 @@ func TestSyncPickerNoSourceOrEmpty(t *testing.T) {
 	if out := a.run(3); !strings.Contains(out, "empty or unsupported") {
 		t.Fatal(out)
 	}
-	a.run(0, "--source", "opencode", "--source-root", filepath.Join(base, "elsewhere"), "--target", "cursor", "--dry-run")
+	a.run(0, "--source", "opencode", "--source-root", filepath.Join(base, "elsewhere"), "--target", "grok", "--dry-run")
 	saved(t, "")
 }
 
@@ -264,22 +264,22 @@ func TestSyncPickerMixedSourceDoesNotEchoManagedOutputs(t *testing.T) {
 	a.run(0, "--target", "claude-code", "--copy-skills", "--json")
 	writeAuthored(t, base, "mixed")
 	a.keys = []string{"Use another", "Claude Code"}
-	a.run(0, "--target", "cursor")
+	a.run(0, "--target", "grok")
 	saved(t, "opencode")
 	if !strings.Contains(strings.Join(a.labels, " "), "2 skipped") {
 		t.Fatal(a.labels)
 	}
 	for _, name := range []string{"agents/extra.md", "skills/new/asset"} {
-		if _, err := os.Stat(filepath.Join(base, ".cursor", name)); err != nil {
+		if _, err := os.Stat(filepath.Join(base, ".grok", name)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, name := range []string{"agents/review.md", "skills/example"} {
-		if _, err := os.Lstat(filepath.Join(base, ".cursor", name)); !os.IsNotExist(err) {
+		if _, err := os.Lstat(filepath.Join(base, ".grok", name)); !os.IsNotExist(err) {
 			t.Fatal("echoed managed output", name)
 		}
 	}
-	a.run(3, "--source", "claude-code", "--target", "cursor", "--prune", "--json")
+	a.run(3, "--source", "claude-code", "--target", "grok", "--prune", "--json")
 }
 
 func TestSyncPickerMixedDefaultCanReceiveNewItems(t *testing.T) {
@@ -289,14 +289,14 @@ func TestSyncPickerMixedDefaultCanReceiveNewItems(t *testing.T) {
 	writeAuthored(t, base, "mixed")
 	a.keys = []string{"Claude Code"}
 	a.run(0, "source", "set")
-	path := filepath.Join(base, ".cursor/agents/another.md")
+	path := filepath.Join(base, ".grok/agents/another.md")
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte("---\nname: another\ndescription: Another\n---\nBody\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	a.run(0, "--import-from", "cursor", "--json")
+	a.run(0, "--import-from", "grok", "--json")
 	saved(t, "claude-code")
 	if _, err := os.Stat(filepath.Join(base, ".claude/agents/another.md")); err != nil {
 		t.Fatal(err)

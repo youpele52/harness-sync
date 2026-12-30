@@ -10,7 +10,7 @@ func TestAdditionalAgentRenderCandidatesAreNotVerification(t *testing.T) {
 		"opencode.json":     `{}`,
 		"agents/example.md": "---\ndescription: Example\nmodel: custom\n---\nBody\n",
 	})
-	for _, target := range []string{"cursor", "gemini", "copilot", "devin-local", "omp"} {
+	for _, target := range []string{"grok", "antigravity", "copilot", "devin-local", "omp"} {
 		t.Run(target, func(t *testing.T) {
 			_, _, rendered, err := InspectRendered(root, func(string) bool { return false }, target)
 			if err != nil || len(rendered) != 1 {

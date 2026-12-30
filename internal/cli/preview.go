@@ -11,6 +11,7 @@ import (
 	"harness-sync/internal/claude"
 	"harness-sync/internal/codex"
 	"harness-sync/internal/inspection"
+	"harness-sync/internal/mdsource"
 	"harness-sync/internal/model"
 	"harness-sync/internal/native"
 	"harness-sync/internal/opencode"
@@ -90,6 +91,14 @@ Read-only diagnostics. For a sync preview use hs --dry-run.`)
 	prune := flags.Bool("prune", false, "include record-matching stale candidates in restricted inspection only; never deletes")
 	if code, done := parseOptions(flags, args, stdout); done {
 		return code
+	}
+	if err := state.RetiredError(*renderTarget); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	if notSynced := mdsource.AgentsNotSynced(*renderTarget); notSynced != "" {
+		fmt.Fprintln(stderr, notSynced)
+		return 2
 	}
 	targets, targetErr := resolveTargetSpecs(inspectTargets, *targetRoot, targetRoots, *targetSkillRoot)
 	if targetErr != nil {

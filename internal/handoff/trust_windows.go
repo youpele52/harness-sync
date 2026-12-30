@@ -23,7 +23,12 @@ var windowsLauncherPins = struct {
 	byPath map[string]windowsIdentity
 }{byPath: make(map[string]windowsIdentity)}
 
-func trustedTerminal(name string) (string, error) { return trustedLauncher(name) }
+func trustedTerminal(name string) (string, error) {
+	if name == "muse" {
+		return "", fmt.Errorf("Muse Code starts through a .cmd file, which hs does not launch")
+	}
+	return trustedLauncher(name)
+}
 
 func trustedLauncher(name string) (string, error) {
 	if name == "" || filepath.Base(name) != name || strings.ContainsAny(name, `/\\`) {
@@ -38,9 +43,15 @@ func trustedLauncher(name string) (string, error) {
 		if strings.EqualFold(name, "omp.exe") {
 			candidates = append(candidates, filepath.Join(local, "omp", name))
 		}
+		if strings.EqualFold(name, "agy.exe") {
+			candidates = append(candidates, filepath.Join(local, "agy", "bin", name))
+		}
 	}
 	if home, err := effectiveHomeLookup(); err == nil && filepath.IsAbs(home) {
 		candidates = append(candidates, filepath.Join(home, "bin", name))
+		if strings.EqualFold(name, "grok.exe") {
+			candidates = append(candidates, filepath.Join(home, ".grok", "bin", name))
+		}
 	}
 	if root := os.Getenv("SystemRoot"); filepath.IsAbs(root) {
 		candidates = append(candidates, filepath.Join(root, "System32", name))
@@ -155,6 +166,9 @@ func inTrustedWindowsRoot(path string) bool {
 	roots := []string{os.Getenv("SystemRoot"), os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)"), os.Getenv("LOCALAPPDATA"), os.Getenv("APPDATA")}
 	if home, err := effectiveHomeLookup(); err == nil {
 		roots = append(roots, filepath.Join(home, "bin"))
+		if strings.EqualFold(filepath.Clean(path), filepath.Join(home, ".grok", "bin", "grok.exe")) {
+			return true
+		}
 	}
 	cleanPath := filepath.Clean(path)
 	for _, root := range roots {

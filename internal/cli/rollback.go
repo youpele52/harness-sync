@@ -9,7 +9,9 @@ import (
 	"os"
 	"strings"
 
+	"harness-sync/internal/plan"
 	"harness-sync/internal/prompt"
+	"harness-sync/internal/state"
 	"harness-sync/internal/syncer"
 )
 
@@ -20,6 +22,7 @@ type rollbackResult struct {
 	Status     string        `json:"status"`
 	Runs       []rollbackRow `json:"runs,omitempty"`
 	Changes    []string      `json:"paths,omitempty"`
+	Notes      []string      `json:"notes,omitempty"`
 	Errors     []string      `json:"errors"`
 	Exit       int           `json:"exit_code"`
 }
@@ -39,6 +42,28 @@ func (r *rollbackResult) add(run syncer.RecoveryRun) {
 	r.Runs = append(r.Runs, rollbackRow{rec.ID, rec.Created.Format("2006-01-02 15:04:05Z"), rec.Source, rec.Targets, len(rec.Ops), run.Outcome, run.Eligibility, run.Reason})
 }
 
+// noteRetired says when undoing these runs brings back files for a harness
+// that hs no longer supports. The first run is the newest.
+func (r *rollbackResult) noteRetired(runs ...syncer.RunReceipt) {
+	oldest := map[string]plan.Intent{}
+	for _, run := range runs {
+		for _, op := range run.Ops {
+			oldest[op.Destination] = op
+		}
+	}
+	counts := map[string]int{}
+	for _, op := range oldest {
+		if state.Retired(op.Target) && op.Action != "create" {
+			counts[op.Target]++
+		}
+	}
+	for _, name := range state.RetiredNames() {
+		if counts[name] > 0 {
+			r.Notes = append(r.Notes, fmt.Sprintf("This restores %s for %s, which hs no longer supports. You can remove them again with hs --prune once it is allowed.", countLabel(counts[name], "file"), harnessName(name)))
+		}
+	}
+}
+
 func (r rollbackResult) print(out io.Writer) error {
 	o := newOutput(out)
 	o.line("Rollback   %s", strings.ReplaceAll(r.Status, "_", " "))
@@ -56,6 +81,7 @@ func (r rollbackResult) print(out io.Writer) error {
 		}
 	}
 	o.list("Affected paths", r.Changes, len(r.Changes))
+	o.list("Notes", r.Notes, len(r.Notes))
 	o.list("Errors", r.Errors, len(r.Errors))
 	return o.flush(out)
 }
@@ -113,6 +139,7 @@ func rollbackCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int 
 			for _, op := range pending.Receipt.Ops {
 				r.Changes = append(r.Changes, op.Destination)
 			}
+			r.noteRetired(pending.Receipt)
 			apply = func() error { return syncer.RecoverPending(dir, *pending) }
 		} else {
 			runs, err := syncer.ListRecovery(dir)
@@ -134,6 +161,7 @@ func rollbackCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int 
 				if len(plan.RunIDs) == 0 {
 					return nil
 				}
+				var receipts []syncer.RunReceipt
 				byID := map[string]syncer.RecoveryRun{}
 				for _, entry := range runs {
 					byID[entry.Receipt.ID] = entry
@@ -143,7 +171,9 @@ func rollbackCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int 
 					entry.Eligibility = "verified range"
 					entry.Reason = ""
 					r.add(entry)
+					receipts = append(receipts, entry.Receipt)
 				}
+				r.noteRetired(receipts...)
 				r.Changes = plan.Destinations
 				apply = func() error { return syncer.ApplyRollbackRange(dir, plan) }
 			} else {
@@ -158,6 +188,7 @@ func rollbackCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int 
 				for _, op := range latest.Receipt.Ops {
 					r.Changes = append(r.Changes, op.Destination)
 				}
+				r.noteRetired(latest.Receipt)
 				apply = func() error { return syncer.UndoLatest(dir, latest.Receipt.ID) }
 			}
 		}

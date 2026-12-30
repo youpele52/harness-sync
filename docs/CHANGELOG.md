@@ -11,6 +11,36 @@ See what changed in harness-sync, which features are available in the latest dow
 
 ## Unreleased
 
+### Use Your Skills and Subagents in Grok Build
+
+- **Sync with Grok Build:** Use `grok` as a destination or source, or import from it. Harness Assist can open it too, where supported.
+- **Keep Grok's own agents and skills:** If yours has the same name as one that ships with Grok, it is added alongside with a `-custom` name, only in Grok. For example, your `code-review` skill becomes `code-review-custom`. The preview lists every rename.
+- **Keep access limits:** Tool, MCP and delegation limits that harness-sync recognizes are kept or narrowed. They have not been tested in a running Grok session, and one of Grok's run modes may ignore them, so each restricted agent has a warning.
+- **Check before your first sync:** An installed `grok` becomes an automatic destination after you upgrade. Run `hs --dry-run` first. See [Grok Build](../README.md#grok-build) for shared folders and other limits.
+
+### Use Your Skills and Subagents in Antigravity
+
+- **Sync with Antigravity:** Use `antigravity` as a destination or source, or import from it. Harness Assist can open `agy` too, where supported.
+- **Keep Antigravity's own agents and skills:** Yours are added alongside with a `-custom` name where the names clash. For example, your `research` agent becomes `research-custom`.
+- **Know what changes:** Agents without command access cannot search in Antigravity, and agents limited to named agents cannot start others. The summary names agents with reduced access.
+- **Treat limits with care:** Access limits are kept or narrowed but have not been tested in a running session. The evidence that MCP limits work is one user's report, so each agent with one has a warning. See [Antigravity](../README.md#antigravity).
+
+### Use Your Skills in Muse Code
+
+- **Sync skills with Muse Code:** Use `muse` as a destination or source for skills, or import them. Harness Assist can open it too, except on Windows.
+- **Know that agents stay behind:** Muse Code agents are not synced yet, because it does not say whether it loaded one. harness-sync names each agent it leaves out.
+- **Keep Muse Code's own skills:** If yours has the same name as one of its 28, it is added alongside with a `-custom` name. For example, your `doctor` skill becomes `doctor-custom`.
+- **Keep agents from an earlier source:** If you make Muse Code your source, agents already in your other harnesses stay as they are. `hs --prune` is refused while Muse Code has agents of its own. See [Muse Code](../README.md#muse-code).
+
+### Gemini CLI and Cursor Are No Longer Supported
+
+- **Choose another harness:** Commands and settings that name `gemini` now point you to `antigravity` or `muse`, and `cursor` to `grok`. Your old settings, history and backups still load.
+- **Stay if you need to:** Gemini CLI still works with an enterprise licence or a paid API key. If you sync to it or to Cursor, stay on v0.1.2.
+- **Clean up old files:** `hs --prune` without `--target` now also removes unchanged files that harness-sync left in `~/.gemini` and `~/.cursor`. Preview with `hs --dry-run --prune`. Files you changed are kept, and you can undo the cleanup with `hs rollback`. If you used Cursor or Gemini CLI as your default source, you may need to move your originals first, because harness-sync never moves them for you. It tells you when that is the case; see the [upgrade steps](../README.md#if-cursor-or-gemini-cli-was-your-default-source).
+- **Expect a different result from `hs --prune`:** If your source also holds copies that harness-sync wrote, `hs --prune` used to stop with an error and exit code 3. It now exits 0, cleans only the old Cursor and Gemini CLI folders, removes nothing from your other harnesses and lists what it kept. Until you clean up, files in `~/.gemini` can take priority over the new ones in Antigravity.
+- **Bring your own files along:** Move them by following the [upgrade steps](../README.md#if-cursor-or-gemini-cli-was-your-default-source). You can import them instead only if harness-sync never synced to your new default; the steps show how.
+- **Keep using the Cursor desktop app:** Turn on third-party imports in its settings so that it can read `~/.grok/agents`. harness-sync does not test this.
+
 ### Sync With Oh My Pi
 
 - **Use your skills and subagents in Oh My Pi:** Sync to `omp`, use it as your source or import from it. Harness Assist can open it too, where supported.

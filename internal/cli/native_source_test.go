@@ -10,7 +10,7 @@ import (
 )
 
 func TestRestrictedNativeSourceOverridesDoNotWrite(t *testing.T) {
-	for _, harness := range []string{"cursor", "gemini", "copilot", "devin-local", "omp"} {
+	for _, harness := range []string{"grok", "antigravity", "copilot", "devin-local", "omp"} {
 		t.Run(harness, func(t *testing.T) {
 			root := t.TempDir()
 			source := filepath.Join(root, "source")

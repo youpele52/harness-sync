@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-// claudeHookTools has the names in claudeGuarded as Claude writes them, because
+// claudeHookTools has LS and the names in claudeGuarded as Claude writes them, because
 // hook patterns are case-sensitive.
 var claudeHookTools = []string{
 	"Read", "Grep", "Glob", "Bash", "PowerShell", "Monitor", "Edit", "MultiEdit", "NotebookEdit", "Write",
-	"WebSearch", "WebFetch", "TodoWrite", "TodoRead", "AskUserQuestion", "Task", "Agent",
+	"WebSearch", "WebFetch", "TodoWrite", "TodoRead", "AskUserQuestion", "Task", "Agent", "LS",
 }
 
 var (
@@ -33,6 +33,7 @@ func (l *limiter) guardClaudeHooks(hooks any) {
 		cover := func(name string) {
 			tools = append(tools, claudeGuarded[name])
 			l.fetchDenied = l.fetchDenied || name == "webfetch"
+			l.listDenied = l.listDenied || name == "ls"
 		}
 		if plainHookFilter.MatchString(matcher) {
 			for _, name := range strings.FieldsFunc(strings.ToLower(matcher), func(r rune) bool { return r == '|' || r == ',' }) {
@@ -51,7 +52,7 @@ func (l *limiter) guardClaudeHooks(hooks any) {
 				}
 			}
 		} else {
-			tools, mcp, l.fetchUnclear = slices.Clone(writeTools), true, true
+			tools, mcp, l.fetchUnclear, l.listDenied = slices.Clone(writeTools), true, true, true
 			for name := range claudeGuarded {
 				if strings.Contains(strings.ToLower(matcher), name) {
 					cover(name)

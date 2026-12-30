@@ -40,6 +40,9 @@ func printInventory(out io.Writer, r preview, verbose bool) error {
 	for _, item := range r.Portability.Excluded {
 		skipped = append(skipped, item.Name+": "+item.Reason)
 	}
+	for _, agent := range inv.Unsynced {
+		skipped = append(skipped, agent.Path+": "+agent.Reason)
+	}
 	if verbose {
 		o.list("Skipped or excluded", skipped, len(skipped))
 		o.list("Source notes", r.SourceWarnings, len(r.SourceWarnings))

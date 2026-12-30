@@ -12,9 +12,9 @@ import (
 	"testing"
 )
 
-func TestClaudeSourceToCursorRestrictedInspectionPreservesSkipped(t *testing.T) {
+func TestClaudeSourceToGrokRestrictedInspectionPreservesSkipped(t *testing.T) {
 	base := t.TempDir()
-	source, target, stateDir := filepath.Join(base, "source"), filepath.Join(base, "cursor"), filepath.Join(base, "state")
+	source, target, stateDir := filepath.Join(base, "source"), filepath.Join(base, "grok"), filepath.Join(base, "state")
 	for _, dir := range []string{filepath.Join(source, "skills", "example"), filepath.Join(source, "agents"), target} {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			t.Fatal(err)
@@ -30,7 +30,7 @@ func TestClaudeSourceToCursorRestrictedInspectionPreservesSkipped(t *testing.T) 
 		}
 	}
 	before := snapshot(t, base)
-	args := []string{"--dry-run", "--source", "claude-code", "--source-root", source, "--state-dir", stateDir, "--inspect-target", "cursor", "--target-root", target, "--report"}
+	args := []string{"--dry-run", "--source", "claude-code", "--source-root", source, "--state-dir", stateDir, "--inspect-target", "grok", "--target-root", target, "--report"}
 	var out, stderr bytes.Buffer
 	if code := Run(args, &out, &stderr); code != 0 {
 		t.Fatalf("exit %d: %s %s", code, &out, &stderr)
@@ -40,7 +40,7 @@ func TestClaudeSourceToCursorRestrictedInspectionPreservesSkipped(t *testing.T) 
 		t.Fatal(err)
 	}
 	inspection := report.TargetInspection
-	if inspection == nil || inspection.ReadyForApply || inspection.Target != "cursor" || len(inspection.Intents.Operations) != 2 || len(inspection.Skipped) != 1 || inspection.Skipped[0].Artifact != "source-agent" || len(report.RenderedAgents) != 1 || !strings.Contains(strings.Join(report.RenderedAgents[0].Warnings, " "), "source field \"model\" is not translated") {
+	if inspection == nil || inspection.ReadyForApply || inspection.Target != "grok" || len(inspection.Intents.Operations) != 2 || len(inspection.Skipped) != 1 || inspection.Skipped[0].Artifact != "source-agent" || len(report.RenderedAgents) != 1 || !strings.Contains(strings.Join(report.RenderedAgents[0].Warnings, " "), "source field \"model\" is not translated") {
 		t.Fatalf("report %+v", report)
 	}
 	out.Reset()

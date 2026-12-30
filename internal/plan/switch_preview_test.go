@@ -43,3 +43,18 @@ func TestPreviewSourceTransitionDistinguishesPathAndIdentity(t *testing.T) {
 		t.Fatalf("source switch %+v: %v", changed, err)
 	}
 }
+
+func TestTransitionFromARetiredSourceIsAnOrdinaryChange(t *testing.T) {
+	base := t.TempDir()
+	previous := []state.SourceRoot{{Path: filepath.Join(base, "gone"), Identity: "old"}}
+	current := []state.SourceRoot{{Path: base, Identity: "new"}}
+	changed, err := PreviewSourceTransition("cursor", "codex", previous, current)
+	if err != nil || changed.State != "changed" || !changed.RequiresReviewedPlan {
+		t.Fatalf("%+v %v", changed, err)
+	}
+	for _, names := range [][2]string{{"codex", "cursor"}, {"unknown", "codex"}} {
+		if _, err := PreviewSourceTransition(names[0], names[1], previous, current); err == nil {
+			t.Errorf("accepted %v", names)
+		}
+	}
+}

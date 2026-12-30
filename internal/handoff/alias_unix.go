@@ -7,13 +7,17 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 )
 
 var managedVersion = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$`)
 
+// A release number, then the platform it was built for.
+var grokVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9._+-]{0,64}-(macos|linux)-[a-z0-9_-]{1,32}$`)
+
 func trustedTerminal(name string) (string, error) {
 	switch name {
-	case "claude", "pi", "cursor-agent", "devin":
+	case "claude", "pi", "devin":
 		home, err := effectiveHomeLookup()
 		if err == nil && filepath.IsAbs(home) {
 			origin := filepath.Join(home, ".local", "bin", name)
@@ -24,7 +28,17 @@ func trustedTerminal(name string) (string, error) {
 				return "", fmt.Errorf("untrusted managed launcher %q", name)
 			}
 		}
-	case "opencode", "codex", "gemini", "copilot", "omp":
+	// Some are scripts. This checks the script, not a program that it downloads.
+	case "opencode", "codex", "agy", "muse", "copilot", "omp":
+	case "grok":
+		// Other programs are also named grok, so only its own installer's links count.
+		home, err := effectiveHomeLookup()
+		if err == nil && filepath.IsAbs(home) && os.Getenv("GROK_HOME") == "" {
+			if target, ok := resolveManagedAlias(home, name, filepath.Join(home, ".local", "bin", name)); ok && pinLauncher(target) {
+				return target, nil
+			}
+		}
+		return "", fmt.Errorf("untrusted managed launcher %q", name)
 	default:
 		return "", fmt.Errorf("unknown terminal launcher %q", name)
 	}
@@ -61,8 +75,18 @@ func resolveManagedAlias(home, name, origin string) (string, bool) {
 		return link, versionUnder(link, filepath.Join(share, "claude", "versions"))
 	case "pi":
 		return link, link == filepath.Join(home, ".pi", "agent", "bin", "pi")
-	case "cursor-agent":
-		return link, filepath.Base(link) == name && versionUnder(filepath.Dir(link), filepath.Join(share, name, "versions"))
+	case "grok":
+		root := filepath.Join(home, ".grok")
+		for _, step := range []string{name, "agent-host"} {
+			if link != filepath.Join(root, "bin", step) {
+				return "", false
+			}
+			if link, ok = managedLink(link); !ok {
+				return "", false
+			}
+		}
+		version, named := strings.CutPrefix(filepath.Base(link), "agent-host-")
+		return link, named && filepath.Dir(link) == filepath.Join(root, "downloads") && grokVersion.MatchString(version)
 	case "devin":
 		versions := filepath.Join(share, "devin", "cli", "_versions")
 		current := filepath.Join(versions, "current")

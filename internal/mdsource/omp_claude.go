@@ -42,6 +42,7 @@ func claudePolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) P
 	l.Translated = []string{"tools", "disallowedTools", "permissionMode"}
 	all := metadata["tools"] == nil || len(allowed) == 1 && allowed[0] == "*"
 	var agents, dropped, mcp, needs []string
+	lacking := map[string][]string{} // neutral tool -> entries
 	anyAgent := all
 	if !all {
 		l.Restricted, l.NoMCP = true, true
@@ -64,6 +65,9 @@ func claudePolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) P
 			default:
 				l.allowed[tool] = true
 				anyAgent = anyAgent || tool == "task"
+				if slices.Contains(t.Lacks, tool) {
+					lacking[tool] = append(lacking[tool], entry)
+				}
 			}
 		}
 	}
@@ -74,30 +78,21 @@ func claudePolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) P
 			return closedPolicy(t, "disallowedTools")
 		}
 	}
-	if value := metadata["permissionMode"]; value != nil {
-		switch value {
-		case "plan", "dontAsk":
-			l.limit(fmt.Sprintf("`permissionMode` `%s` allows no changes", value), true, writeTools...)
-		case "default", "manual", "acceptEdits", "auto", "bypassPermissions":
-			l.Warn(t.PromptsWarning())
-		default:
-			return closedPolicy(t, "permissionMode")
-		}
+	if !l.permissionMode(metadata["permissionMode"]) {
+		return closedPolicy(t, "permissionMode")
 	}
 	l.guardClaudeHooks(metadata["hooks"])
 	if l.allowed["task"] && !anyAgent {
-		assigned, unknown := spawns(agents)
-		if len(unknown) > 0 {
-			l.Reduce("cannot start " + QuoteNames(unknown) + " in " + t.Name + " because no synced agent has that name")
-		}
-		l.Spawns = assigned
-		if len(assigned) == 0 {
-			delete(l.allowed, "task")
-		}
+		l.limitSpawns(agents, spawns)
 	}
 	for _, entry := range needs {
 		if need := claudeNeeds[strings.ToLower(entry)]; !l.allowed[need] {
 			l.Reduce(fmt.Sprintf("`%s` needs `%s` in %s, which the source does not allow", entry, need, t.Name))
+		}
+	}
+	for _, tool := range t.Lacks {
+		if l.allowed[tool] { // the source may also deny it
+			dropped = append(dropped, lacking[tool]...)
 		}
 	}
 	if len(dropped) > 0 {
@@ -137,6 +132,9 @@ func (l *limiter) denyClaudeTools(denied []string, fetches bool) bool {
 			found = true
 			delete(l.allowed, tool)
 			l.fetchDenied = l.fetchDenied || name == "webfetch" || name == "websearch" && !fetches
+		}
+		if lists, _ := path.Match(key, "ls"); lists && l.target.GlobLists {
+			found, l.listDenied = true, true
 		}
 		if !found && !mcp {
 			inseparable = append(inseparable, entry)

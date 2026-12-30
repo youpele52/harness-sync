@@ -18,6 +18,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 
 	"harness-sync/internal/inspection"
+	"harness-sync/internal/mdsource"
 	"harness-sync/internal/securefs"
 	"harness-sync/internal/state"
 	"harness-sync/internal/syncer"
@@ -156,9 +157,7 @@ func (w *watchScope) guard(q inspection.Request) error {
 		return fmt.Errorf("watch scope changed; restart after review")
 	}
 	for _, issue := range q.Issues {
-		if issue.Path != q.Source || !strings.HasSuffix(issue.Reason, "managed or linked definitions skipped") {
-			return fmt.Errorf("invalid source %s: %s", issue.Path, issue.Reason)
-		}
+		return fmt.Errorf("invalid source %s: %s", issue.Path, issue.Reason)
 	}
 	if w.skills != "" && w.skills != q.Skills {
 		return fmt.Errorf("skill root changed")
@@ -175,7 +174,10 @@ func (w *watchScope) guard(q inspection.Request) error {
 			paths = append(paths, skills)
 		}
 	}
-	paths = append(paths, q.Skills, filepath.Join(q.Roots[0], "agents"))
+	paths = append(paths, q.Skills)
+	if !mdsource.SkillsOnly(q.Source) {
+		paths = append(paths, filepath.Join(q.Roots[0], "agents"))
+	}
 	for _, path := range paths {
 		root, err := securefs.OpenRoot(path)
 		if errors.Is(err, os.ErrNotExist) && path != q.Roots[0] && w.identities[path] == "" {

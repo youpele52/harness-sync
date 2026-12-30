@@ -13,6 +13,7 @@ import (
 	"harness-sync/internal/plan"
 	"harness-sync/internal/prompt"
 	"harness-sync/internal/skillcopy"
+	"harness-sync/internal/state"
 	"harness-sync/internal/syncer"
 	harnessskill "harness-sync/skills/harness-sync"
 )
@@ -55,7 +56,11 @@ func runSkillOperation(command string, args []string, out, stderr io.Writer, ui 
 		}
 		return 3
 	}
-	if opts.target != "" && displayNames[opts.target] == "" {
+	// An older copy can still be listed and removed.
+	if err := state.RetiredError(opts.target); err != nil && command != "status" && command != "uninstall" {
+		return fail(err)
+	}
+	if opts.target != "" && !state.Known(opts.target) {
 		return fail(fmt.Errorf("unknown skill target %q", opts.target))
 	}
 	if opts.dry && command == "status" {

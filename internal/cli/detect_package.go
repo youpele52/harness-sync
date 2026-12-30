@@ -133,8 +133,6 @@ func knownNpmPackage(name string) string {
 		return "@opencode/cli"
 	case "claude-code":
 		return "@anthropic-ai/claude-code"
-	case "gemini":
-		return "@google/gemini-cli"
 	case "pi":
 		return "@earendil-works/pi-coding-agent"
 	case "codex":

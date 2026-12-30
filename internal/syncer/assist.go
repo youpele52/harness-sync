@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"runtime"
 	"time"
+
+	"harness-sync/internal/state"
 )
 
 // AssistRecord is the sanitized, structured metadata stored for a diagnostic.
@@ -34,10 +36,6 @@ type AssistSettings struct {
 var assistIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 var assistVersionPattern = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
-var assistHarnesses = map[string]bool{
-	"opencode": true, "claude-code": true, "codex": true, "pi": true,
-	"cursor": true, "gemini": true, "copilot": true, "devin-local": true, "omp": true,
-}
 var assistOperations = map[string]bool{
 	"sync": true, "import": true, "watch": true, "rollback": true,
 	"source": true, "skill": true, "update": true, "doctor": true,
@@ -53,7 +51,7 @@ var assistCodes = map[string]bool{
 func ValidAssistID(id string) bool { return assistIDPattern.MatchString(id) }
 
 func validAssistSettings(settings AssistSettings) bool {
-	return (settings.Harness == "" || assistHarnesses[settings.Harness]) &&
+	return (settings.Harness == "" || state.Known(settings.Harness)) &&
 		(settings.Method == "" || settings.Method == "copy-launch" || settings.Method == "copy" || settings.Method == "display" || settings.Method == "prefill")
 }
 
@@ -64,18 +62,18 @@ func validAssistRecord(record AssistRecord, requireID bool) error {
 	if !record.Time.IsZero() && (record.Time.Location() != time.UTC || record.Time.After(time.Now().UTC().Add(5*time.Minute))) {
 		return fmt.Errorf("invalid assistance record time")
 	}
-	if !assistOperations[record.Operation] || !assistCodes[record.Code] || record.Source != "" && !assistHarnesses[record.Source] {
+	if !assistOperations[record.Operation] || !assistCodes[record.Code] || record.Source != "" && !state.Known(record.Source) {
 		return fmt.Errorf("invalid assistance record category")
 	}
 	if record.Version != "dev" && !assistVersionPattern.MatchString(record.Version) {
 		return fmt.Errorf("invalid assistance record version")
 	}
-	if record.OS != runtime.GOOS || record.Arch != runtime.GOARCH || record.Exit < 0 || record.Exit > 255 || len(record.Targets) > len(assistHarnesses) {
+	if record.OS != runtime.GOOS || record.Arch != runtime.GOARCH || record.Exit < 0 || record.Exit > 255 {
 		return fmt.Errorf("invalid assistance record runtime or targets")
 	}
 	seen := make(map[string]bool, len(record.Targets))
 	for _, target := range record.Targets {
-		if !assistHarnesses[target] || seen[target] {
+		if !state.Known(target) || seen[target] {
 			return fmt.Errorf("invalid assistance record target")
 		}
 		seen[target] = true

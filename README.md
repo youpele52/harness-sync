@@ -6,7 +6,7 @@ When you use several coding tools, improving a skill in one place can leave an o
 
 `hs` lets you choose where you maintain the originals. It discovers local destinations, shares portable skills and translates compatible agents into the formats each tool expects. If you create something in another tool, you can import it into your default without switching your workflow.
 
-Supported harnesses: **OpenCode, Claude Code, Codex, Pi, Cursor, Gemini CLI, GitHub Copilot CLI, Devin Local and Oh My Pi (`omp`)**. See [native formats and limitations](#select-destinations) for extension requirements and differences between tools.
+Supported harnesses: **OpenCode, Claude Code, Codex, Pi, Grok Build (`grok`), Antigravity, Muse Code (`muse`, skills only), GitHub Copilot CLI, Devin Local and Oh My Pi (`omp`)**. [Cursor and Gemini CLI are no longer supported](#cursor-and-gemini-cli-are-no-longer-supported). See [native formats and limitations](#select-destinations) for extension requirements and differences between tools.
 
 ## Install with curl (recommended)
 
@@ -180,11 +180,11 @@ Your saved source is also your preferred troubleshooting harness. A one-time syn
 
 **You send the prompt.** Select **Copy prompt and open** once to copy a sanitized line and start your preferred CLI in your home folder, even for an unsaved `hs doctor --assist` report. This is the default when both actions are available. Paste it yourself after any login or trust prompts. Review expanded text before sharing.
 
-Cursor uses `cursor-agent`, never a generic `agent`; Devin Local offers `devin` explicitly as Devin CLI, not Desktop. If copying fails, the menu shows the prompt without launching. An unconfirmed SSH clipboard request still opens the CLI.
+Grok Build uses `grok`, never a generic `agent`; Devin Local offers `devin` explicitly as Devin CLI, not Desktop. If copying fails, the menu shows the prompt without launching. An unconfirmed SSH clipboard request still opens the CLI.
 
 A clipboard may be synchronized by your OS; `hs` never reads your previous clipboard. If a launch fails there is no automatic second attempt. A verified draft opens unsent. Clipboard or display remains available when a client, version or home-folder launch is unverified. Never assume a detected executable is suitable for a handoff. Check `hs doctor` for availability.
 
-The initial native draft adapter is restricted to verified OpenCode Desktop 2.6.0 on macOS. Terminal candidates are OpenCode, Claude Code, Codex, Pi, Gemini CLI, Copilot CLI and Oh My Pi. An `omp` launcher that is a link, as some package managers install it, stays on copy/display. Cursor and Devin Local use manual handoff until verified desktop routes can select the user's home. Unknown or unsafe installations stay on copy/display. A launch is not a successful repair: the original exit code remains unchanged.
+The initial native draft adapter is restricted to verified OpenCode Desktop 2.6.0 on macOS. Terminal candidates are OpenCode, Claude Code, Codex, Pi, Antigravity (`agy`), Muse Code, Copilot CLI, Grok Build and Oh My Pi. On macOS and Linux, `grok` opens only through the exact links its own installer creates in `~/.grok`. If they differ or `GROK_HOME` is set, it stays on copy/display. The `muse` launcher there is a script that downloads and starts another program. `hs` checks the script, not that program. On Windows it is a `.cmd` file, so Muse Code stays on copy/display. An `omp` launcher that is a link, as some package managers install it, stays on copy/display. Devin Local uses manual handoff until a verified desktop route can select the user's home. Unknown or unsafe installations stay on copy/display. A launch is not a successful repair: the original exit code remains unchanged.
 
 **Machine boundary.** If you SSH from A to B and run `hs` on B, the installation, saved settings and report belong to B. The launch uses B's user home. Direct SSH terminals may offer an explicit OSC 52 client-clipboard request; delivery is unconfirmed. Use display and manual paste when forwarding is unavailable, including ambiguous tmux sessions. For advice on A, transfer only the reviewed portable summary. A does not need `hs` to read that text and cannot use B's ID to fetch its files. Use `--state-dir` consistently. A non-default state root or uncertain local executable uses a self-contained summary instead of a lookup command.
 
@@ -222,7 +222,7 @@ Automatic selection uses named launchers on `PATH` and desktop metadata candidat
 hs --dry-run --target claude-code --target codex
 hs --target claude-code --target codex
 hs --status --target claude-code --target codex
-hs --dry-run --target-root-for cursor=/absolute/cursor --target-root-for pi=/absolute/pi
+hs --dry-run --target-root-for grok=/absolute/grok --target-root-for pi=/absolute/pi
 ```
 
 Repeat the same selection for every command. With a single `--target`, `--target-root DIR` overrides its root. With named overrides and no `--target`, only the named targets are selected. `--target-skills-root DIR` selects a separate skill directory for an explicit Codex target. Use absolute paths. On Windows, use native paths and run `hs.exe` from PowerShell.
@@ -233,8 +233,9 @@ Repeat the same selection for every command. With a single `--target`, `--target
 | `claude-code` | `~/.claude`                            | `agents/*.md`                                               |
 | `codex`       | `~/.codex`                             | `agents/*.toml`                                             |
 | `pi`          | `~/.pi/agent`                          | `agents/*.md` for pi-subagents                              |
-| `cursor`      | `~/.cursor`                            | `agents/*.md` for the editor, not home agents in Cursor CLI |
-| `gemini`      | `~/.gemini`                            | `agents/*.md`, subject to native feature settings           |
+| `grok`        | `$GROK_HOME` or `~/.grok`              | `agents/*.md`, some names get `-custom`                     |
+| `antigravity` | `~/.gemini/config`                     | `agents/*.md`, some names get `-custom`                     |
+| `muse`        | `$XDG_CONFIG_HOME/muse` or `~/.config/muse` | None yet, [only skills](#muse-code) |
 | `copilot`     | `~/.copilot`                           | `agents/*.agent.md`                                         |
 | `devin-local` | `~/.config/devin` or `%APPDATA%\devin` | `agents/*.md`, Desktop recognition unverified               |
 | `omp`         | `~/.omp/agent`                         | `agents/*.md`, some names get `-custom`                     |
@@ -258,9 +259,9 @@ Pi uses its native `skills/` directory. When Pi settings already point to the so
 | Claude Code | `tools`, `disallowedTools`, `permissionMode` and `PreToolUse` hooks                                                                            |
 | Pi          | `tools`, `excludeTools`, `allowedAgents`, `allowNestedSubagents`, `maxSubagentDepth` and `extensions`                                          |
 | Codex       | `sandbox_mode`, `default_permissions`, `permissions`, `approval_policy`, `web_search`, `tools`, `features`, `mcp_servers`, `apps` and `agents` |
-| Cursor      | `readonly` and `tools`                                                                                                                         |
+| Grok Build  | `tools`, `disallowedTools`, `capabilityMode`, `mcpInheritance`, `permissionMode` and hooks; `readonly` in old Cursor files                     |
 | Copilot CLI | `tools`, `agents`, `github`, `hooks` and tool limits in `mcp-servers`                                                                          |
-| Gemini CLI  | `tools` and tool limits in `mcp_servers`                                                                                                       |
+| Antigravity | `tools`, `inheritMcp` and `mcpServers`; `mcp_servers` in old Gemini CLI files                                                                  |
 | Devin Local | `allowed-tools`, `tools` and `max-nesting`                                                                                                     |
 
 Where omp cannot enforce a limit, `hs` removes the affected tools or MCP servers, or all of them if the field is unclear. `ask` and pattern rules count as denied. A `PreToolUse` hook removes the tools it matches, so one that covers every tool leaves the agent with none. For Copilot CLI, any such hook does this. The summary names the agents with reduced access, and `--verbose` gives the reasons.
@@ -268,7 +269,7 @@ Where omp cannot enforce a limit, `hs` removes the affected tools or MCP servers
 These gaps remain:
 
 - Other fields are not checked. `--verbose` lists them as not translated. Examples are Claude Code's `PermissionRequest` hooks and `mcpServers`.
-- Limits set outside the agent file are not read, except in `opencode.json`. This includes Claude Code's `settings.json`, Codex's `config.toml` and Gemini CLI policies.
+- Limits set outside the agent file are not read, except in `opencode.json`. This includes Claude Code's `settings.json` and Codex's `config.toml`.
 - Some denials have no separate omp tool, such as Claude Code's `Skill` or `LS`. `hs` warns and keeps `read`.
 - When OpenCode's `external_directory` is denied or set to `ask`, `hs` removes `bash`, `edit` and `write`. `read`, `grep` and `glob` can still reach folders outside the project. A `*` rule alone does not count as an `external_directory` limit.
 - omp's `read` tool can also open URLs, even for an agent that was denied web access. `hs` warns about this. Set `fetch.enabled: false` in omp to turn it off for all agents.
@@ -285,6 +286,156 @@ An `omp` launcher on `PATH` makes omp an automatic destination. After upgrading 
 
 **Going back to an older hs.** Versions without omp support stop with an invalid-state error if omp is your default source, your last source, your preferred assistant or part of an import. They do not overwrite the state. Before downgrading, choose another default and assistant, then run a sync with it. If you imported to or from omp, keep the newer version. Never edit the manifest by hand.
 
+### Grok Build
+
+`hs` was checked against Grok Build 2.0.25. An installed `grok` becomes an automatic destination, so run `hs --dry-run` first after upgrading.
+
+**Grok keeps its own agents and skills.** If you have an agent such as `explore` or a skill such as `code-review`, `hs` writes yours as `explore-custom` or `code-review-custom`, only in Grok. Your source and other destinations keep the original name. The preview lists every rename, and `--json` has them in `agent_renames` and `skill_renames`.
+
+- A renamed skill is always a copy, even where other skills are links. Rerun sync to refresh it. A skill that contains symbolic links cannot be renamed this way, and the error names the file.
+- `hs` warns when your text mentions a renamed skill. It does not change that text.
+- Grok also reads skills from `~/.agents`, `~/.claude` and `~/.cursor`. An original there still replaces Grok's own skill. `hs` warns with the path. Set `GROK_CLAUDE_SKILLS_ENABLED=false` or `GROK_CURSOR_SKILLS_ENABLED=false` to stop this. No setting is known for `~/.agents`.
+- Grok also reads agents from `~/.claude/agents`. A synced agent in Grok's own folder comes first. If `hs` ever has to leave an agent out of Grok, it warns when Grok can still load the original. No setting is known that stops this.
+- The built-in names are those of 2.0.25. A later version may add others.
+
+**Limits are kept or narrowed.** `hs` reads the same fields as for [Oh My Pi](#oh-my-pi). Each restricted agent gets a list of allowed tools and a list of denied ones. Where Grok has no matching tool, the agent loses it:
+
+- A restricted agent never gets Grok's web fetch, even if the source allows it. No agent gets a tool for asking you questions.
+- An agent that may not list folders, such as one denied Claude Code's `LS`, also loses `glob`, because Grok uses one tool for both.
+- An agent without tools or MCP keeps only the to-do list, because Grok treats an empty list as every tool.
+- Limits on how deep agents can delegate are not carried over.
+- From an omp source, `mcp` removes all MCP servers, and `tools` leaves the agent without tools until you adjust it. A `spawns` list still limits which agents it can start. An empty or unclear list removes delegation.
+
+**Limits have not been tested in a running Grok session.** Grok 2.0.25 lists the generated files, which shows only that it can read them. One of its run modes may ignore an agent's tool limits, so `hs` warns for every restricted agent. An extra barrier, `capabilityMode`, is written only for agents without MCP and only works when they run as subagents. Do not rely on a synced limit as a security boundary.
+
+`GROK_HOME` selects another folder and must be an absolute path. As with omp, choose another default source and assistant and run a sync before you go back to an older `hs`.
+
+### Antigravity
+
+`hs` was checked against Antigravity 1.6.5. Its folder is `~/.gemini/config`. An `agy` launcher on `PATH` makes it an automatic destination, so run `hs --dry-run` first after upgrading. The folder alone is not enough. If you only use the Antigravity app, select it with `--target antigravity`.
+
+**Antigravity keeps its own agents and skills.** An agent named `research`, `browser`, `image-generator` or `self` gets a `-custom` name there. So does a skill with the name of one that ships with Antigravity, such as `memory` or `theme`. The rules for renamed skills are the same as for [Grok Build](#grok-build).
+
+**Files in `~/.gemini` can hide the synced ones.** Antigravity also reads skills and agents from `~/.gemini` and `~/.gemini/antigravity-cli`, and skills from `~/.agents`. Skills in the first two come before the ones `hs` writes. For agents, the order is not known. `hs` warns with the path.
+
+**Limits are kept or narrowed.** `hs` reads the same fields as for [Oh My Pi](#oh-my-pi) and always writes the full list of tools. Antigravity gives an agent without a list only a few. What an agent can lose there:
+
+- **Search:** Antigravity has no working search tools. An agent that may not run commands can read files but not search or list them. `hs` never adds command access to make up for it.
+- **Delegation:** Antigravity cannot limit an agent to named agents. An agent with such a list, including every OpenCode agent, cannot start others.
+- **Other tools:** No agent gets a tool for web fetch, to-do lists or questions from `hs`. If the source lists one by name, `hs` warns.
+- **Default instructions:** A restricted agent runs on its own text, without the sections that Antigravity adds to other agents.
+
+**Limits have not been tested in a running Antigravity session.** Antigravity 1.6.5 lists the generated files, which shows only that it can read them. That `inheritMcp: false` blocks MCP servers rests on one user's report, so `hs` warns for each agent with an MCP limit. Antigravity can always add `manage_task`, which lists and stops an agent's own background tasks. Do not rely on a synced limit as a security boundary.
+
+**As a source,** Antigravity agents can be `agents/NAME.md` or `agents/NAME/agent.md`. If both exist, `hs` skips that agent and tells you. An agent without `tools` counts as read-only. If `inheritMcp` is missing, the agent gets no MCP servers, because the default is not documented.
+
+### Muse Code
+
+**Only skills are synced.** Muse Code agents are not synced yet, in either direction. Muse Code ignores an agent file with a mistake without saying so, and no command lists the agents it loaded. `hs` will add them once a test shows that they load and that their limits hold. Until then it names every agent it leaves out, in the summary and in `--json`.
+
+`hs` was checked against Muse Code 1.5.5, which updates itself. An installed `muse` becomes an automatic destination, so run `hs --dry-run` first after upgrading. On Windows, the folder is `%USERPROFILE%\.config\muse` unless `XDG_CONFIG_HOME` is set. A relative `XDG_CONFIG_HOME` is an error.
+
+**Muse Code keeps its own skills.** It ships with 28, such as `doctor`, `plan` and `git`. If yours has the same name, it becomes `doctor-custom` there and nowhere else. The rules for renamed skills are the same as for [Grok Build](#grok-build). Muse Code also reads skills from `~/.agents/skills`, `~/.claude/skills` and `$CODEX_HOME/skills`. If your original is there too, `hs` warns with the path. A Muse Code setting can turn these folders off; see its documentation.
+
+**With Muse Code as your source,** its skills sync and `hs watch` works, but:
+
+- Agents that `hs` wrote from an earlier source stay in your other harnesses. `hs` does not update or remove them.
+- `hs --prune` stops with an error if Muse Code has agents of its own. Skills left from an earlier source then stay too, and `hs --status` keeps listing them. To clean up, switch back to a source that has your agents.
+
+**Imports** into and from Muse Code copy skills only. The agents left out are named. If there are no skills to import, the import stops and says so.
+
+### Cursor and Gemini CLI are no longer supported
+
+Use `grok` instead of `cursor`, and `antigravity` or `muse` instead of `gemini`. Options and settings that name the old harnesses stop with that message. If one was your default source, [follow these steps first](#if-cursor-or-gemini-cli-was-your-default-source).
+
+Gemini CLI itself still works with an enterprise licence or a paid API key. If you still sync to it or to Cursor, stay on `hs` v0.1.2.
+
+**Remove what `hs` left behind.** Run `hs --dry-run --prune`, then `hs --prune`. Without `--target`, this also cleans `skills` and `agents` in `~/.cursor` and `~/.gemini`. If `GEMINI_CLI_HOME` is set, `hs` also looks for `.gemini` there. It removes unchanged files that `hs` wrote, after a backup, and `hs rollback` can restore them. Files you changed are kept and listed. Your own files, settings, sign-in and history are never touched, and neither is `~/.gemini/config`.
+
+- If you use one of these folders for another harness, repeat that option in the prune command. `hs` skips folders in use, but it cannot recognize a folder that holds only skill links.
+- If `hs` would refuse to clean up, for example because it skipped a source file, the warning says what to change first.
+- If your source also holds copies that `hs` wrote earlier, `hs --prune` cleans only these old folders. It removes nothing in your other harnesses, lists what it kept there, and reports the paths as `kept` in `--json`.
+- If `hs` finds no launcher for any harness, for example because you only use the Antigravity app, plain `--prune` cleans nothing. The warning then gives a complete command to copy. For Antigravity it looks like this:
+
+  ```sh
+  hs --prune --target-root-for "antigravity=$HOME/.gemini/config"
+  ```
+
+- `hs` does not find leftovers in a custom folder. Remove those by hand.
+- An operating guide installed there is removed with `hs skill uninstall --target cursor` or `--target gemini`.
+
+#### If Cursor or Gemini CLI was your default source
+
+Move your originals to the harness that reads the same files: Antigravity for `~/.gemini`, Grok for `~/.cursor`. `hs` cannot import them into a harness that already holds its copies, and it moves nothing itself.
+
+1. Stop `hs watch` if it runs, then move only `skills` and `agents`. Settings, sign-in and history stay where they are. On macOS and Linux, for Gemini CLI:
+
+   ```sh
+   from=~/.gemini to=~/.gemini/config
+   mkdir -p "$to"
+   for name in skills agents; do
+     if [ -e "$to/$name" ] || [ -L "$to/$name" ]; then
+       echo "Already there, not moved: $to/$name"
+     elif [ -d "$from/$name" ]; then
+       mv "$from/$name" "$to/$name"
+     fi
+   done
+   ```
+
+   For Cursor, change the first line to `from=~/.cursor to=~/.grok`. If you set `GEMINI_CLI_HOME` or `GROK_HOME`, use those folders instead.
+
+   In PowerShell (not tested yet), for Gemini CLI:
+
+   ```powershell
+   $from = "$HOME\.gemini"; $to = "$HOME\.gemini\config"
+   New-Item -ItemType Directory -Force -Path $to | Out-Null
+   foreach ($name in 'skills', 'agents') {
+     if (Test-Path -LiteralPath "$to\$name") { "Already there, not moved: $to\$name" }
+     elseif (Test-Path -LiteralPath "$from\$name") { Move-Item -LiteralPath "$from\$name" -Destination "$to\$name" }
+   }
+   ```
+
+   For Cursor, use `$from = "$HOME\.cursor"; $to = "$HOME\.grok"`.
+
+2. If a folder was "already there", move the items inside it one by one. Where both folders have an item with the same name, compare them and keep the one you want.
+3. Run `hs source set antigravity`, or `hs source set grok` for Cursor.
+4. Run `hs --dry-run --switch-source`, then `hs --switch-source`. This points your other harnesses to the new place. A harness that `hs` does not select by itself still has links to the old folder, which no longer work. Name each one that you synced to before, for example:
+
+   ```sh
+   hs --switch-source --target claude-code
+   ```
+
+5. If another harness has skills or agents of its own, bring them into your new default. Preview first, then repeat without `--dry-run`:
+
+   ```sh
+   hs --import-from claude-code --dry-run
+   ```
+
+   This skips the copies that `hs` wrote, and the originals stay in Claude Code. It stops if your new default already has an agent or skill with that name; rename one of them first. Run `hs` afterwards to sync the imported items.
+6. Run `hs --dry-run --prune`, then `hs --prune`. `hs --status` should then report no changes.
+
+An Antigravity agent without `tools` counts as read-only, so add `tools` to agents that need more.
+
+**If you still use Gemini CLI or Cursor,** copy instead: replace `mv` with `cp -R`, or `Move-Item` with `Copy-Item -Recurse`. You then have two sets, and `hs` syncs only the new one. Repeat every edit in the old folder. This matters most for `~/.gemini/skills`, because Antigravity prefers a skill there over the one in `~/.gemini/config/skills`.
+
+**Importing instead of moving** works only if `hs` never synced to your new default. If it did, the import stops with "cannot import over managed output", even after you delete the copies by hand.
+
+1. Choose the default, for example `hs source set claude-code`.
+2. Preview the import from the old folder:
+
+   ```sh
+   hs --import-from grok --source-root ~/.cursor --dry-run
+   hs --import-from antigravity --source-root ~/.gemini --dry-run
+   ```
+
+3. Repeat the command you need without `--dry-run`. Your originals stay in the old folder.
+4. Run `hs --dry-run --switch-source`, then `hs --switch-source`.
+5. Run `hs --dry-run --prune`, then `hs --prune`.
+
+Only omp, Grok and Antigravity keep tool limits from these files. For any other default, the import names the limit fields it did not carry over. Check those agents before you use them.
+
+Old Gemini CLI files are read as Antigravity ones, which can narrow them. An agent without `tools` becomes read-only, and old names such as `replace` are left out. Only `tools: "*"` still means every tool.
+
 ## Choose a source
 
 After setup, a bare `hs` offers these choices right in the terminal:
@@ -297,13 +448,13 @@ What would you like to do?
    4) Change my default source
 ```
 
-Press Enter for the usual sync. A source change that retargets managed outputs needs confirmation. Only independently authored items participate. When a harness also contains copies from an earlier sync, the picker shows the skipped count and pruning is blocked. A temporary override protects your saved default from becoming a destination. To bring back new work, use import instead.
+Press Enter for the usual sync. A source change that retargets managed outputs needs confirmation. Only independently authored items participate. When a harness also contains copies from an earlier sync, the picker shows the skipped count, and `hs --prune` cleans only old Cursor and Gemini CLI folders. It removes nothing from your other harnesses. A temporary override protects your saved default from becoming a destination. To bring back new work, use import instead.
 
 ```sh
 hs source show                 # report the saved preference
 hs source set                  # choose interactively without syncing
 hs source set claude-code      # set directly without syncing
-hs --source codex --target cursor --dry-run --switch-source
+hs --source codex --target grok --dry-run --switch-source
 hs source reset                # clear the preference, not the ownership records
 ```
 
@@ -343,7 +494,7 @@ New destinations still need real work. For example, Codex's shared `~/.agents/sk
 
 Use one state directory for a set of destinations. `hs source show --json` reports it. `--state-dir DIR` must be used consistently. Cooperating writers lock that state directory. A differing unowned file, changed ownership, unsafe parent, source overlap or pending run stops sync. `--workers N` controls simultaneous targets, from 1 to 8, default 4. Operations within a target run in order.
 
-Stale managed outputs remain in place. Review `hs --dry-run --prune` before `hs --prune`. Prune is limited to matching ownership in selected scopes and refused for incomplete source inventory. Status never prunes. `--status` exits 3 on drift. Other exits: 0 success, 2 usage, 3 conflict or error, 4 failed Pi bootstrap. `no_targets` is not proof of synchronization.
+Stale managed outputs remain in place. Review `hs --dry-run --prune` before `hs --prune`. Without `--target`, this also cleans up [old Cursor and Gemini CLI folders](#cursor-and-gemini-cli-are-no-longer-supported). Prune is limited to matching ownership in selected scopes. It is refused if source files were skipped, and cleans only those old folders if the source also holds copies that `hs` wrote. Status never prunes. `--status` exits 3 on drift. Other exits: 0 success, 2 usage, 3 conflict or error, 4 failed Pi bootstrap. `no_targets` is not proof of synchronization.
 
 Before target changes, `hs` saves a private `backups/<run>/changes.json`, previous manifest when present and replaced or removed content. `item-000000` corresponds to the first operation, and so on. Link backups contain the literal target, not a copy of the source. Keep a separate source backup. Backups are retained until you review them.
 

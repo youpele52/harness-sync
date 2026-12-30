@@ -7,7 +7,7 @@ import (
 
 func TestInspectV2ShapedInlineAgentAsUnverifiedCandidate(t *testing.T) {
 	root := fixture(t, map[string]string{"opencode.jsonc": "{\n // V2-shaped candidate only\n \"agents\": {\"review\": {\"description\": \"Review\", \"mode\": \"subagent\", \"system\": \"Review carefully.\", \"model\": \"custom\"},},\n}\n"})
-	inventory, _, rendered, err := InspectRendered(root, func(string) bool { return false }, "cursor")
+	inventory, _, rendered, err := InspectRendered(root, func(string) bool { return false }, "grok")
 	if err != nil || len(inventory.Agents) != 1 || inventory.Agents[0] != "review" || len(rendered) != 1 || !strings.Contains(rendered[0].Content, "Review carefully.") || !strings.Contains(rendered[0].Content, "opencode.jsonc%23agents.review") {
 		t.Fatalf("inventory %+v rendered %+v: %v", inventory, rendered, err)
 	}
@@ -20,7 +20,7 @@ func TestInspectV2ShapedInlineAgentAsUnverifiedCandidate(t *testing.T) {
 func TestInspectV1ShapedInlineAgentsAsUnverifiedCandidates(t *testing.T) {
 	config := `{"agent":{"review":{"description":"Review","prompt":"Inspect V1.","name":"ignored"}},"mode":{"primary":{"description":"Primary","prompt":"Primary prompt."}}}`
 	root := fixture(t, map[string]string{"opencode.json": config})
-	inventory, _, rendered, err := InspectRendered(root, func(string) bool { return false }, "cursor")
+	inventory, _, rendered, err := InspectRendered(root, func(string) bool { return false }, "grok")
 	if err != nil || len(inventory.Agents) != 2 || len(rendered) != 2 {
 		t.Fatalf("inventory %+v rendered %+v: %v", inventory, rendered, err)
 	}
@@ -40,7 +40,7 @@ func TestDisabledInlineAgentsAreReportedWithoutImport(t *testing.T) {
 		`{"agents":{"review":{"disabled":true,"system":"{file:private}"}}}`,
 	} {
 		root := fixture(t, map[string]string{"opencode.json": config})
-		inventory, _, rendered, err := InspectRendered(root, func(string) bool { return false }, "cursor")
+		inventory, _, rendered, err := InspectRendered(root, func(string) bool { return false }, "grok")
 		if err != nil || len(inventory.Agents) != 0 || len(rendered) != 0 || len(inventory.Skipped) != 1 || !strings.Contains(inventory.Skipped[0].Reason, "disabled") {
 			t.Fatalf("inventory %+v rendered %+v: %v", inventory, rendered, err)
 		}
@@ -55,7 +55,7 @@ func TestInlineAgentsReportUnrepresentablePrompts(t *testing.T) {
 		`{"agents":{"review":{"system":"Body"}}}`,
 	} {
 		root := fixture(t, map[string]string{"opencode.json": config})
-		inventory, _, rendered, err := InspectRendered(root, func(string) bool { return false }, "cursor")
+		inventory, _, rendered, err := InspectRendered(root, func(string) bool { return false }, "grok")
 		if err != nil || len(inventory.Skipped) != 1 || len(inventory.Agents) != 0 || len(rendered) != 0 {
 			t.Fatalf("unsupported profile inventory %+v rendered %+v: %v", inventory, rendered, err)
 		}
@@ -67,8 +67,8 @@ func TestInlineAgentsRejectAmbiguity(t *testing.T) {
 		`{"agent":{"review":{"description":"Review","prompt":"Body","disable":"yes"}}}`,
 		`{"agents":{"review":{"description":"Review","system":"Body","disabled":"yes"}}}`,
 		`{"agent":{"old":{"description":"Old","prompt":"Body"}},"agents":{"new":{"description":"New","system":"Body"}}}`,
-		`{"agents":{"review":{"description":"Review","system":"<!-- harness-sync:managed version=2 target=cursor source=agents%2Freview.md -->"}}}`,
-		`{"agents":{"review":{"description":"Review","system":"Body","metadata":{"origin":"<!-- harness-sync:managed version=2 target=cursor source=agents%2Freview.md -->"}}}}`,
+		`{"agents":{"review":{"description":"Review","system":"<!-- harness-sync:managed version=2 target=grok source=agents%2Freview.md -->"}}}`,
+		`{"agents":{"review":{"description":"Review","system":"Body","metadata":{"origin":"<!-- harness-sync:managed version=2 target=grok source=agents%2Freview.md -->"}}}}`,
 		`{"agents":{"review":{"description":"Review","system":"Body","name":"other"}}}`,
 		`{"agents":{"review":{"description":"Review","system":"Body","name":["review"]}}}`,
 		`{"agents":{"review":{"description":"Review","system":"Body","mode":{}}}}`,

@@ -14,7 +14,7 @@ import (
 
 func TestRestrictedNativeTargetInspectionsAreNotAuthorizations(t *testing.T) {
 	for _, tc := range []struct{ harness, agentName string }{
-		{"cursor", "review.md"}, {"gemini", "review.md"}, {"copilot", "review.agent.md"}, {"devin-local", "review.md"}, {"omp", "review.md"},
+		{"grok", "review.md"}, {"antigravity", "review.md"}, {"copilot", "review.agent.md"}, {"devin-local", "review.md"}, {"omp", "review.md"},
 	} {
 		t.Run(tc.harness, func(t *testing.T) {
 			base := t.TempDir()
@@ -51,8 +51,8 @@ func TestRestrictedNativeTargetInspectionsAreNotAuthorizations(t *testing.T) {
 			if !found {
 				t.Fatalf("missing agent candidate: %+v", report.TargetInspection.Intents)
 			}
-			if tc.harness == "cursor" && !strings.Contains(report.TargetInspection.Capabilities[1].Scope, "CLI home agents are unsupported") {
-				t.Fatal("missing Cursor CLI caveat")
+			if tc.harness == "grok" && !strings.Contains(strings.Join(report.TargetInspection.Warnings, " "), "also reads other harnesses") {
+				t.Fatal("missing Grok caveat")
 			}
 			if after := snapshot(t, base); !reflect.DeepEqual(before, after) {
 				t.Fatalf("fixture changed: %v", after)

@@ -46,7 +46,7 @@ func piPolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) Polic
 		delete(tools, "task")
 		p.Reduce("`allowNestedSubagents` is off, so the agent has no `task` there")
 	}
-	webDenied := false
+	webDenied, listDenied := false, false
 	var maybeMCP []string
 	for _, name := range excluded {
 		switch {
@@ -58,7 +58,9 @@ func piPolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) Polic
 			delete(tools, piTools[name])
 		case name == "web_search" || name == "fetch_content" || name == "web_fetch" || name == "webfetch":
 			webDenied = true
-		case name != "ls":
+		case name == "ls":
+			listDenied = true
+		default:
 			maybeMCP = append(maybeMCP, name)
 			p.NoMCP = true
 		}
@@ -95,6 +97,10 @@ func piPolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) Polic
 		p.Reduce(QuoteNames(maybeMCP) + " may be MCP tools, so the agent has no MCP servers in " + t.Name)
 	}
 	p.SetTools(tools)
+	p.DropNamedAgents(t)
+	if listDenied {
+		p.DenyListing(t)
+	}
 	p.SetFetch(t, webDenied, false)
 	return p
 }

@@ -14,6 +14,7 @@ else
 fi
 chmod 700 "$work/previous"
 export HOME="$work/home" XDG_CONFIG_HOME="$work/home/.config" PATH="$work:$PATH"
+unset GROK_HOME GEMINI_CLI_HOME
 export CLAUDE_CONFIG_DIR="$HOME/.claude" CODEX_HOME="$HOME/.codex" PI_CODING_AGENT_DIR="$HOME/.pi/agent"
 export HS_STATE_DIR="$work/private state"
 unset HS_INSTALL_DIR HS_UPGRADE CORRUPT
@@ -63,8 +64,8 @@ grep -q 'Old bundled content' "$original"
 printf '\nPersonal notes\n' >> "$custom"
 cp "$custom" "$work/custom.md"
 mv "$missing" "$work/removed"
-mkdir -p "$HOME/.cursor/skills"
-printf '#!/bin/sh\nexit 0\n' > "$work/cursor"; chmod +x "$work/cursor"
+mkdir -p "$HOME/.grok/skills"
+printf '#!/bin/sh\nexit 0\n' > "$work/grok"; chmod +x "$work/grok"
 touch "$HS_STATE_DIR/watch-active.json"
 reject
 mv "$HS_STATE_DIR/watch-active.json" "$work/stopped"
@@ -87,7 +88,7 @@ test "$("$hs" --version)" = "$TAG"
 cmp "$work/previous" "$HS_INSTALL_DIR"/.hs-install/previous-*
 if grep -q 'Old bundled content' "$original"; then fail 'Registered skill did not refresh'; fi
 cmp "$custom" "$work/custom.md"
-test ! -e "$missing" && test ! -e "$HOME/.cursor/skills/harness-sync" || fail 'Upgrade expanded target scope'
+test ! -e "$missing" && test ! -e "$HOME/.grok/skills/harness-sync" || fail 'Upgrade expanded target scope'
 sh < "$DIST/install.sh"
 cmp "$work/previous" "$HS_INSTALL_DIR"/.hs-install/previous-*
 printf bad >> "$hs"

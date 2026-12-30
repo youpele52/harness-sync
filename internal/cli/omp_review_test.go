@@ -14,9 +14,11 @@ func TestSyncOmpSkippedAgentKeepsItsDeclaredName(t *testing.T) {
 	for _, tc := range []struct{ name, source, file, content string }{
 		{"claude", "claude-code", "agents/other.md", undescribed},
 		{"pi", "pi", "agents/other.md", undescribed},
-		{"cursor", "cursor", "agents/other.md", undescribed},
+		{"grok", "grok", "agents/other.md", undescribed},
 		{"copilot", "copilot", "agents/other.agent.md", undescribed},
-		{"gemini", "gemini", "agents/other.md", "---\nname: reviewer-custom\ndescription: x\nkind: remote\n---\nBody\n"},
+		{"antigravity", "antigravity", "agents/other.md", "---\nname: reviewer-custom\ndescription: x\nkind: remote\n---\nBody\n"},
+		{"antigravity folder", "antigravity", "agents/other/agent.md", undescribed},
+		{"antigravity both", "antigravity", "agents/other/agent.md", undescribed},
 		{"devin", "devin-local", "agents/other/AGENT.md", undescribed},
 		{"devin ambiguous", "devin-local", "agents/other/AGENT.md", undescribed},
 		{"codex incomplete", "codex", "agents/other.toml", "name = 'reviewer-custom'\n"},
@@ -35,6 +37,9 @@ func TestSyncOmpSkippedAgentKeepsItsDeclaredName(t *testing.T) {
 				writeFile(t, filepath.Join(root, "settings.json"), `{"packages":["npm:pi-subagents@0.65.0"]}`)
 			}
 			writeFile(t, filepath.Join(root, tc.file), tc.content)
+			if tc.name == "antigravity both" {
+				writeFile(t, filepath.Join(root, "agents/other.md"), strings.Replace(good, "reviewer", "another", 1))
+			}
 			if tc.name == "devin ambiguous" {
 				writeFile(t, filepath.Join(root, "agents/other/AGENTS.md"), good)
 			}

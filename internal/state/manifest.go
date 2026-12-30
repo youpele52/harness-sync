@@ -76,7 +76,7 @@ func ParseManifest(data []byte) (Manifest, error) {
 	if err := decoder.Decode(&extra); err != io.EOF {
 		return Manifest{}, fmt.Errorf("manifest contains trailing data")
 	}
-	if manifest.ManagedBy != "harness-sync" || manifest.Version != 1 || manifest.Generation == "" || manifest.Generation == "absent" || manifest.LastTransaction == "" || !knownSource(manifest.LastAppliedSource) {
+	if manifest.ManagedBy != "harness-sync" || manifest.Version != 1 || manifest.Generation == "" || manifest.Generation == "absent" || manifest.LastTransaction == "" || !Known(manifest.LastAppliedSource) {
 		return Manifest{}, fmt.Errorf("invalid manifest header")
 	}
 	if len(manifest.LastAppliedRoots) == 0 {
@@ -102,7 +102,7 @@ func ParseManifest(data []byte) (Manifest, error) {
 	seen := map[string]bool{}
 	entries := append([]OwnedEntry{}, manifest.Entries...)
 	for _, record := range manifest.Imports {
-		if !knownSource(record.From) || !knownSource(record.Into) || record.From == record.Into || record.Name == "" || !filepath.IsAbs(record.Root) || filepath.Clean(record.Root) != record.Root || record.Output.Kind != "copy" && record.Output.Kind != "file" {
+		if !Known(record.From) || !Known(record.Into) || record.From == record.Into || record.Name == "" || !filepath.IsAbs(record.Root) || filepath.Clean(record.Root) != record.Root || record.Output.Kind != "copy" && record.Output.Kind != "file" {
 			return Manifest{}, fmt.Errorf("invalid import receipt")
 		}
 		if record.OriginalName != "" && (!portableName.MatchString(record.OriginalName) || record.OriginalName == record.Name) {
@@ -154,13 +154,4 @@ func validHash(value string) bool {
 	}
 	_, err := hex.DecodeString(value)
 	return err == nil
-}
-
-func knownSource(source string) bool {
-	switch source {
-	case "opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp":
-		return true
-	default:
-		return false
-	}
 }

@@ -31,7 +31,7 @@ func TestPiSourceContinuesSkillsWhileAgentRecognitionUnverified(t *testing.T) {
 		}
 	}
 	before := snapshot(t, base)
-	for _, targetName := range []string{"opencode", "cursor"} {
+	for _, targetName := range []string{"opencode", "grok"} {
 		args := []string{"--dry-run", "--source", "pi", "--source-root", source, "--state-dir", stateDir, "--inspect-target", targetName, "--target-root", target, "--report"}
 		var out, stderr bytes.Buffer
 		if code := Run(args, &out, &stderr); code != 0 {
@@ -47,7 +47,7 @@ func TestPiSourceContinuesSkillsWhileAgentRecognitionUnverified(t *testing.T) {
 		}
 	}
 	var out, stderr bytes.Buffer
-	args := []string{"--dry-run", "--source", "pi", "--source-root", source, "--state-dir", stateDir, "--inspect-target", "opencode", "--inspect-target", "cursor", "--target-root-for", "opencode=" + target, "--target-root-for", "cursor=" + otherTarget, "--report"}
+	args := []string{"--dry-run", "--source", "pi", "--source-root", source, "--state-dir", stateDir, "--inspect-target", "opencode", "--inspect-target", "grok", "--target-root-for", "opencode=" + target, "--target-root-for", "grok=" + otherTarget, "--report"}
 	if code := Run(args, &out, &stderr); code != 0 {
 		t.Fatalf("combined exit %d: %s %s", code, &out, &stderr)
 	}

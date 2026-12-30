@@ -133,6 +133,8 @@ func TestSyncOmpOwnershipFollowsTheRenamedFile(t *testing.T) {
 	if err := os.Remove(source); err != nil {
 		t.Fatal(err)
 	}
+	mockLauncher(t, base, "omp") // hs --prune selects it, and the saved source
+	setSource(t, "claude-code")
 	const loads = "omp still loads reviewer-custom until you run hs --prune."
 	if got = runSync(t, 0, args...); !slices.Contains(got.Warnings, loads) || !slices.Contains(got.Stale, custom) {
 		t.Fatalf("%+v", got)

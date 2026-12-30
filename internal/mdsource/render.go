@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
@@ -62,6 +63,9 @@ func RenderNamedTarget(inventory Inventory, o RenderOptions) ([]RenderedAgent, e
 		for name, next := range changed {
 			known[name] = next
 		}
+		for _, name := range o.Hints.Skipped {
+			delete(known, name)
+		}
 		seen := map[string]bool{}
 		for _, name := range wanted {
 			if seen[name] {
@@ -79,6 +83,9 @@ func RenderNamedTarget(inventory Inventory, o RenderOptions) ([]RenderedAgent, e
 	}
 	result := make([]RenderedAgent, 0, len(inventory.AgentDocuments))
 	for _, agent := range inventory.AgentDocuments {
+		if SkillsOnly(o.Target) || slices.Contains(o.Hints.Skipped, agent.Name) {
+			continue
+		}
 		description, ok := agent.Metadata["description"].(string)
 		if !ok || strings.TrimSpace(description) == "" || !ValidName(agent.Name) {
 			return nil, fmt.Errorf("invalid agent identity or description")
@@ -121,7 +128,7 @@ func renderPolicyAgent(agent AgentDocument, name, description string, o RenderOp
 		}
 	}
 	marker := "<!-- harness-sync:managed version=2 target=" + o.Target + " source=" + url.PathEscape(agent.Path) + " -->"
-	content := target.Frontmatter(name, description, policy) + "\n" + marker + "\n\n" + strings.TrimRight(agent.Body, "\r\n") + "\n"
+	content := target.Render(name, description, &policy) + "\n" + marker + "\n\n" + strings.TrimRight(agent.Body, "\r\n") + "\n"
 	return content, append(warnings, policy.AgentWarnings(agent.Name)...)
 }
 

@@ -163,10 +163,12 @@ func canonicalHarness(harness string) string {
 		return "codex"
 	case "pi":
 		return "pi"
-	case "cursor":
-		return "cursor"
-	case "gemini", "gemini-cli":
-		return "gemini"
+	case "grok", "grok-build":
+		return "grok"
+	case "antigravity", "agy":
+		return "antigravity"
+	case "muse", "muse-code":
+		return "muse"
 	case "copilot", "github-copilot", "github-copilot-cli":
 		return "copilot"
 	case "devin", "devin-local":
@@ -188,12 +190,14 @@ func launcherName(harness string) string {
 		return "codex"
 	case "pi":
 		return "pi"
-	case "gemini":
-		return "gemini"
+	case "antigravity":
+		return "agy"
+	case "muse":
+		return "muse"
 	case "copilot":
 		return "copilot"
-	case "cursor":
-		return "cursor-agent"
+	case "grok":
+		return "grok"
 	case "devin-local":
 		return "devin"
 	case "omp":

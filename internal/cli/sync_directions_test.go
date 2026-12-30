@@ -8,7 +8,7 @@ import (
 
 // Real filesystem round trips, not native harness activation tests.
 func TestSyncEverySourceAndDestination(t *testing.T) {
-	harnesses := []string{"opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp"}
+	harnesses := []string{"opencode", "claude-code", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp"}
 	for _, src := range harnesses {
 		t.Run(src, func(t *testing.T) {
 			base := syntheticHome(t)
@@ -51,9 +51,14 @@ func TestSyncEverySourceAndDestination(t *testing.T) {
 					args = append(args, "--target-root-for", dst+"="+filepath.Join(base, "targets", dst))
 				}
 			}
+			// Every item except the agent for Muse Code. Its own agents go nowhere.
+			want := 2*(len(harnesses)-1) - 1
+			if src == "muse" {
+				want = len(harnesses) - 1
+			}
 			before := snapshot(t, source)
 			d := readDiagnostic(t, 0, append([]string{"diff"}, args...)...)
-			if len(d.Operations) != 16 {
+			if len(d.Operations) != want {
 				t.Fatal(d)
 			}
 			validation := append([]string{"validate"}, args[:4]...)
@@ -64,11 +69,11 @@ func TestSyncEverySourceAndDestination(t *testing.T) {
 			}
 			readDiagnostic(t, 0, validation...)
 			preview := runSync(t, 0, append(args, "--dry-run")...)
-			if len(preview.Operations) != 16 {
+			if len(preview.Operations) != want {
 				t.Fatal(preview)
 			}
 			applied := runSync(t, 0, args...)
-			if len(applied.Completed) != 16 {
+			if len(applied.Completed) != want {
 				t.Fatal(applied)
 			}
 			for _, path := range applied.Completed {

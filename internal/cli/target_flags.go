@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"harness-sync/internal/inspection"
+	"harness-sync/internal/state"
 )
 
 type targetSpec = inspection.Target
@@ -13,6 +14,9 @@ type targetNames []string
 func (targets *targetNames) String() string { return "HARNESS" }
 
 func (targets *targetNames) Set(name string) error {
+	if err := state.RetiredError(name); err != nil {
+		return err
+	}
 	if inspection.Renderer(name) == "" {
 		return fmt.Errorf("unknown target %q", name)
 	}

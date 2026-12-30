@@ -27,7 +27,7 @@ func TestSyncDiagnosticsReadOnly(t *testing.T) {
 	home := syntheticHome(t)
 	before := snapshot(t, home)
 	d := readDiagnostic(t, 3, "doctor")
-	if len(d.Harnesses) != 9 || len(d.Issues) == 0 {
+	if len(d.Harnesses) != 10 || len(d.Issues) == 0 {
 		t.Fatal(d)
 	}
 	d = readDiagnostic(t, 0, "validate", "--source", "opencode")
@@ -43,7 +43,7 @@ func TestSyncDiagnosticsReadOnly(t *testing.T) {
 	if len(d.Operations) != 1 || len(d.Details) != 1 || !strings.Contains(d.Details[0].Text, "developer_instructions") {
 		t.Fatal(d)
 	}
-	d = readDiagnostic(t, 3, "diff", "--source", "opencode", "--target", "cursor", "--copy-skills", "--skill", "example", "--exit-code", "--full")
+	d = readDiagnostic(t, 3, "diff", "--source", "opencode", "--target", "grok", "--copy-skills", "--skill", "example", "--exit-code", "--full")
 	if len(d.Details) != 1 || !strings.Contains(d.Details[0].Text, "assets/readme") {
 		t.Fatal(d)
 	}

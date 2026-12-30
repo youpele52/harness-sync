@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"harness-sync/internal/pathcheck"
+	"harness-sync/internal/state"
 )
 
 type rootOverrides map[string]string
@@ -17,9 +18,10 @@ func (roots *rootOverrides) Set(value string) error {
 	if !ok || !filepath.IsAbs(dir) {
 		return fmt.Errorf("expected HARNESS=ABSOLUTE_DIR")
 	}
-	switch name {
-	case "opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp":
-	default:
+	if err := state.RetiredError(name); err != nil {
+		return err
+	}
+	if !state.Active(name) {
 		return fmt.Errorf("unknown harness %q", name)
 	}
 	if name == "devin-local" {

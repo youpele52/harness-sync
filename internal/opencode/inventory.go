@@ -25,6 +25,8 @@ type Inventory struct {
 	Skipped    []SourceIssue `json:"skipped,omitempty"`
 	// InspectFiltered sets these for finding mentions of renamed skills.
 	SkillTexts, AgentTexts map[string]string `json:"-"`
+	// ConfigLimits names top-level fields that limit every agent.
+	ConfigLimits []string `json:"-"`
 }
 
 var validName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)

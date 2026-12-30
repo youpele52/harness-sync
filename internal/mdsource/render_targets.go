@@ -29,9 +29,6 @@ func renderTargetAgent(agent AgentDocument, name, description, source, target st
 	if target == "pi" {
 		warnings = append(warnings, "Pi extension loading and delegation are not verified")
 	}
-	if target == "cursor" {
-		warnings = append(warnings, "Cursor CLI does not load user-scope agents")
-	}
 	marker := "harness-sync:managed version=2 target=" + target + " source=" + url.PathEscape(agent.Path)
 	if target == "codex" {
 		bodyJSON, _ := json.Marshal(body)
@@ -42,7 +39,7 @@ func renderTargetAgent(agent AgentDocument, name, description, source, target st
 
 func SupportedRenderTarget(target string) bool {
 	switch target {
-	case "opencode", "claude", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp":
+	case "opencode", "claude", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp":
 		return true
 	default:
 		return false

@@ -16,16 +16,20 @@ func sourcePolicy(t *PolicyTarget, sourceID string, metadata map[string]any, spa
 		return piPolicy(t, metadata, spawns)
 	case "codex":
 		return codexPolicy(t, metadata)
+	case "grok":
+		return grokPolicy(t, metadata, spawns)
+	case "antigravity":
+		return antigravityPolicy(t, metadata)
 	}
-	return fixedPolicy(t, sourceID, metadata)
+	return fixedPolicy(t, sourceID, metadata, spawns)
 }
 
 // fixedPolicy covers sources whose tool lists have no safe mapping.
-func fixedPolicy(t *PolicyTarget, sourceID string, metadata map[string]any) Policy {
+func fixedPolicy(t *PolicyTarget, sourceID string, metadata map[string]any, spawns spawnNames) Policy {
 	l := newLimiter(t)
 	// These fields are safe only when they allow everything.
 	fields := map[string][]string{
-		"cursor": {"tools"}, "copilot": {"tools", "agents"}, "devin-local": {"allowed-tools", "tools"},
+		"copilot": {"tools", "agents"}, "devin-local": {"allowed-tools", "tools"},
 	}[sourceID]
 	if fields == nil {
 		fields = []string{"tools"}
@@ -34,22 +38,13 @@ func fixedPolicy(t *PolicyTarget, sourceID string, metadata map[string]any) Poli
 	for _, field := range fields {
 		if value, exists := metadata[field]; exists {
 			l.Translated = append(l.Translated, field)
-			if sourceID != "gemini" && sourceID != "copilot" || !allowsEverything(value) {
+			if sourceID != "copilot" || !allowsEverything(value) {
 				unmapped = append(unmapped, field)
 			}
 		}
 	}
 	serverFields := []string{}
 	switch sourceID {
-	case "cursor":
-		if value, exists := metadata["readonly"]; exists {
-			l.Translated = append(l.Translated, "readonly")
-			if value == true {
-				l.limit("`readonly` allows only reading", true, beyondReading...)
-			} else if value != false {
-				unmapped = append(unmapped, "readonly")
-			}
-		}
 	case "devin-local":
 		if value, exists := metadata["max-nesting"]; exists {
 			l.Translated = append(l.Translated, "max-nesting")
@@ -64,17 +59,20 @@ func fixedPolicy(t *PolicyTarget, sourceID string, metadata map[string]any) Poli
 		if metadata["github"] != nil {
 			l.limit("`github` limits cannot be enforced in "+t.Name, true)
 		}
-		// Copilot matchers use other tool names, so any hook may cover any tool.
-		events, ok := metadata["hooks"].(map[string]any)
-		guarded := !ok && metadata["hooks"] != nil
-		for event := range events {
-			guarded = guarded || strings.EqualFold(event, "PreToolUse") && len(hookMatchers(events, event)) > 0
+		l.guardAnyHook(metadata["hooks"])
+	case "omp":
+		if value, exists := metadata["mcp"]; exists {
+			l.Translated = append(l.Translated, "mcp")
+			if value != nil {
+				l.limit("`mcp` limits MCP servers", true)
+			}
 		}
-		if guarded {
-			l.limit("`hooks` before tool use do not run in "+t.Name, true, policyTools...)
+		if value, exists := metadata["spawns"]; exists {
+			l.Translated = append(l.Translated, "spawns")
+			if !l.ompSpawns(value, spawns) {
+				unmapped = append(unmapped, "spawns")
+			}
 		}
-	case "gemini":
-		serverFields = []string{"mcp_servers", "mcpServers"}
 	}
 	for _, field := range serverFields {
 		limited := limitsServers(metadata[field], func(server map[string]any) bool {
@@ -93,6 +91,25 @@ func fixedPolicy(t *PolicyTarget, sourceID string, metadata map[string]any) Poli
 		return closedPolicy(t, unmapped...)
 	}
 	return l.finish()
+}
+
+// ompSpawns reports false for a value it cannot interpret. omp reads an empty
+// list as no limit, but an author who wrote one more likely meant none.
+func (l *limiter) ompSpawns(value any, spawns spawnNames) bool {
+	if value == "*" {
+		return true
+	}
+	names, ok := toolNames(value)
+	if !ok {
+		return false
+	}
+	// Without this, a list with no usable names would leave every tool.
+	l.Restricted = true
+	l.limitSpawns(names, spawns)
+	if len(l.Spawns) == 0 {
+		l.Reduce("`spawns` names no agent that can be started, so the agent has no `task` there")
+	}
+	return true
 }
 
 func allowsEverything(value any) bool {

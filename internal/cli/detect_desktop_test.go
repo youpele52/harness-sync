@@ -11,9 +11,9 @@ import (
 )
 
 const sampleBundle = `<?xml version="1.0"?><plist version="1.0"><dict>
- <key>CFBundleIdentifier</key><string>fixture.cursor</string>
+ <key>CFBundleIdentifier</key><string>fixture.opencode</string>
  <key>Nested</key><dict><key>CFBundleIdentifier</key><string>ignore</string></dict>
- <key>CFBundleExecutable</key><string>Cursor</string>
+ <key>CFBundleExecutable</key><string>OpenCode</string>
  <key>CFBundleShortVersionString</key><string>1.0</string>
 </dict></plist>`
 
@@ -26,9 +26,9 @@ func TestPassiveDesktopCandidates(t *testing.T) {
 	dir := filepath.Join(base, "apps")
 	marker := filepath.Join(base, "launched")
 	samples := map[string]struct{ path, data string }{
-		"darwin":  {"Cursor.app/Contents/Info.plist", sampleBundle},
-		"linux":   {"cursor.desktop", "[Desktop Entry]\nType=Application\nName=Cursor\nExec=touch " + marker + "\n"},
-		"windows": {"Cursor/Cursor.exe", "MZfixture"},
+		"darwin":  {"OpenCode.app/Contents/Info.plist", sampleBundle},
+		"linux":   {"opencode.desktop", "[Desktop Entry]\nType=Application\nName=OpenCode\nExec=touch " + marker + "\n"},
+		"windows": {"OpenCode/OpenCode.exe", "MZfixture"},
 	}
 	for platform, sample := range samples {
 		path := filepath.Join(dir, sample.path)
@@ -38,7 +38,7 @@ func TestPassiveDesktopCandidates(t *testing.T) {
 		if err := os.WriteFile(path, []byte(sample.data), 0600); err != nil {
 			t.Fatal(err)
 		}
-		d := detection{Name: "cursor"}
+		d := detection{Name: "opencode"}
 		found, unknown := desktopEvidence(&d, platform, []string{dir})
 		if !found || unknown || len(d.Evidence) != 1 || !strings.Contains(d.Evidence[0], "unverified") {
 			t.Fatal(d)
@@ -55,7 +55,7 @@ func TestPassiveDesktopCandidates(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &r); err != nil {
 		t.Fatal(err)
 	}
-	item := r.Harnesses[4]
+	item := r.Harnesses[0]
 	if item.DiscoveryStatus != "unverified" || item.Capabilities[0].Status != "not_checked" || item.InstallationVerification.Status != "not_checked" {
 		t.Fatal(item)
 	}
@@ -65,7 +65,7 @@ func TestPassiveDesktopCandidates(t *testing.T) {
 }
 
 func TestDesktopMetadataAmbiguity(t *testing.T) {
-	for _, raw := range []string{"bplist00", strings.Replace(sampleBundle, "Cursor", "Windsurf", 1), strings.Replace(sampleBundle, "Nested", "CFBundleIdentifier", 1), strings.Replace(sampleBundle, "1.0</string>", "</string>", 1)} {
+	for _, raw := range []string{"bplist00", strings.Replace(sampleBundle, "OpenCode", "Windsurf", 1), strings.Replace(sampleBundle, "Nested", "CFBundleIdentifier", 1), strings.Replace(sampleBundle, "1.0</string>", "</string>", 1)} {
 		if _, err := bundleMetadata([]byte(raw)); err == nil {
 			t.Fatal("accepted ambiguous bundle", raw)
 		}

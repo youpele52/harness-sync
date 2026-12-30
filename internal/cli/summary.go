@@ -12,13 +12,21 @@ import (
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/mdsource"
 	"harness-sync/internal/plan"
+	"harness-sync/internal/state"
 	"harness-sync/internal/syncer"
 )
 
 func (o *output) changes(r syncer.Report, verbose bool) {
 	type totals struct{ create, update, migrate, remove, conflict int }
 	counts := map[string]*totals{}
-	for _, id := range r.Targets {
+	ids := slices.Clone(r.Targets)
+	for _, op := range r.Operations {
+		if state.Retired(op.Target) && !slices.Contains(ids, op.Target) {
+			ids = append(ids, op.Target)
+		}
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
 		counts[id] = &totals{}
 	}
 	for _, op := range r.Operations {
@@ -48,7 +56,7 @@ func (o *output) changes(r syncer.Report, verbose bool) {
 			title = "Proposed changes"
 		}
 		o.section(title)
-		for _, id := range r.Targets {
+		for _, id := range ids {
 			c := counts[id]
 			var parts []string
 			for _, v := range []struct {
@@ -132,26 +140,44 @@ func (o *output) conflicts(items []plan.IntentConflict, verbose bool) {
 
 // Collapse only known repetitive diagnostics. Preserve unfamiliar warnings,
 // especially conflicts, bootstrap results, skipped inputs and exclusions.
-func (o *output) notes(warnings []string, verbose bool) {
+func (o *output) notes(warnings []string, verbose bool, more ...string) {
 	var notes []string
-	seen := map[string]bool{}
+	seen, commands := map[string]bool{}, map[int]string{}
 	stale, skipped, translations := 0, 0, 0
-	reduced := map[string][]string{}
+	unsynced := map[string][]string{}
+	reduced, unenforced := map[string][]string{}, map[string][]string{}
 	for _, w := range warnings {
+		w, command, _ := strings.Cut(w, syncer.CleanUp)
+		if command != "" {
+			// A command has to stay whole, so it is neither wrapped nor shortened.
+			w += strings.TrimRight(syncer.CleanUp, " ")
+		}
 		if !verbose {
 			id, msg, _ := strings.Cut(w, ": ")
 			if agent, detail, ok := strings.Cut(strings.TrimPrefix(msg, "agent "), ": "); ok && mdsource.PolicyTargetFor(inspection.Renderer(id)) != nil {
+				target := mdsource.PolicyTargetFor(inspection.Renderer(id))
 				if strings.HasPrefix(detail, mdsource.AccessReduced) {
 					if !slices.Contains(reduced[id], agent) {
 						reduced[id] = append(reduced[id], agent)
 					}
 					continue
 				}
-				if detail == mdsource.PolicyTargetFor(inspection.Renderer(id)).PromptsWarning() {
+				if target.LimitWarning != "" && detail == target.LimitWarning {
+					if !slices.Contains(unenforced[id], agent) {
+						unenforced[id] = append(unenforced[id], agent)
+					}
+					continue
+				}
+				if detail == target.PromptsWarning() {
 					translations++
 					continue
 				}
 				w = id + ": " + detail
+			}
+			if agent, ending, ok := unsyncedAgent(msg); ok {
+				group := id + ": agents" + strings.Replace(ending, " is", "", 1)
+				unsynced[group] = append(unsynced[group], agent)
+				continue
 			}
 			switch {
 			case strings.HasPrefix(w, "Python stale: "):
@@ -170,8 +196,6 @@ func (o *output) notes(warnings []string, verbose bool) {
 				w = "omp: its settings can hide synced items."
 			case strings.HasSuffix(w, mdsource.OmpURLWarning):
 				w = mdsource.OmpURLWarning
-			case strings.HasPrefix(w, "Cursor CLI ignores") || strings.HasPrefix(w, "cursor: Cursor CLI does not load"):
-				w = "Cursor: user agents work in the editor, not the CLI."
 			case strings.HasPrefix(w, "extension referenced in user settings;") || w == "pi: Pi extension loading and delegation are not verified":
 				w = "Pi: extension loading and delegation are unverified."
 			case strings.HasPrefix(w, "Pi already discovers the entire source"):
@@ -179,14 +203,15 @@ func (o *output) notes(warnings []string, verbose bool) {
 			case strings.HasPrefix(w, "excluded "):
 				w = "Excluded: " + strings.TrimPrefix(w, "excluded ")
 			}
-			if seen[w] {
+			if seen[w+command] {
 				continue
 			}
-			seen[w] = true
+			seen[w+command] = true
 			if o.home != "" {
 				w = strings.ReplaceAll(w, o.home+string(os.PathSeparator), "~/")
 			}
 		}
+		commands[len(notes)] = command
 		notes = append(notes, w)
 	}
 	if stale > 0 {
@@ -196,17 +221,77 @@ func (o *output) notes(warnings []string, verbose bool) {
 		notes = append(notes, countLabel(skipped, "original item")+" preserved at the source.")
 	}
 	for _, id := range slices.Sorted(maps.Keys(reduced)) {
-		agents := slices.Sorted(slices.Values(reduced[id]))
-		text := id + ": access reduced for " + strings.Join(agents[:min(len(agents), 4)], ", ")
-		if more := len(agents) - 4; more > 0 {
-			text += " and " + countLabel(more, "more agent")
-		}
-		notes = append(notes, text+". See --verbose.")
+		notes = append(notes, id+": access reduced for "+agentList(reduced[id])+". See --verbose.")
 	}
+	for _, id := range slices.Sorted(maps.Keys(unenforced)) {
+		notes = append(notes, id+": "+mdsource.PolicyTargetFor(inspection.Renderer(id)).LimitSummary+agentList(unenforced[id])+". See --verbose.")
+	}
+	for _, group := range slices.Sorted(maps.Keys(unsynced)) {
+		notes = append(notes, group+": "+agentList(unsynced[group])+". See --verbose.")
+	}
+	notes = append(notes, more...)
 	if translations > 0 {
 		notes = append(notes, "Agent permissions and behavior may differ. See --verbose.")
 	}
-	o.list("Notes", notes, len(notes))
+	for i, note := range notes {
+		if i == 0 {
+			o.section("Notes")
+		}
+		o.line("  %s", note)
+		if command := commands[i]; command != "" {
+			o.WriteString("    " + command + "\n")
+		}
+	}
+}
+
+// unsyncedAgent reads a warning that names one agent as left out.
+func unsyncedAgent(text string) (agent, ending string, ok bool) {
+	for _, ending := range []string{syncer.NotSyncedThere, syncer.NotSyncedFromThere, syncer.NotImportedThere, syncer.NotImportedFrom} {
+		if name, ok := strings.CutSuffix(strings.TrimPrefix(text, "agent "), ending); ok && strings.HasPrefix(text, "agent `") {
+			return name, ending, true
+		}
+	}
+	return "", "", false
+}
+
+func agentList(names []string) string {
+	names = slices.Sorted(slices.Values(names))
+	text := strings.Join(names[:min(len(names), 4)], ", ")
+	if more := len(names) - 4; more > 0 {
+		text += " and " + countLabel(more, "more agent")
+	}
+	return text
+}
+
+// lostLimits names the limits that an import left out, because the user is the
+// only one who can add them to the new originals.
+func lostLimits(r syncer.Report, verbose bool) []string {
+	if verbose || !strings.HasPrefix(r.Mode, "import") {
+		return nil
+	}
+	var notes []string
+	lost := map[string][]string{}
+	for _, warning := range r.Warnings {
+		id, text, _ := strings.Cut(warning, ": ")
+		var field string
+		if _, err := fmt.Sscanf(text, "source field %q", &field); err == nil && displayNames[id] != "" && mdsource.LimitField(field) {
+			field = "`" + field + "`"
+			if strings.Contains(text, mdsource.TopLevel) {
+				field += " " + mdsource.TopLevel
+			}
+			lost[id] = append(lost[id], field)
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(lost)) {
+		fields := strings.Join(slices.Compact(slices.Sorted(slices.Values(lost[id]))), ", ")
+		text := "Limits not carried over to " + harnessName(id) + ": " + fields + "."
+		if mdsource.PolicyTargetFor(inspection.Renderer(id)) != nil {
+			// Access was removed there instead, so nothing got wider.
+			text = "Some limits may work differently in " + harnessName(id) + ", and access may be reduced: " + fields + "."
+		}
+		notes = append(notes, text+" Check the imported agents before you use them.")
+	}
+	return notes
 }
 
 func printSummary(out io.Writer, r syncer.Report, verbose bool) error {
@@ -248,11 +333,22 @@ func printSummary(out io.Writer, r syncer.Report, verbose bool) error {
 		}
 		o.list("Stale at preflight", paths, limit)
 	}
+	if len(r.Kept) > 0 {
+		paths := make([]string, len(r.Kept))
+		for i, p := range r.Kept {
+			paths[i] = o.path(p)
+		}
+		limit := len(paths)
+		if !verbose {
+			limit = min(limit, 4)
+		}
+		o.list("Kept", paths, limit)
+	}
 	if r.Backup != "" {
 		o.section("Backup")
 		o.line("  %s", o.path(r.Backup))
 	}
-	o.notes(r.Warnings, verbose)
+	o.notes(r.Warnings, verbose, lostLimits(r, verbose)...)
 	if r.Mode == "import" && r.Status == "synced" {
 		o.line("Run hs again to distribute imported items.")
 	}

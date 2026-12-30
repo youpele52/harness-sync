@@ -21,12 +21,16 @@ func InspectFiltered(harness, root string, skip mdsource.SkipManaged) (Inventory
 	options := mdsource.Options{IncludeAgents: true, Skip: skip}
 	var warning string
 	switch harness {
-	case "cursor":
-		warning = "Cursor home agents are an editor surface; Cursor CLI does not load them, and editor recognition is not verified"
-	case "gemini":
+	case "grok":
+		warning = "Grok native recognition and skills or agents from its other folders are not verified"
+	case "antigravity":
 		options.RequireAgentName = true
-		options.RejectNonlocalAgent = true
-		warning = "Gemini agent feature enablement and native recognition are not verified"
+		options.AgentFolders = true
+		options.RejectNonlocalAgent = true // older Gemini CLI files
+		warning = "Antigravity native recognition and definitions in its other folders are not verified"
+	case "muse":
+		options.IncludeAgents, options.UnsyncedAgents = false, mdsource.AgentsNotSynced(harness)
+		warning = "Muse Code native recognition and skills from its other folders are not verified"
 	case "copilot":
 		options.CopilotAgentSuffix = true
 		warning = "standalone Copilot CLI identity, native recognition and nested agent profiles are not verified"

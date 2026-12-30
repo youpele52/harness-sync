@@ -15,7 +15,7 @@ import (
 
 func TestForeignPiViewBlocksEveryCombinedTarget(t *testing.T) {
 	base := t.TempDir()
-	source, stateDir, piRoot, cursor := filepath.Join(base, "source"), filepath.Join(base, "state"), filepath.Join(base, "pi"), filepath.Join(base, "cursor")
+	source, stateDir, piRoot, cursor := filepath.Join(base, "source"), filepath.Join(base, "state"), filepath.Join(base, "pi"), filepath.Join(base, "grok")
 	for _, dir := range []string{filepath.Join(source, "skills", "portable"), filepath.Join(source, "skills", "browser"), filepath.Join(source, "agents"), plan.PiFilteredViewPath(stateDir, piRoot), piRoot, cursor} {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			t.Fatal(err)
@@ -32,7 +32,7 @@ func TestForeignPiViewBlocksEveryCombinedTarget(t *testing.T) {
 		}
 	}
 	before := snapshot(t, base)
-	args := []string{"--dry-run", "--source-root", source, "--state-dir", stateDir, "--inspect-target", "pi", "--inspect-target", "cursor", "--target-root-for", "pi=" + piRoot, "--target-root-for", "cursor=" + cursor, "--report"}
+	args := []string{"--dry-run", "--source-root", source, "--state-dir", stateDir, "--inspect-target", "pi", "--inspect-target", "grok", "--target-root-for", "pi=" + piRoot, "--target-root-for", "grok=" + cursor, "--report"}
 	var out, stderr bytes.Buffer
 	if code := Run(args, &out, &stderr); code != 3 {
 		t.Fatalf("exit %d: %s %s", code, &out, &stderr)

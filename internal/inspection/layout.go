@@ -23,7 +23,6 @@ func targetLayout(spec Target) (layout, error) {
 	root := filepath.Clean(spec.Root)
 	l := layout{roots: []string{root}, skills: filepath.Join(root, "skills"), agents: filepath.Join(root, "agents"), suffix: ".md"}
 	l.warnings = []string{spec.Name + " native recognition and compatibility roots are not verified"}
-	agentScope := "user"
 	switch spec.Name {
 	case "codex":
 		l.skills = spec.SkillsRoot
@@ -37,18 +36,17 @@ func targetLayout(spec Target) (layout, error) {
 		l.skills = filepath.Clean(l.skills)
 		l.suffix = ".toml"
 		l.roots = []string{l.skills, l.agents}
-	case "copilot", "cursor":
+	case "copilot":
 		l.warnings = append(l.warnings, "compatible shared skill and agent roots are not inspected for duplicates or precedence")
-		if spec.Name == "copilot" {
-			l.suffix = ".agent.md"
-		} else {
-			agentScope = "editor user; CLI home agents are unsupported"
-			l.warnings = append(l.warnings, "Cursor CLI does not load user-scope agents; editor recognition is not verified")
-		}
+		l.suffix = ".agent.md"
+	case "grok":
+		l.warnings = append(l.warnings, "Grok also reads other harnesses' skills and agents; their precedence is not checked")
 	case "opencode":
 		l.warnings = append(l.warnings, "OpenCode native recognition and source promotion have not been verified")
-	case "gemini":
-		l.warnings = append(l.warnings, "Gemini agent feature enablement and shared .agents/skills precedence are not checked")
+	case "antigravity":
+		l.warnings = append(l.warnings, "Antigravity also reads ~/.gemini and shared skill folders; their precedence is not checked")
+	case "muse":
+		l.warnings = append(l.warnings, "Muse Code agents are not synced yet", "Muse Code also reads shared skill folders; their precedence is not checked")
 	case "devin-local":
 		if err := pathcheck.RejectLegacyDevinRoot(root); err != nil {
 			return layout{}, err
@@ -59,7 +57,7 @@ func targetLayout(spec Target) (layout, error) {
 	}
 	l.capabilities = []plan.TargetCapability{
 		{Target: spec.Name, Artifact: "skills", Status: "not_checked", Scope: "user", Evidence: "native skill recognition not checked"},
-		{Target: spec.Name, Artifact: "agents", Status: "not_checked", Scope: agentScope, Evidence: "native agent recognition and effective permissions not checked"},
+		{Target: spec.Name, Artifact: "agents", Status: "not_checked", Scope: "user", Evidence: "native agent recognition and effective permissions not checked"},
 	}
 	return l, nil
 }

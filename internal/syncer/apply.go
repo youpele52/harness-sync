@@ -39,7 +39,7 @@ func Run(o Options) Report {
 		}
 	}
 	if err := run(o, &r); err != nil {
-		r.FailureCode = assistCause(err)
+		r.FailureCode, r.Failure = assistCause(err), err
 		r.Errors = append(r.Errors, err.Error())
 		if r.Exit == 0 {
 			r.Exit = 3
@@ -80,7 +80,7 @@ func run(o Options, r *Report) error {
 	}
 	if o.Input.Status || o.DryRun || !changed {
 		r.Status = "clean"
-		if len(r.Stale) > 0 {
+		if len(r.Stale) > 0 || o.Input.Prune && len(r.Kept) > 0 {
 			r.Status = "stale"
 		}
 		if changed {

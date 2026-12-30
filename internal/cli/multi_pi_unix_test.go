@@ -13,7 +13,7 @@ import (
 
 func TestMultiTargetPiSkipAndConflictAreGlobal(t *testing.T) {
 	base := t.TempDir()
-	source, cursor, piRoot, stateDir := filepath.Join(base, "source"), filepath.Join(base, "cursor"), filepath.Join(base, "pi"), filepath.Join(base, "state")
+	source, cursor, piRoot, stateDir := filepath.Join(base, "source"), filepath.Join(base, "grok"), filepath.Join(base, "pi"), filepath.Join(base, "state")
 	for _, dir := range []string{filepath.Join(source, "skills", "example"), filepath.Join(source, "agents"), cursor, piRoot} {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			t.Fatal(err)
@@ -30,7 +30,7 @@ func TestMultiTargetPiSkipAndConflictAreGlobal(t *testing.T) {
 		}
 	}
 	before := snapshot(t, base)
-	args := []string{"--dry-run", "--source-root", source, "--state-dir", stateDir, "--inspect-target", "pi", "--inspect-target", "cursor", "--target-root-for", "pi=" + piRoot, "--target-root-for", "cursor=" + cursor, "--report"}
+	args := []string{"--dry-run", "--source-root", source, "--state-dir", stateDir, "--inspect-target", "pi", "--inspect-target", "grok", "--target-root-for", "pi=" + piRoot, "--target-root-for", "grok=" + cursor, "--report"}
 	for _, prepare := range []bool{false, true} {
 		invocation := append([]string{}, args...)
 		if prepare {

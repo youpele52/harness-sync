@@ -17,7 +17,7 @@ func syncPythonHome(t *testing.T) (string, string) {
 	for env, rel := range map[string]string{"HOME": ".", "XDG_CONFIG_HOME": ".config", "CLAUDE_CONFIG_DIR": ".claude", "CODEX_HOME": ".codex", "PI_CODING_AGENT_DIR": ".pi/agent"} {
 		t.Setenv(env, filepath.Join(home, rel))
 	}
-	for _, name := range []string{"OMP_PROFILE", "PI_PROFILE", "PI_CONFIG_DIR"} {
+	for _, name := range []string{"OMP_PROFILE", "PI_PROFILE", "PI_CONFIG_DIR", "GROK_HOME", "GEMINI_CLI_HOME"} {
 		t.Setenv(name, "")
 	}
 	return source, home
@@ -60,7 +60,7 @@ func TestSyncMatchingPythonInstallIsReadOnlyWithoutMigrationFlag(t *testing.T) {
 
 func TestSyncMatchingPythonInstallAndPartialNewTarget(t *testing.T) {
 	source, home := syncPythonHome(t)
-	args := []string{"--source", "opencode", "--source-root", source, "--target", "claude-code", "--target", "cursor"}
+	args := []string{"--source", "opencode", "--source-root", source, "--target", "claude-code", "--target", "grok"}
 	agentLink := filepath.Join(home, ".claude/agents/example-agent.md")
 	skillLink := filepath.Join(home, ".claude/skills/example")
 	agentBefore, err := os.Readlink(agentLink)
@@ -82,7 +82,7 @@ func TestSyncMatchingPythonInstallAndPartialNewTarget(t *testing.T) {
 	if current, err := os.Readlink(skillLink); err != nil || current != skillBefore {
 		t.Fatalf("matching Python skill link changed: %q, %v", current, err)
 	}
-	for _, path := range []string{filepath.Join(home, ".cursor/agents/example-agent.md"), filepath.Join(home, ".cursor/skills/example")} {
+	for _, path := range []string{filepath.Join(home, ".grok/agents/example-agent.md"), filepath.Join(home, ".grok/skills/example")} {
 		if _, err := os.Lstat(path); err != nil {
 			t.Fatalf("new target output missing at %s: %v", path, err)
 		}

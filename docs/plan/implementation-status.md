@@ -1,5 +1,24 @@
 # Practical sync status
 
+## Muse Code skills — December 30, 2026
+
+- `muse` is a source and target for skills only. The filesystem fixtures now cover all 90 directed pairs across ten harnesses, including omp. They do not run the applications.
+- Muse Code agents are not synced yet. Muse Code ignores an invalid agent without saying so, and no command lists the ones it loaded. This waits for a live check that is not approved yet.
+- Focused tests cover skipped agents in both directions, a refused `--prune`, agents kept after a source switch, imports, watch, roots, detection and shared folders. They ran on macOS. Linux and Windows builds were cross-vetted, not run.
+- Muse Code 1.5.5 on macOS listed the renamed skills beside its own 28 with `skills list --json` in a temporary home. This shows recognition only. No session was run.
+
+## Antigravity in, Gemini CLI out — December 30, 2026
+
+- `antigravity` is a source and target. Gemini CLI is retired in the same way as Cursor. The filesystem fixtures still cover all 72 directed pairs across nine harnesses, including omp. They do not run the applications.
+- Focused tests cover renamed items, access translation, both agent file layouts, old Gemini CLI state and files, and cleanup that leaves the rest of `~/.gemini` alone. They ran on macOS. Linux and Windows builds were cross-vetted, not run.
+- Antigravity 1.6.5 on macOS listed the generated agents with `agy agents` in a temporary home. This shows recognition only, and skills cannot be listed that way. No session was run, so tool and delegation limits are unverified. The evidence for the MCP limit is one user's report.
+
+## Grok Build in, Cursor out — December 30, 2026
+
+- `grok` is a source and target. Cursor is retired: old state loads, new choices are refused, and `--prune` without `--target` cleans the files `hs` left in `~/.cursor`. The filesystem fixtures cover all 72 directed pairs across nine harnesses, including omp. They do not run the applications.
+- Focused tests cover renamed agents and skills, access translation, old Cursor state and files, cleanup, rollback and the launcher links. They ran on macOS. Linux and Windows builds were cross-vetted, not run.
+- Grok Build 2.0.25 on macOS listed the generated agents and skills with `grok inspect --json` in a temporary home. This shows recognition only. No session was run, so tool limits, delegation limits and `capabilityMode` are unverified. Recognition on Linux and Windows is also unverified. See the [plan](2026-12-30-harness-lineup-plan.md).
+
 ## Oh My Pi — December 30, 2026
 
 - `omp` is a source and target. The filesystem fixtures now exercise all 72 directed pairs across nine harnesses. They do not run the applications.

@@ -6,8 +6,10 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 
 	"harness-sync/internal/inspection"
+	"harness-sync/internal/mdsource"
 	"harness-sync/internal/pi"
 	"harness-sync/internal/prompt"
 	"harness-sync/internal/state"
@@ -18,8 +20,16 @@ func (f syncFlags) importItems(dir string, pref state.Preference, r syncer.Repor
 	if f.source != "" || f.status || f.migrate || f.bootstrap || f.prune || f.switchSource || len(f.targets) > 0 || len(f.named) > 0 || f.targetRoot != "" || f.skillRoot != "" {
 		return r, fmt.Errorf("--import-from only accepts an independent source and the saved default; no sync, prune or switch options")
 	}
+	for _, name := range []string{f.importFrom, pref.Source} {
+		if err := state.RetiredError(name); err != nil {
+			return r, err
+		}
+	}
 	if pref.Source == "" || pref.Source == f.importFrom {
-		return r, fmt.Errorf("import needs a different saved default; use hs source set")
+		if pref.Source == "" {
+			return r, errSameDefault
+		}
+		return r, importHint(errSameDefault, dir, f.root)
 	}
 	if _, err := state.NewPreference(f.importFrom); err != nil {
 		return r, err
@@ -58,7 +68,18 @@ func (f syncFlags) importItems(dir string, pref state.Preference, r syncer.Repor
 			return input, 0, fmt.Errorf("ownership changed; retry import")
 		}
 		skipped := 0
-		err = inspectSelected(&preview{}, f.importFrom, inventoryOptions{SyncInput: &input, StateRoot: dir, Root: f.root, Skip: independent(m, &skipped, true, nil), PreparePi: prepare, Targets: []inspection.Target{{Name: pref.Source, Root: root}}})
+		var source preview
+		err = inspectSelected(&source, f.importFrom, inventoryOptions{SyncInput: &input, StateRoot: dir, Root: f.root, Skip: independent(m, &skipped, true, nil), PreparePi: prepare, Targets: []inspection.Target{{Name: pref.Source, Root: root}}})
+		if source.Canonical != nil && mdsource.PolicyTargetFor(inspection.Renderer(pref.Source)) == nil {
+			// Older harnesses get no limits, so also name those set for every agent.
+			for _, render := range input.Rendered {
+				for i := range render.Agents {
+					for _, field := range source.Canonical.ConfigLimits {
+						render.Agents[i].Warnings = append(render.Agents[i].Warnings, fmt.Sprintf("source field %q %s is not translated", field, mdsource.TopLevel))
+					}
+				}
+			}
+		}
 		return input, skipped, err
 	}
 	input, skipped, err := collect()
@@ -68,7 +89,14 @@ func (f syncFlags) importItems(dir string, pref state.Preference, r syncer.Repor
 	if !prepare && len(input.Portability.Shared) == 0 {
 		return r, fmt.Errorf("configure pi-subagents before importing agents into Pi")
 	}
-	if len(input.Agents)+len(input.Portability.Shared) == 0 {
+	agents := len(input.Agents)
+	if mdsource.SkillsOnly(pref.Source) {
+		agents = 0
+	}
+	if agents+len(input.Portability.Shared) == 0 {
+		if err := onlyUnsynced(pref.Source, input); err != nil {
+			return r, err
+		}
 		return r, fmt.Errorf("no independent portable definitions to import from %s", f.importFrom)
 	}
 	// Detect native names even when the file path differs (including inline profiles).
@@ -115,7 +143,7 @@ func (f syncFlags) importItems(dir string, pref state.Preference, r syncer.Repor
 			if len(report.Operations) == 0 {
 				return nil
 			}
-			err := f.confirm(report, false, len(input.Portability.Shared), len(input.Agents))
+			err := f.confirm(report, false, len(input.Portability.Shared), agents)
 			if errors.Is(err, prompt.ErrCanceled) {
 				return syncer.ErrCanceled
 			}
@@ -123,8 +151,24 @@ func (f syncFlags) importItems(dir string, pref state.Preference, r syncer.Repor
 		}
 	}
 	r = syncer.Run(opts)
+	var hinted hintedError
+	if errors.As(importHint(r.Failure, dir, f.root), &hinted) {
+		r.Errors = append(r.Errors, hinted.hint)
+	}
 	if skipped > 0 {
 		r.Warnings = append(r.Warnings, fmt.Sprintf("Skipped %d managed or linked definitions", skipped))
 	}
 	return r, nil
+}
+
+// onlyUnsynced explains an import that has agents and nothing else.
+func onlyUnsynced(into string, input inspection.Request) error {
+	reason, names := mdsource.AgentsNotSynced(into), slices.Clone(input.Agents)
+	for _, agent := range input.Unsynced {
+		reason, names = agent.Reason, append(names, agent.Names...)
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%s has no skills to import, only agents (%s). %s", harnessName(input.Source), strings.Join(names, ", "), reason)
 }

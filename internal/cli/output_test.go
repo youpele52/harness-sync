@@ -28,7 +28,7 @@ func TestSyncOutputDetectionFitsNarrowAndWideTerminals(t *testing.T) {
 	r := detectionReport{Harnesses: []detection{
 		{Name: "claude-code", AutoTarget: true, State: "unverified", Root: filepath.Join(home, ".claude"), CheckedScope: []string{"sensitive-detail"}},
 		{Name: "copilot", State: "unknown", Root: filepath.Join(home, strings.Repeat("long", 48))},
-		{Name: "devin-local", State: "unverified"}, {Name: "gemini", State: "not_found_in_checked_locations"},
+		{Name: "devin-local", State: "unverified"}, {Name: "antigravity", State: "not_found_in_checked_locations"},
 	}}
 	for _, width := range []int{32, 40, 64, 80, 100} {
 		t.Setenv("COLUMNS", fmt.Sprint(width))
@@ -88,7 +88,7 @@ func TestSyncOutputGroupsWarningsConflictsAndShowsRemovals(t *testing.T) {
 
 func TestSyncOutputJSONUnaffectedByVerbose(t *testing.T) {
 	syntheticHome(t)
-	for _, args := range [][]string{{"detect", "--json"}, {"inventory", "--report", "--source", "opencode"}, {"--dry-run", "--source", "opencode", "--target", "cursor", "--json"}} {
+	for _, args := range [][]string{{"detect", "--json"}, {"inventory", "--report", "--source", "opencode"}, {"--dry-run", "--source", "opencode", "--target", "grok", "--json"}} {
 		var a, b, stderr bytes.Buffer
 		if Main(args, &a, &stderr) != 0 || Main(append(args, "--verbose"), &b, &stderr) != 0 || !json.Valid(a.Bytes()) || a.String() != b.String() {
 			t.Fatal(args, stderr.String())

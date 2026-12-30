@@ -205,20 +205,43 @@ func assistPreference(dir, attempt string) (syncer.AssistSettings, string, error
 	if err != nil {
 		return settings, "", err
 	}
-	if settings.Harness != "" {
+	if settings.Harness != "" && !state.Retired(settings.Harness) {
 		return settings, settings.Harness, nil
 	}
 	pref, err := state.ReadPreference(dir)
 	if err != nil {
 		return settings, "", err
 	}
-	if pref.Source != "" {
+	if pref.Source != "" && !state.Retired(pref.Source) {
 		return settings, pref.Source, nil
 	}
 	if displayNames[attempt] != "" {
 		return settings, attempt, nil
 	}
 	return settings, "", nil
+}
+
+// retiredAssistNote explains why a saved assistance harness is not used.
+func retiredAssistNote(saved, used string) string {
+	if !state.Retired(saved) {
+		return ""
+	}
+	if used == "" {
+		used = "no harness"
+	} else {
+		used = harnessName(used)
+	}
+	return fmt.Sprintf("%s Assistance uses %s for now; hs harness reset clears the old choice.", state.RetiredError(saved), used)
+}
+
+func noteRetiredAssist(out io.Writer, saved, used string) error {
+	note := retiredAssistNote(saved, used)
+	if note == "" {
+		return nil
+	}
+	o := newOutput(out)
+	o.line("%s", note)
+	return o.flush(out)
 }
 
 func (a *assistance) offer(out io.Writer, ui prompt.UI, explicit, attempt string) {
@@ -251,6 +274,7 @@ func (a *assistance) offer(out io.Writer, ui prompt.UI, explicit, attempt string
 		_ = displayAssist(out, a.text(true))
 		return
 	}
+	_ = noteRetiredAssist(out, settings.Harness, harness)
 	_ = assistMenu(out, ui, a, harness, settings.Method, explicit != "")
 }
 

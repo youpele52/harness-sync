@@ -14,13 +14,6 @@ import (
 	"harness-sync/internal/pi"
 )
 
-type featureSurface struct {
-	Name     string `json:"name"`
-	Status   string `json:"status"`
-	Scope    string `json:"scope"`
-	Evidence string `json:"evidence"`
-}
-
 type featureDetection struct {
 	Artifact      string                `json:"artifact"`
 	Status        string                `json:"status"`
@@ -31,7 +24,6 @@ type featureDetection struct {
 	Scope         string                `json:"checked_scope"`
 	Evidence      []string              `json:"evidence"`
 	Extension     *pi.ExtensionEvidence `json:"extension,omitempty"`
-	Surfaces      []featureSurface      `json:"surfaces,omitempty"`
 }
 
 type installationVerification struct {
@@ -112,7 +104,6 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 		}
 		return fallback
 	}
-	geminiHome := root("GEMINI_CLI_HOME", home)
 	devinDir := filepath.Join(home, ".config", "devin")
 	// Windows uses APPDATA for Devin's documented user root.
 	if os.PathSeparator == '\\' && filepath.IsAbs(os.Getenv("APPDATA")) {
@@ -124,8 +115,9 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 		{"claude-code", root("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude")), "claude"},
 		{"codex", root("CODEX_HOME", filepath.Join(home, ".codex")), "codex"},
 		{"pi", root("PI_CODING_AGENT_DIR", filepath.Join(home, ".pi", "agent")), "pi"},
-		{"cursor", filepath.Join(home, ".cursor"), "agent"},
-		{"gemini", filepath.Join(geminiHome, ".gemini"), "gemini"},
+		{"grok", root("GROK_HOME", filepath.Join(home, ".grok")), "grok"},
+		{"antigravity", filepath.Join(home, ".gemini", "config"), "agy"},
+		{"muse", filepath.Join(config, "muse"), "muse"},
 		{"copilot", root("COPILOT_HOME", filepath.Join(home, ".copilot")), "copilot"},
 		{"devin-local", devinDir, ""},
 		{"omp", ompDir, "omp"},
@@ -182,12 +174,6 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 				continue
 			}
 		}
-		if item.name == "cursor" {
-			d.Capabilities[1].Surfaces = []featureSurface{
-				{Name: "editor", Status: "not_checked", Scope: "user agents", Evidence: "native editor recognition not checked"},
-				{Name: "cli", Status: "unsupported", Scope: "user agents", Evidence: "upstream documents project-only CLI subagents: https://cursor.com/docs/subagents"},
-			}
-		}
 		if item.name == "pi" {
 			extension := pi.ExtensionEvidence{Status: "not_checked", CheckedScope: "none", Message: "extension not verified; Pi root is unresolved"}
 			if !unknown {
@@ -223,7 +209,7 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 		if item.binary != "" {
 			d.CheckedScope = append(d.CheckedScope, "PATH lookup: "+item.binary)
 			if binary, lookupErr := exec.LookPath(item.binary); lookupErr == nil {
-				d.AutoTarget = item.name != "cursor"
+				d.AutoTarget = true
 				candidateFound = true
 				d.Evidence = append(d.Evidence, "PATH candidate: "+binary+" (identity unverified)")
 				if packageName := knownNpmPackage(item.name); packageName != "" {
@@ -244,16 +230,6 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 			} else if !errors.Is(lookupErr, exec.ErrNotFound) {
 				unknown = true
 				d.Evidence = append(d.Evidence, "PATH candidate could not be resolved safely")
-			}
-		}
-		if item.name == "cursor" {
-			for _, launcher := range []string{"cursor", "cursor-agent"} {
-				d.CheckedScope = append(d.CheckedScope, "PATH lookup: "+launcher)
-				if binary, err := exec.LookPath(launcher); err == nil {
-					candidateFound = true
-					d.AutoTarget = true
-					d.Evidence = append(d.Evidence, "Cursor launcher candidate: "+binary+"; CLI does not load user agents")
-				}
 			}
 		}
 		desktop, uncertain := desktopEvidence(&d, runtime.GOOS, dirs(home))

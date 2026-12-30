@@ -42,7 +42,7 @@ func desktopDirs(home string) []string {
 }
 
 func desktopEvidence(d *detection, platform string, dirs []string) (found, unknown bool) {
-	product := map[string]string{"opencode": "OpenCode", "cursor": "Cursor", "devin-local": "Devin"}[d.Name]
+	product := map[string]string{"opencode": "OpenCode", "devin-local": "Devin"}[d.Name]
 	if product == "" {
 		return false, false
 	}

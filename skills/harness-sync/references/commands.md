@@ -14,13 +14,26 @@ hs diff --json --source claude-code --target opencode
 hs --import-from opencode --dry-run --json
 ```
 
-Preview Oh My Pi and check `agent_renames` before applying:
+Preview Oh My Pi, Grok Build, Antigravity or Muse Code and check `agent_renames` and `skill_renames` before applying:
 
 ```sh
 hs --dry-run --json --source claude-code --target omp
+hs --dry-run --json --source claude-code --target grok
+hs --dry-run --json --source claude-code --target antigravity
+hs --dry-run --json --source claude-code --target muse
 ```
 
-A renamed agent appears as `{"target":"omp","source_name":"reviewer","name":"reviewer-custom","reason":"native_agent","destination":"..."}`. Other reasons are `reserved_name` and `original_name`, which restores the name an import changed. `hs diff --agent reviewer` finds the renamed file. `hs doctor --deep --omp-sha256 SHA256` runs omp in a temporary profile; use it only with a digest the user trusts and their approval.
+A renamed agent appears as `{"target":"omp","source_name":"reviewer","name":"reviewer-custom","reason":"native_agent","destination":"..."}`. Entries in `skill_renames` have the same fields, with the reason `native_skill`. Other reasons are `reserved_name` and `original_name`, which restores the name an import changed. `hs diff --agent reviewer` finds the renamed file. `hs doctor --deep --omp-sha256 SHA256` runs omp in a temporary profile; use it only with a digest the user trusts and their approval.
+
+Preview the removal of files left in the old Cursor and Gemini CLI folders, or an import of the user's own files from there:
+
+```sh
+hs --dry-run --prune --json
+hs --import-from grok --source-root ~/.cursor --dry-run --json
+hs --import-from antigravity --source-root ~/.gemini --dry-run --json
+```
+
+The first command covers every selected destination too. With `--target`, the old folders are left alone. An import stops if `hs` already wrote an item with that name into the default, or if the default is the harness named in the command. If `errors` then has a second line about the user's own skills or agents, they have to be moved first; the README has the steps. Do not move them without approval.
 
 To apply, repeat the reviewed preview without `--dry-run`, only after the user authorizes those exact inputs and destinations. Check the result; never infer that a failed command changed nothing.
 

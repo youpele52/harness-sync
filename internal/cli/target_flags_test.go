@@ -18,10 +18,10 @@ func TestMultiTargetRejectsSelectedSource(t *testing.T) {
 func TestMultiTargetSelectionRequiresNamedRoots(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "root")
 	cases := [][]string{
-		{"--dry-run", "--inspect-target", "claude-code", "--inspect-target", "cursor", "--target-root", root},
-		{"--dry-run", "--inspect-target", "claude-code", "--inspect-target", "cursor", "--target-root-for", "claude-code=" + root},
-		{"--dry-run", "--inspect-target", "unknown", "--inspect-target", "cursor", "--target-root-for", "cursor=" + root},
-		{"--dry-run", "--inspect-target", "cursor", "--inspect-target", "cursor", "--target-root", root},
+		{"--dry-run", "--inspect-target", "claude-code", "--inspect-target", "grok", "--target-root", root},
+		{"--dry-run", "--inspect-target", "claude-code", "--inspect-target", "grok", "--target-root-for", "claude-code=" + root},
+		{"--dry-run", "--inspect-target", "unknown", "--inspect-target", "grok", "--target-root-for", "grok=" + root},
+		{"--dry-run", "--inspect-target", "grok", "--inspect-target", "grok", "--target-root", root},
 	}
 	for _, args := range cases {
 		var out, stderr bytes.Buffer

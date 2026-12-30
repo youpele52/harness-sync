@@ -17,7 +17,7 @@ import (
 func TestAllRestrictedInspectionDirections(t *testing.T) {
 	base := t.TempDir()
 	t.Setenv("HOME", base)
-	harnesses := []string{"opencode", "claude-code", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp"}
+	harnesses := []string{"opencode", "claude-code", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp"}
 	mkdir := func(dir string) {
 		t.Helper()
 		if err := os.MkdirAll(dir, 0700); err != nil {
@@ -79,8 +79,8 @@ func TestAllRestrictedInspectionDirections(t *testing.T) {
 				if !found["state"] || dst == "pi" && !found["pi_settings"] || dst != "pi" && !found["link"] {
 					t.Fatal(found)
 				}
-				if src != "pi" && dst != "pi" && !found["file"] {
-					t.Fatal("missing agent publication blocker")
+				if found["file"] != (src != "pi" && dst != "pi" && src != "muse" && dst != "muse") {
+					t.Fatal("wrong agent publication blocker", found)
 				}
 			})
 		}

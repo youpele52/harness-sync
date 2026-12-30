@@ -29,6 +29,14 @@ func preferenceDir(explicit string) (string, error) {
 	return filepath.Join(config, "harness-sync"), nil
 }
 
+// activeSource is empty when the saved default can no longer be used.
+func activeSource(pref state.Preference) string {
+	if state.Retired(pref.Source) {
+		return ""
+	}
+	return pref.Source
+}
+
 func source(args []string, stdout, stderr io.Writer) int {
 	return sourceCommand(args, stdout, stderr, prompt.Terminal(stdout))
 }
@@ -74,7 +82,7 @@ func sourceCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 			if *machine || ui == nil {
 				err = fmt.Errorf("provide a harness: hs source set HARNESS")
 			} else {
-				selected, err = pickSource(ui, stdout, root, preference.Source, false)
+				selected, err = pickSource(ui, stdout, root, activeSource(preference), false)
 			}
 		}
 		if errors.Is(err, prompt.ErrCanceled) {
@@ -92,10 +100,14 @@ func sourceCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		Assistance    *assistance `json:"assistance,omitempty"`
 		FormatVersion int         `json:"format_version"`
 		Source        string      `json:"source"`
+		Note          string      `json:"note,omitempty"`
 		StateDir      string      `json:"state_dir"`
 		Errors        []string    `json:"errors"`
 		ExitCode      int         `json:"exit_code"`
 	}{FormatVersion: 1, Source: preference.Source, StateDir: root, Errors: []string{}}
+	if note := state.RetiredError(preference.Source); note != nil && err == nil {
+		result.Note = note.Error() + " Choose another default with hs source set HARNESS."
+	}
 	if err != nil {
 		result.Errors = append(result.Errors, err.Error())
 		result.ExitCode = 3
@@ -117,6 +129,9 @@ func sourceCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		_, outputErr = fmt.Fprintln(stdout, "Default source: Not configured")
 	} else {
 		_, outputErr = fmt.Fprintln(stdout, "Default source:", harnessName(preference.Source))
+		if outputErr == nil && result.Note != "" {
+			_, outputErr = fmt.Fprintln(stdout, result.Note)
+		}
 	}
 	if outputErr != nil {
 		fmt.Fprintln(stderr, outputErr)

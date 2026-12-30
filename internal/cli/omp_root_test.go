@@ -12,7 +12,7 @@ import (
 
 func clearOmpEnv(t *testing.T) {
 	t.Helper()
-	for _, name := range []string{"PI_CODING_AGENT_DIR", "OMP_PROFILE", "PI_PROFILE", "PI_CONFIG_DIR"} {
+	for _, name := range []string{"PI_CODING_AGENT_DIR", "OMP_PROFILE", "PI_PROFILE", "PI_CONFIG_DIR", "GROK_HOME"} {
 		t.Setenv(name, "")
 	}
 }
@@ -128,7 +128,7 @@ func TestDoctorOmpEnvFiles(t *testing.T) {
 			var out bytes.Buffer
 			var report detectionReport
 			detectCommand := []string{"detect", "--json"}
-			if Main(detectCommand, &out, &out) != 0 || json.Unmarshal(out.Bytes(), &report) != nil || len(report.Harnesses[8].RootWarnings) != 0 {
+			if Main(detectCommand, &out, &out) != 0 || json.Unmarshal(out.Bytes(), &report) != nil || len(report.Harnesses[9].RootWarnings) != 0 {
 				t.Fatal(out.String())
 			}
 		})

@@ -26,17 +26,26 @@ func resolveNativeRoot(harness, explicit string) (string, error) {
 	case "omp":
 		dir, _, err := resolveOmpRoot(home)
 		return dir, err
-	case "cursor":
-		return filepath.Join(home, ".cursor"), nil
-	case "gemini":
-		base, err := absoluteOverride("GEMINI_CLI_HOME")
+	case "grok":
+		base, err := absoluteOverride("GROK_HOME")
 		if err != nil {
 			return "", err
 		}
 		if base == "" {
-			base = home
+			base = filepath.Join(home, ".grok")
 		}
-		return filepath.Join(base, ".gemini"), nil
+		return filepath.Clean(base), nil
+	case "antigravity":
+		return filepath.Join(home, ".gemini", "config"), nil
+	case "muse":
+		base, err := absoluteOverride("XDG_CONFIG_HOME")
+		if err != nil {
+			return "", err
+		}
+		if base == "" {
+			base = filepath.Join(home, ".config")
+		}
+		return filepath.Join(base, "muse"), nil
 	case "copilot":
 		base, err := absoluteOverride("COPILOT_HOME")
 		if err != nil {

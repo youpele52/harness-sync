@@ -93,9 +93,9 @@ func TestSyncOmpImportRenameStaysInsideOmp(t *testing.T) {
 
 	// Another omp agent owns the plain name, so the import keeps its new one.
 	writeFile(t, ompAgentPath(base, "reviewer"), "---\nname: reviewer\ndescription: Mine\n---\nMine\n")
-	runSync(t, 0, "--target", "cursor")
+	runSync(t, 0, "--target", "grok")
 	for name, want := range map[string]string{"reviewer": "Mine", "reviewer-custom": "Second"} {
-		if text := readFile(t, filepath.Join(base, ".cursor", "agents", name+".md")); !strings.Contains(text, want) {
+		if text := readFile(t, filepath.Join(base, ".grok", "agents", name+".md")); !strings.Contains(text, want) {
 			t.Fatalf("%s: %s", name, text)
 		}
 	}

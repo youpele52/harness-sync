@@ -84,7 +84,7 @@ func (b *batch) warnStale(t inspection.Target, kind agentname.Kind, suffix strin
 		name := strings.TrimSuffix(filepath.Base(path), suffix)
 		_, renamed := b.Input.Names.Source(renderer, kind, name)
 		if b.observed[path].Exists && (renamed || b.Input.Names.Reason(renderer, kind, name) != "") {
-			b.report.Warnings = append(b.report.Warnings, fmt.Sprintf("%s still loads %s until you run hs --prune.", t.Name, name))
+			b.left = append(b.left, leftFile{t.Name + " still loads " + name, "."})
 		}
 	}
 }
@@ -157,10 +157,11 @@ func (b *batch) warnSkipped(t inspection.Target, dir, suffix string, skipped []s
 				paths, old[path] = append(paths, path), true
 			}
 		}
-		warning := fmt.Sprintf("%s: agent `%s` is not synced there", t.Name, name)
+		warning := b.notSynced(t.Name, name, NotSyncedThere)
 		if len(paths) > 0 && !b.Input.Prune {
 			sort.Strings(paths)
-			warning += "; an older copy stays at " + strings.Join(paths, ", ") + " until you run hs --prune"
+			b.left = append(b.left, leftFile{warning + "; an older copy stays at " + strings.Join(paths, ", "), ""})
+			continue
 		}
 		b.report.Warnings = append(b.report.Warnings, warning)
 	}

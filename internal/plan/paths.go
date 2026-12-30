@@ -2,6 +2,7 @@
 package plan
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -52,6 +53,9 @@ func CheckOverlap(source string, destinations []string) error {
 	return CheckOverlaps([]string{source}, destinations)
 }
 
+// ErrOverlap means that one folder is, or is inside, another.
+var ErrOverlap = errors.New("overlapping paths")
+
 // CheckOverlaps allows shared read-only sources but rejects equal or nested
 // write roots and every source/write overlap. On macOS and Windows, case
 // folding is intentionally conservative. Platform mount aliases still need
@@ -77,7 +81,7 @@ func CheckOverlaps(sources, destinations []string) error {
 				continue
 			}
 			if contains(paths[i], paths[j]) || contains(paths[j], paths[i]) {
-				return fmt.Errorf("overlapping paths: %s and %s", paths[i], paths[j])
+				return fmt.Errorf("%w: %s and %s", ErrOverlap, paths[i], paths[j])
 			}
 		}
 	}

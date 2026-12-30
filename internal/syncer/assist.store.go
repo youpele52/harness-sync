@@ -254,6 +254,9 @@ func ConfigureAssist(dir string, settings AssistSettings) error {
 	if !validAssistSettings(settings) {
 		return fmt.Errorf("invalid assistance settings")
 	}
+	if err := state.RetiredError(settings.Harness); err != nil {
+		return err
+	}
 	data, err := encodeAssist(settings)
 	if err != nil {
 		return err

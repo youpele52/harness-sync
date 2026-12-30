@@ -27,7 +27,7 @@ func TestDisabledInlineAgentIsReportedAndPruneIsBlocked(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := snapshot(t, base)
-	args := []string{"--dry-run", "--source-root", source, "--state-dir", stateDir, "--inspect-target", "cursor", "--target-root", target, "--report"}
+	args := []string{"--dry-run", "--source-root", source, "--state-dir", stateDir, "--inspect-target", "grok", "--target-root", target, "--report"}
 	var out, stderr bytes.Buffer
 	if code := Run(args, &out, &stderr); code != 0 {
 		t.Fatalf("exit %d: %s %s", code, &out, &stderr)

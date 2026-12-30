@@ -12,6 +12,8 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/term"
+
+	"harness-sync/internal/state"
 )
 
 // Human reports fit narrow terminals and remain readable when piped. JSON
@@ -54,6 +56,9 @@ func harnessName(id string) string {
 		id = "claude-code"
 	}
 	if name := displayNames[id]; name != "" {
+		return name
+	}
+	if name := state.RetiredDisplayName(id); name != "" {
 		return name
 	}
 	return id

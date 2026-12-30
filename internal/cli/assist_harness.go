@@ -22,6 +22,7 @@ type harnessReport struct {
 	Method    string `json:"method"`
 	History   bool   `json:"history_enabled"`
 	Available string `json:"available"`
+	Note      string `json:"note,omitempty"`
 	Exit      int    `json:"exit_code"`
 }
 
@@ -93,13 +94,16 @@ func harnessCommand(args []string, out, stderr io.Writer, ui prompt.UI) int {
 				return fail(fmt.Errorf("specify an assistance harness"))
 			}
 			initial := prefs.Harness
-			if initial == "" {
-				initial = source.Source
+			if initial == "" || state.Retired(initial) {
+				initial = activeSource(source)
 			}
 			selected, err = chooseAssistant(ui, initial)
 			if err != nil {
 				return fail(err)
 			}
+		}
+		if err := state.RetiredError(selected); err != nil {
+			return fail(err)
 		}
 		if selected != "" {
 			if displayNames[selected] == "" {
@@ -117,6 +121,10 @@ func harnessCommand(args []string, out, stderr io.Writer, ui prompt.UI) int {
 			prefs.HistoryDisabled = *history == "off"
 		}
 	}
+	saved := prefs.Harness
+	if state.Retired(saved) {
+		prefs.Harness = ""
+	}
 	if action != "show" {
 		if err = syncer.ConfigureAssist(dir, prefs); err != nil {
 			return fail(err)
@@ -124,7 +132,10 @@ func harnessCommand(args []string, out, stderr io.Writer, ui prompt.UI) int {
 	}
 	r := harnessReport{Version: 1, Command: "harness", Source: source.Source, Harness: prefs.Harness, Follows: prefs.Harness == "", Method: prefs.Method, History: !prefs.HistoryDisabled}
 	if r.Follows {
-		r.Harness = source.Source
+		r.Harness = activeSource(source)
+	}
+	if action == "show" {
+		r.Note = retiredAssistNote(saved, r.Harness)
 	}
 	if r.Method == "" {
 		r.Method = "auto"
@@ -150,6 +161,9 @@ func harnessCommand(args []string, out, stderr io.Writer, ui prompt.UI) int {
 			historyLabel = "On (10 reports / 7 days)"
 		}
 		o.row("Diagnostic history", historyLabel)
+		if r.Note != "" {
+			o.line("%s", r.Note)
+		}
 		err = o.flush(out)
 	}
 	if err != nil {

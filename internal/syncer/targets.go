@@ -29,9 +29,6 @@ func (b *batch) target(t inspection.Target) error {
 		skills = ""
 		b.report.Warnings = append(b.report.Warnings, "Codex skills skipped: shared Pi discovery root; choose a separate --target-skills-root")
 	}
-	if t.Name == "cursor" {
-		b.report.Warnings = append(b.report.Warnings, "Cursor CLI ignores user agents; these profiles target the editor")
-	}
 	if t.Name == "devin-local" {
 		b.report.Warnings = append(b.report.Warnings, "Devin Desktop agent recognition remains unverified")
 	}
@@ -138,6 +135,15 @@ func (b *batch) target(t inspection.Target) error {
 		wanted = append(wanted, f.Desired)
 		b.payload[f.Desired.Destination] = f.Content
 	}
+	if notSynced := mdsource.AgentsNotSynced(t.Name); notSynced != "" {
+		if len(skipped) > 0 {
+			b.report.Warnings = append(b.report.Warnings, notSynced)
+		}
+		if !b.ownsFilesIn(agents) {
+			_, err = b.warnSkipped(t, agents, suffix, skipped)
+			return err // so nothing in that folder can stop the sync of skills
+		}
+	}
 	before := len(b.report.Stale)
 	if err := b.group(t.Name, agents, suffix, wanted); err != nil {
 		return err
@@ -182,7 +188,17 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 		if suffix != "" && e.Kind != "file" || suffix == "" && e.Kind != "link" && e.Kind != "copy" {
 			continue
 		}
-		if _, requested := paths[path]; !requested && (len(b.Input.Issues) > 0 || suffix == "" && b.excludedSkill(target, name)) {
+		if _, requested := paths[path]; !requested {
+			if suffix == "" && b.excludedSkill(target, name) {
+				continue
+			}
+			if b.Input.Incomplete() {
+				b.keepUnclear(path)
+				continue
+			}
+		}
+		if suffix != "" && mdsource.SkillsOnly(b.Input.Source) {
+			b.keptAgents++
 			continue
 		}
 		records = append(records, e)

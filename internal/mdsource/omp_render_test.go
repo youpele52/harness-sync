@@ -142,13 +142,13 @@ func TestOmpAccessFromOtherSources(t *testing.T) {
 		{"codex", "features", map[string]any{"shell_tool": false}, closed},
 		{"codex", "features", map[string]any{"group": map[string]any{"shell_tool": false}}, closed},
 		{"codex", "features", map[string]any{"shell_tool": true}, ""},
-		{"cursor", "readonly", true, readOnly},
-		{"cursor", "readonly", false, ""},
-		{"cursor", "readonly", "yes", closed},
-		{"cursor", "tools", "read", closed},
-		{"gemini", "tools", star, ""},
-		{"gemini", "tools", []any{"read_file"}, closed},
-		{"gemini", "tools", nil, closed},
+		{"grok", "readonly", true, readOnly},
+		{"grok", "readonly", false, ""},
+		{"grok", "readonly", "yes", closed},
+		{"grok", "tools", "read", closed},
+		{"antigravity", "tools", star, ""},
+		{"antigravity", "tools", []any{"replace"}, closed},
+		{"antigravity", "tools", nil, closed},
 		{"copilot", "tools", "*", ""},
 		{"copilot", "tools", star, ""},
 		{"copilot", "tools", []any{"read"}, closed},
@@ -161,7 +161,11 @@ func TestOmpAccessFromOtherSources(t *testing.T) {
 		if got != tc.want || (tc.want == closed) != strings.Contains(warnings, "`"+tc.field+"` cannot be translated safely") {
 			t.Errorf("%s %s=%v: %q %s", tc.source, tc.field, tc.value, got, warnings)
 		}
-		if got, _ := ompAgent(t, tc.source, nil); got != "" {
+		unlimited := ""
+		if tc.source == "antigravity" { // no list means a few tools there
+			unlimited = readOnly
+		}
+		if got, _ := ompAgent(t, tc.source, nil); got != unlimited {
 			t.Errorf("%s without restrictions: %q", tc.source, got)
 		}
 	}

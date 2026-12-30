@@ -18,10 +18,8 @@ func ValidateSourceSwitch(lastApplied, selected string, rootsVerifiedSame bool, 
 	if _, err := state.ResolveSource(state.Preference{Version: 1, Source: selected}, ""); err != nil {
 		return fmt.Errorf("invalid selected source: %w", err)
 	}
-	if lastApplied != "" {
-		if _, err := state.ResolveSource(state.Preference{Version: 1, Source: lastApplied}, ""); err != nil {
-			return fmt.Errorf("invalid last-applied source: %w", err)
-		}
+	if lastApplied != "" && !state.Known(lastApplied) {
+		return fmt.Errorf("unknown last-applied source %q", lastApplied)
 	}
 	if !validPlanID(recomputedID) {
 		return fmt.Errorf("invalid recomputed plan ID")

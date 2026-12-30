@@ -37,13 +37,13 @@ func TestCodexSourceRendersOpenCodeWithoutWriting(t *testing.T) {
 	}
 	out.Reset()
 	stderr.Reset()
-	args[len(args)-2] = "cursor"
+	args[len(args)-2] = "grok"
 	if code := Run(args, &out, &stderr); code != 0 {
-		t.Fatalf("Cursor render exit %d: %s %s", code, &out, &stderr)
+		t.Fatalf("Grok render exit %d: %s %s", code, &out, &stderr)
 	}
 	report = preview{}
-	if err := json.Unmarshal(out.Bytes(), &report); err != nil || report.RenderTarget != "cursor" || len(report.RenderedAgents) != 1 || !strings.Contains(strings.Join(report.RenderedAgents[0].Warnings, " "), "target defaults may differ") {
-		t.Fatalf("Cursor illustration %+v: %v", report, err)
+	if err := json.Unmarshal(out.Bytes(), &report); err != nil || report.RenderTarget != "grok" || len(report.RenderedAgents) != 1 || !strings.Contains(strings.Join(report.RenderedAgents[0].Warnings, " "), "target defaults may differ") {
+		t.Fatalf("Grok illustration %+v: %v", report, err)
 	}
 	if after := snapshot(t, home); !reflect.DeepEqual(before, after) {
 		t.Fatalf("fixture changed: %v", after)

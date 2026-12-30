@@ -1,6 +1,7 @@
 package syncer
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,9 @@ import (
 	"harness-sync/internal/securefs"
 	"harness-sync/internal/state"
 )
+
+// ErrImportOverManaged means that hs itself wrote the file an import needs.
+var ErrImportOverManaged = errors.New("cannot import over managed output")
 
 // Import receipts are deliberately separate from managed outputs. They can
 // refresh an unchanged local copy, never retarget or prune an authored item.
@@ -65,7 +69,7 @@ func (b *batch) importGroup(target, suffix string, wanted []plan.DesiredOutput) 
 	for _, item := range wanted {
 		path := item.Destination
 		if _, ok := b.owned[path]; ok {
-			return fmt.Errorf("cannot import over managed output %s", path)
+			return fmt.Errorf("%w %s", ErrImportOverManaged, path)
 		}
 		current, err := observe(path, item.Kind == "copy")
 		if err != nil {

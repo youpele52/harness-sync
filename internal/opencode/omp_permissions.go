@@ -51,6 +51,7 @@ var toolActions = map[string][]string{
 	"read": {"read"}, "grep": {"grep"}, "glob": {"glob"}, "find": {"glob"}, "bash": {"bash"}, "shell": {"bash"},
 	"edit": {"edit", "write"}, "write": {"edit", "write"}, "patch": {"edit", "write"}, "apply_patch": {"edit", "write"}, "multiedit": {"edit", "write"},
 	"task": {"task"}, "subagent": {"task"}, "websearch": {"web_search"}, "webfetch": {"webfetch"}, "list": {"ls"}, "ls": {"ls"},
+	"todowrite": {"todowrite"}, "todoread": {"todoread"}, "question": {"question"},
 	"external_directory": {"external_directory"},
 }
 
@@ -297,8 +298,11 @@ func agentPolicy(t *mdsource.PolicyTarget, base, own permissionLayer, delegates 
 	tools["task"] = delegate && len(delegates) > 0
 	search, searchDenied := r.decide("web_search", false)
 	fetch, fetchDenied := r.decide("webfetch", false)
-	list, _ := r.decide("ls", false)
+	list, listDenied := r.decide("ls", false)
 	tools["web_search"] = search
+	if !t.ReadCovers { // omp uses its own defaults for these
+		extraTools(t, &p, r, tools)
+	}
 	for _, item := range []struct {
 		tool   string
 		wanted bool
@@ -332,6 +336,7 @@ func agentPolicy(t *mdsource.PolicyTarget, base, own permissionLayer, delegates 
 					continue
 				}
 				fetchLimited = fetchLimited || !fetch && slices.Contains(toolActions[action], "webfetch")
+				listDenied = listDenied || !list && slices.Contains(toolActions[action], "ls")
 				for _, tool := range toolActions[action] {
 					if allowed, _ := r.decide(tool, tool != "web_search" && tool != "webfetch" && tool != "ls"); !allowed {
 						r.unclear = append(r.unclear, action)
@@ -369,6 +374,10 @@ func agentPolicy(t *mdsource.PolicyTarget, base, own permissionLayer, delegates 
 		p.Reduce("a global denial overrides what `tools` allows for " + quoteSet(r.ignored))
 	}
 	p.SetTools(tools)
+	p.DropNamedAgents(t)
+	if listDenied {
+		p.DenyListing(t)
+	}
 	p.SetFetch(t, !fetch && (fetchDenied || searchDenied), fetchLimited)
 	return p
 }

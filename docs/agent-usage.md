@@ -2,6 +2,10 @@
 
 For installed users, run `hs skill` to read the self-contained operating guide shipped with that exact binary. `hs skill --full` also prints offline command and recovery references. The embedded guide is authoritative for safe operation; do not rely on contributor instructions or a checkout that may not be present.
 
-In JSON reports, `agent_renames` lists agents that need a different name in one target, such as `reviewer-custom` in Oh My Pi. Warnings that contain `access reduced` name omp agents with fewer tools than the source.
+In JSON reports, `agent_renames` lists agents that need a different name in one target, such as `reviewer-custom` in Oh My Pi. `skill_renames` does the same for skills, such as `code-review-custom` in Grok Build or `memory-custom` in Antigravity. Warnings that contain `access reduced` name agents with fewer tools than the source, in omp, Grok or Antigravity.
+
+Muse Code agents are not synced yet. `warnings` has one line for each agent left out, such as ``muse: agent `lead` is not synced there``. This is not an error or drift. With `muse` as the source, `--prune` is refused while it has agents.
+
+`cursor` and `gemini` are no longer accepted as harness names; use `grok` instead of `cursor`, and `antigravity` or `muse` instead of `gemini`. Old settings and records still load, and a `note` or `notes` field says when they name a retired harness. If the user's originals are still in the old folder and block a sync or import, `errors` has a second line that names that folder and where to move `skills` and `agents`. `hs` never moves them. `kept` lists files that `--prune` or `--status` left alone because the source also holds copies that `hs` wrote, so it cannot tell whether they are still wanted. A prune that only kept such files has the status `stale` and exit code 0.
 
 In a source checkout, use `just --list` to discover current recipes and see the root `AGENTS.md` for contributor workflows. Avoid duplicating repository-development policy in the installed skill.

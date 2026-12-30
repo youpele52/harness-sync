@@ -1,6 +1,7 @@
 package mdsource
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -25,6 +26,16 @@ type PolicyTarget struct {
 	// notebooks and skills. FetchWarning says so when fetching is denied.
 	ReadCovers   bool
 	FetchWarning string
+	GlobLists    bool   // glob also lists folders
+	LimitWarning string // for every limited agent, if the limits may not hold
+	LimitSummary string // the same for a list of agent names that follows
+	LimitMCPOnly bool   // LimitWarning is only about MCP
+	// AnyAgentOnly means that delegation cannot be limited to named agents.
+	AnyAgentOnly    bool
+	NoSearchWarning string // set if only shell commands can search
+	// Lacks holds neutral tools without an equivalent. An agent that lists one
+	// by name gets a warning.
+	Lacks        []string
 	DepthSetting string // the setting that replaces a nesting limit, if any
 	Delegation   string // introduces the agents that a prompt may delegate to
 	Frontmatter  func(name, description string, p Policy) string
@@ -32,8 +43,13 @@ type PolicyTarget struct {
 
 // PolicyTargetFor returns nil for a target whose access rules are not mapped.
 func PolicyTargetFor(target string) *PolicyTarget {
-	if target == "omp" {
+	switch target {
+	case "omp":
 		return &ompTarget
+	case "grok":
+		return &grokTarget
+	case "antigravity":
+		return &antigravityTarget
 	}
 	return nil
 }
@@ -59,6 +75,39 @@ func (p Policy) Allowed() []string {
 		return p.Tools
 	}
 	return slices.Clone(policyTools)
+}
+
+// Limited reports whether the source limits tools, fetching, delegation or MCP.
+func (p Policy) Limited() bool { return p.Restricted || p.NoMCP || len(p.Spawns) > 0 }
+
+// DenyListing removes glob where it would list folders that the source keeps
+// from the agent.
+func (p *Policy) DenyListing(t *PolicyTarget) {
+	if allowed := p.Allowed(); t.GlobLists && slices.Contains(allowed, "glob") {
+		p.Tools, p.Restricted = slices.DeleteFunc(slices.Clone(allowed), func(tool string) bool { return tool == "glob" }), true
+		p.Reduce("the source denies listing folders, which `glob` also does in " + t.Name + ", so the agent has no `glob` there")
+	}
+}
+
+// Render writes the frontmatter and adds what the target cannot promise.
+func (t *PolicyTarget) Render(name, description string, p *Policy) string {
+	if allowed := p.Allowed(); t.NoSearchWarning != "" && !slices.Contains(allowed, "bash") && (slices.Contains(allowed, "grep") || slices.Contains(allowed, "glob")) {
+		p.Reduce(t.NoSearchWarning)
+	}
+	if t.LimitWarning != "" && (p.NoMCP || p.Limited() && !t.LimitMCPOnly) {
+		p.Warn(t.LimitWarning)
+	}
+	return t.Frontmatter(name, description, *p)
+}
+
+// DropNamedAgents removes delegation where it would reach every agent.
+func (p *Policy) DropNamedAgents(t *PolicyTarget) {
+	if !t.AnyAgentOnly || len(p.Spawns) == 0 {
+		return
+	}
+	p.Reduce(t.Name + " cannot limit which agents an agent starts, so it cannot start " + QuoteNames(p.Spawns) + " there")
+	p.Tools, p.Restricted = slices.DeleteFunc(slices.Clone(p.Allowed()), func(tool string) bool { return tool == "task" }), true
+	p.Spawns = nil
 }
 
 // SetFetch records a limit on fetching web pages. An unclear limit counts too,
@@ -98,6 +147,7 @@ type limiter struct {
 	target                    *PolicyTarget
 	allowed                   map[string]bool
 	fetchDenied, fetchUnclear bool
+	listDenied                bool
 }
 
 func newLimiter(t *PolicyTarget) *limiter {
@@ -128,11 +178,57 @@ func (l *limiter) limit(cause string, mcp bool, tools ...string) {
 }
 
 func (l *limiter) finish() Policy {
+	if !l.allowed["task"] {
+		l.Spawns = nil
+	}
 	if l.Restricted {
 		l.SetTools(l.allowed)
 	}
+	l.DropNamedAgents(l.target)
+	if l.listDenied {
+		l.DenyListing(l.target)
+	}
 	l.SetFetch(l.target, l.fetchDenied, l.fetchUnclear)
 	return l.Policy
+}
+
+// permissionMode reports false for a value it cannot interpret.
+func (l *limiter) permissionMode(value any) bool {
+	switch value {
+	case nil:
+	case "plan", "dontAsk":
+		l.limit(fmt.Sprintf("`permissionMode` `%s` allows no changes", value), true, writeTools...)
+	case "default", "manual", "acceptEdits", "auto", "bypassPermissions":
+		l.Warn(l.target.PromptsWarning())
+	default:
+		return false
+	}
+	return true
+}
+
+// guardAnyHook is for sources whose hook patterns use unknown tool names, so
+// any hook before tool use may cover any tool.
+func (l *limiter) guardAnyHook(hooks any) {
+	events, ok := hooks.(map[string]any)
+	guarded := !ok && hooks != nil
+	for event := range events {
+		guarded = guarded || strings.EqualFold(event, "PreToolUse") && len(hookMatchers(events, event)) > 0
+	}
+	if guarded {
+		l.limit("`hooks` before tool use do not run in "+l.target.Name, true, policyTools...)
+	}
+}
+
+// limitSpawns keeps only the named agents that the target has.
+func (l *limiter) limitSpawns(agents []string, spawns spawnNames) {
+	assigned, unknown := spawns(agents)
+	if len(unknown) > 0 {
+		l.Reduce("cannot start " + QuoteNames(unknown) + " in " + l.target.Name + " because no synced agent has that name")
+	}
+	l.Spawns = assigned
+	if len(assigned) == 0 {
+		delete(l.allowed, "task")
+	}
 }
 
 // writeTools can change files, run commands or start another agent.
@@ -152,3 +248,19 @@ func (p Policy) AgentWarnings(name string) []string {
 
 // QuoteNames formats names for a warning.
 func QuoteNames(names []string) string { return "`" + strings.Join(names, "`, `") + "`" }
+
+// limitFields are the source fields, in any harness, that can limit an agent.
+var limitFields = []string{
+	"tools", "disallowedTools", "permissionMode", "hooks", // Claude Code, Grok
+	"capabilityMode", "mcpInheritance", "readonly", "mcpServers", "inheritMcp", // Grok, old Cursor files, Antigravity
+	"permission", "permissions", // OpenCode, Codex
+	"excludeTools", "allowedAgents", "allowNestedSubagents", "maxSubagentDepth", "extensions", // Pi
+	"sandbox_mode", "sandbox_workspace_write", "default_permissions", "approval_policy", "web_search", "features", "mcp_servers", "apps", "agents", // Codex
+	"github", "mcp-servers", "allowed-tools", "max-nesting", "spawns", "mcp", // Copilot, Devin, omp
+}
+
+// TopLevel marks a warning about a field outside the agent itself.
+const TopLevel = "at the top level of opencode.json"
+
+// LimitField reports whether losing a source field can widen access.
+func LimitField(name string) bool { return slices.Contains(limitFields, name) }

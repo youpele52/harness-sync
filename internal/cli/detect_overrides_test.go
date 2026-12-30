@@ -22,14 +22,14 @@ func TestDetectMissingRootOverrideDoesNotImplyInstallation(t *testing.T) {
 	clearOmpEnv(t)
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "pi"))
 	var out, stderr bytes.Buffer
-	if code := detectWithDesktop([]string{"--json", "--root", "cursor=" + root}, &out, &stderr, func(string) []string { return []string{filepath.Join(home, "desktop")} }); code != 0 {
+	if code := detectWithDesktop([]string{"--json", "--root", "grok=" + root}, &out, &stderr, func(string) []string { return []string{filepath.Join(home, "desktop")} }); code != 0 {
 		t.Fatalf("exit %d: %s", code, &stderr)
 	}
 	var report detectionReport
 	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	if omp := report.Harnesses[8]; omp.Name != "omp" || omp.State != "not_found_in_checked_locations" || omp.Root != filepath.Join(home, "pi") {
+	if omp := report.Harnesses[9]; omp.Name != "omp" || omp.State != "not_found_in_checked_locations" || omp.Root != filepath.Join(home, "pi") {
 		t.Fatalf("Pi's folder counted as omp: %+v", omp)
 	}
 	candidate := report.Harnesses[4]
@@ -49,7 +49,7 @@ func TestDetectRejectsLegacyDevinRootOverride(t *testing.T) {
 func TestDetectRootOverrideRejectsInvalidValues(t *testing.T) {
 	absolute := filepath.Join(t.TempDir(), "root")
 	for _, args := range [][]string{
-		{"--root", "cursor=relative"}, {"--root", "unknown=" + absolute}, {"--root", "cursor=" + absolute, "--root", "cursor=" + absolute},
+		{"--root", "grok=relative"}, {"--root", "unknown=" + absolute}, {"--root", "grok=" + absolute, "--root", "grok=" + absolute},
 	} {
 		var out, stderr bytes.Buffer
 		if code := Run(append([]string{"detect"}, args...), &out, &stderr); code != 2 {

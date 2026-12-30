@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"harness-sync/internal/prompt"
+	"harness-sync/internal/state"
 	"harness-sync/internal/syncer"
 )
 
@@ -46,6 +47,10 @@ func assistCommand(args []string, out, stderr io.Writer, ui prompt.UI) int {
 	}
 	if code, done := parseOptions(flags, args, out); done {
 		return code
+	}
+	if err := state.RetiredError(f.harness); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
 	}
 	selectors := 0
 	for _, selected := range []bool{f.list, f.clear, f.last, f.id != ""} {
@@ -175,6 +180,9 @@ func (f assistOptions) run(out io.Writer, ui prompt.UI) error {
 	if name == "" {
 		_, name, err = assistPreference(dir, "")
 		if err != nil {
+			return err
+		}
+		if err = noteRetiredAssist(out, settings.Harness, name); err != nil {
 			return err
 		}
 	}

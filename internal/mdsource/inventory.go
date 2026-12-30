@@ -44,6 +44,7 @@ type Inventory struct {
 	Skills            []string        `json:"skills"`
 	Agents            []string        `json:"agents"`
 	Issues            []Issue         `json:"issues"`
+	Unsynced          []Issue         `json:"unsynced_agents,omitempty"`
 	Warnings          []string        `json:"warnings"`
 }
 
@@ -58,6 +59,8 @@ type Options struct {
 	CopilotAgentSuffix  bool
 	DevinProfileDirs    bool
 	RejectNonlocalAgent bool
+	AgentFolders        bool   // also <name>/agent.md
+	UnsyncedAgents      string // lists agents with this reason, without reading them
 }
 
 // Inspect reads direct user-scope directory skills and Markdown agents. Its
@@ -103,6 +106,9 @@ func Inspect(rootPath string, options Options) (Inventory, error) {
 				item := Issue{Path: path.Join(dir, entry.Name()), Reason: issue}
 				if dir == "agents" && entry.IsDir() && options.DevinProfileDirs {
 					item.Names = devinDeclaredNames(root, item.Path)
+				}
+				if dir == "agents" && options.AgentFolders {
+					item.Names = folderDeclaredNames(root, item.Path)
 				}
 				result.Issues = append(result.Issues, item)
 				continue
@@ -160,6 +166,11 @@ func Inspect(rootPath string, options Options) (Inventory, error) {
 			}
 		}
 	}
+	if options.UnsyncedAgents != "" {
+		if result.Unsynced, err = unsyncedAgents(root, options.UnsyncedAgents); err != nil {
+			return Inventory{}, err
+		}
+	}
 	sort.Strings(result.Skills)
 	sort.Strings(result.Agents)
 	sort.Slice(result.AgentDocuments, func(i, j int) bool { return result.AgentDocuments[i].Name < result.AgentDocuments[j].Name })
@@ -193,6 +204,11 @@ func sourcePath(root *os.Root, dir string, entry fs.DirEntry, options Options) (
 	}
 	if entry.IsDir() && options.DevinProfileDirs {
 		return devinProfilePath(root, dir, entry.Name())
+	}
+	if options.AgentFolders {
+		if file, issue := agentFolder(root, dir, entry); file != "" || issue != "" {
+			return file, entry.Name(), issue
+		}
 	}
 	if entry.IsDir() || path.Ext(entry.Name()) != ".md" {
 		return "", "", "expected a Markdown agent"

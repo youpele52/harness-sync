@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -67,7 +68,7 @@ func renderAdapter(doc document, names []string, target string) (string, error) 
 
 // renderAssigned matches source names and prints the names in changed. The
 // policy is empty for a target whose access rules are not mapped.
-func renderAssigned(doc document, names []string, target string, changed map[string]string) (string, mdsource.Policy, error) {
+func renderAssigned(doc document, names []string, target string, changed map[string]string, skipped ...string) (string, mdsource.Policy, error) {
 	var policy mdsource.Policy
 	fail := func(err error) (string, mdsource.Policy, error) { return "", policy, err }
 	if !supportedRenderTarget(target) {
@@ -82,6 +83,7 @@ func renderAssigned(doc document, names []string, target string, changed map[str
 	if err != nil {
 		return fail(err)
 	}
+	targets = slices.DeleteFunc(targets, func(name string) bool { return slices.Contains(skipped, name) })
 	for i, target := range targets {
 		targets[i] = assignedName(changed, target)
 	}
@@ -122,7 +124,8 @@ func renderAssigned(doc document, names []string, target string, changed map[str
 		source = "agents/" + doc.name + ".md"
 	}
 	if access != nil {
-		return access.Frontmatter(name, description, policy) + "\n<!-- harness-sync:managed version=2 target=" + target + " source=" + source + " -->\n\n" + body, policy, nil
+		front := access.Render(name, description, &policy)
+		return front + "\n<!-- harness-sync:managed version=2 target=" + target + " source=" + source + " -->\n\n" + body, policy, nil
 	}
 	flags, err := toolFlags(doc.metadata)
 	if err != nil {

@@ -90,7 +90,7 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 	fs.BoolVar(&resolve, "resolve", false, "review local conflicts interactively before syncing")
 	fs.BoolVar(&f.dry, "dry-run", false, "show the proposed sync without writing")
 	fs.BoolVar(&f.status, "status", false, "read-only check; exit 3 for drift or conflict")
-	fs.BoolVar(&f.prune, "prune", false, "remove only stale verified managed outputs")
+	fs.BoolVar(&f.prune, "prune", false, "remove only stale verified managed outputs; without --target, also unchanged files left for retired harnesses")
 	fs.BoolVar(&f.prepare, "prepare-pi-agents", false, "write Pi agents without verifying the extension")
 	fs.BoolVar(&f.bootstrap, "bootstrap", false, "install/check the Pi extension and prepare agents")
 	fs.BoolVar(&f.migrate, "migrate-python", false, "convert matching Python links after stopping old jobs")
@@ -128,7 +128,7 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 	}
 	if err != nil {
 		report.Status = "error"
-		report.Errors = []string{err.Error()}
+		report.Errors = errorLines(err)
 		report.Exit = 3
 	}
 	advice := syncAssistance(f, report, err)
@@ -286,6 +286,9 @@ func (f syncFlags) run() (syncer.Report, error) {
 		}
 		r.Status = "no_targets"
 		r.Warnings = append(warnings, "No installed targets selected. Use --target HARNESS to select explicitly.")
+		if f.prune && !f.status {
+			r.Warnings = f.nothingCleaned(input, pref.Source, dir, explicit, warnings)
+		}
 		return r, nil
 	}
 	if f.guard != nil {
@@ -293,7 +296,8 @@ func (f syncFlags) run() (syncer.Report, error) {
 			return r, err
 		}
 	}
-	opts := syncer.Options{Projection: f.projection, Reviewed: f.reviewed, Input: input, ExcludedInputs: excluded, DryRun: f.dry, Workers: f.workers, Copy: f.copy, Switch: f.switchSource, Migrate: f.migrate, Bootstrap: f.bootstrap}
+	retired, own := f.pruneCommand(source, pref.Source, explicit, targets)
+	opts := syncer.Options{Projection: f.projection, Reviewed: f.reviewed, Input: input, ExcludedInputs: excluded, DryRun: f.dry, Workers: f.workers, Copy: f.copy, Switch: f.switchSource, Migrate: f.migrate, Bootstrap: f.bootstrap, AllTargets: len(f.targets) == 0, PruneCommand: retired, TargetCommand: own}
 	if f.ui != nil && !explicit && !f.status && !f.machine {
 		opts.Confirm = func(report syncer.Report) error {
 			if !first && f.source == "" && (!report.SourceChanged || f.switchSource) {

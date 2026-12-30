@@ -28,8 +28,9 @@ func PreviewSourceTransition(lastApplied, selected string, previous, current []s
 		transition.Reason = "no last-applied source is recorded; source promotion and apply authorization remain unverified"
 		return transition, nil
 	}
-	if _, err := state.ResolveSource(state.Preference{Version: 1, Source: lastApplied}, ""); err != nil {
-		return SourceTransition{}, err
+	// The previous source may be a harness hs no longer supports.
+	if !state.Known(lastApplied) {
+		return SourceTransition{}, fmt.Errorf("unknown last-applied source %q", lastApplied)
 	}
 	previousRoots, err := transitionRoots(previous, true)
 	if err != nil {

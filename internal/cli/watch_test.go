@@ -149,7 +149,7 @@ func TestWatchUpdatesARenamedSkill(t *testing.T) {
 	output := make(watchOutput, 16)
 	done := make(chan error, 1)
 	go func() {
-		done <- runWatch(ctx, filepath.Join(home, "state"), syncFlags{source: "claude-code", targets: targetNames{"cursor"}, workers: 1, machine: true}, output)
+		done <- runWatch(ctx, filepath.Join(home, "state"), syncFlags{source: "claude-code", targets: targetNames{"grok"}, workers: 1, machine: true}, output)
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -157,7 +157,7 @@ func TestWatchUpdatesARenamedSkill(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	copied := filepath.Join(home, ".cursor", "skills", "plan-custom", "SKILL.md")
+	copied := filepath.Join(home, ".grok", "skills", "plan-custom", "SKILL.md")
 	for _, body := range []string{"First", "Second"} {
 		if body != "First" {
 			claudeSkill(t, home, "plan", body)

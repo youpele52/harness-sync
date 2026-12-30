@@ -21,8 +21,9 @@ func TestDetectCandidatesArePassive(t *testing.T) {
 	t.Setenv("CODEX_HOME", "")
 	clearOmpEnv(t)
 	t.Setenv("GEMINI_CLI_HOME", "")
+	t.Setenv("GROK_HOME", "")
 	t.Setenv("COPILOT_HOME", "")
-	if err := os.MkdirAll(filepath.Join(home, ".cursor"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(home, ".grok"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	before := snapshot(t, home)
@@ -34,7 +35,7 @@ func TestDetectCandidatesArePassive(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.FormatVersion != 1 || report.Scope != "passive-candidates" || len(report.Harnesses) != 9 {
+	if report.FormatVersion != 1 || report.Scope != "passive-candidates" || len(report.Harnesses) != 10 {
 		t.Fatalf("unexpected report: %+v", report)
 	}
 	for _, item := range report.Harnesses {
@@ -56,9 +57,6 @@ func TestDetectCandidatesArePassive(t *testing.T) {
 	}
 	if report.Harnesses[1].Root != filepath.Join(home, "custom-claude") {
 		t.Fatal(report.Harnesses[1])
-	}
-	if surfaces := report.Harnesses[4].Capabilities[1].Surfaces; len(surfaces) != 2 || surfaces[0].Status != "not_checked" || surfaces[1].Status != "unsupported" || surfaces[1].Scope != "user agents" {
-		t.Fatalf("Cursor agent surfaces: %+v", surfaces)
 	}
 	if report.Harnesses[0].State != "not_found_in_checked_locations" {
 		t.Fatalf("unexpected OpenCode candidate: %+v", report.Harnesses[0])

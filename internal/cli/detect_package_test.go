@@ -100,7 +100,7 @@ func TestPackageMetadataCheckIsNarrowAndDoesNotLaunch(t *testing.T) {
 		t.Setenv(key, "")
 	}
 	binDir := filepath.Join(home, "bin")
-	packageDir := filepath.Join(home, "node_modules", "@google", "gemini-cli")
+	packageDir := filepath.Join(home, "node_modules", "@github", "copilot")
 	if err := os.MkdirAll(filepath.Join(packageDir, "dist"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -112,13 +112,13 @@ func TestPackageMetadataCheckIsNarrowAndDoesNotLaunch(t *testing.T) {
 	if err := os.WriteFile(executable, []byte("#!/bin/sh\n: > \""+marker+"\"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	launcher := filepath.Join(binDir, "gemini")
+	launcher := filepath.Join(binDir, "copilot")
 	if err := os.Symlink(executable, launcher); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	t.Setenv("PATH", binDir)
 	metadata := filepath.Join(packageDir, "package.json")
-	valid := `{"name":"@google/gemini-cli","version":"1.2.3","bin":{"gemini":"dist/index.js"}}`
+	valid := `{"name":"@github/copilot","version":"1.2.3","bin":{"copilot":"dist/index.js"}}`
 	if err := os.WriteFile(metadata, []byte(valid), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -130,29 +130,29 @@ func TestPackageMetadataCheckIsNarrowAndDoesNotLaunch(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	gemini := report.Harnesses[5]
-	checks := gemini.InstallationVerification.NamedChecks
+	copilot := report.Harnesses[7]
+	checks := copilot.InstallationVerification.NamedChecks
 	resolvedMetadata, err := filepath.EvalSymlinks(metadata)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gemini.State != "unverified" || gemini.InstallationVerification.Status != "unverified" || gemini.Version != "unknown" || len(checks) != 1 || checks[0].Status != "verified" || checks[0].CandidateVersion != "1.2.3" || len(checks[0].AttemptedPaths) != 3 || checks[0].AttemptedPaths[0] != launcher || checks[0].AttemptedPaths[2] != resolvedMetadata || !strings.Contains(checks[0].Evidence, "not verified") {
-		t.Fatalf("evidence %+v", gemini)
+	if copilot.State != "unverified" || copilot.InstallationVerification.Status != "unverified" || copilot.Version != "unknown" || len(checks) != 1 || checks[0].Status != "verified" || checks[0].CandidateVersion != "1.2.3" || len(checks[0].AttemptedPaths) != 3 || checks[0].AttemptedPaths[0] != launcher || checks[0].AttemptedPaths[2] != resolvedMetadata || !strings.Contains(checks[0].Evidence, "not verified") {
+		t.Fatalf("evidence %+v", copilot)
 	}
 	if _, err := os.Lstat(marker); !os.IsNotExist(err) {
 		t.Fatalf("candidate launched: %v", err)
 	}
 	invalid := []string{
-		`{"name":"other","bin":{"gemini":"dist/index.js"}}`,
-		`{"name":"@google/gemini-cli","bin":{"gemini":"../outside"}}`,
-		`{"name":"@google/gemini-cli","name":"@google/gemini-cli","bin":"dist/index.js"}`,
-		`{"name":"@google/gemini-cli","bin":{"gemini":"dist/index.js","gemini":"dist/index.js"}}`,
+		`{"name":"other","bin":{"copilot":"dist/index.js"}}`,
+		`{"name":"@github/copilot","bin":{"copilot":"../outside"}}`,
+		`{"name":"@github/copilot","name":"@github/copilot","bin":"dist/index.js"}`,
+		`{"name":"@github/copilot","bin":{"copilot":"dist/index.js","copilot":"dist/index.js"}}`,
 	}
 	for _, content := range invalid {
 		if err := os.WriteFile(metadata, []byte(content), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if check := inspectPackageCandidate(launcher, "gemini", "@google/gemini-cli", nil); check != nil {
+		if check := inspectPackageCandidate(launcher, "copilot", "@github/copilot", nil); check != nil {
 			t.Fatalf("invalid metadata accepted: %s: %+v", content, check)
 		}
 	}
@@ -163,7 +163,7 @@ func TestPackageMetadataCheckIsNarrowAndDoesNotLaunch(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	verification := report.Harnesses[5].InstallationVerification
+	verification := report.Harnesses[7].InstallationVerification
 	if verification.Status != "unknown" || len(verification.NamedChecks) != 1 || verification.NamedChecks[0].Status != "unknown" {
 		t.Fatalf("unmatched metadata was misrepresented: %+v", verification)
 	}
@@ -176,7 +176,7 @@ func TestPackageMetadataCheckIsNarrowAndDoesNotLaunch(t *testing.T) {
 	if err := os.Symlink(metadata+".saved", metadata); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	if check := inspectPackageCandidate(launcher, "gemini", "@google/gemini-cli", nil); check != nil {
+	if check := inspectPackageCandidate(launcher, "copilot", "@github/copilot", nil); check != nil {
 		t.Fatalf("symlinked package metadata accepted: %+v", check)
 	}
 }

@@ -30,7 +30,7 @@ func TestInlineSubstitutionIsNotReadOrRendered(t *testing.T) {
 	}
 	before := snapshot(t, base)
 	var out, stderr bytes.Buffer
-	args := []string{"--dry-run", "--source-root", source, "--state-dir", stateDir, "--render-target", "cursor", "--report"}
+	args := []string{"--dry-run", "--source-root", source, "--state-dir", stateDir, "--render-target", "grok", "--report"}
 	if code := Run(args, &out, &stderr); code != 0 || !strings.Contains(out.String(), "unresolved file or environment substitution") || strings.Contains(out.String(), secret) {
 		t.Fatalf("exit %d: %s %s", code, &out, &stderr)
 	}

@@ -69,7 +69,7 @@ func diagnosticCommand(name string, args []string, out, stderr io.Writer, ui pro
 		fs.BoolVar(&f.deep, "deep", false, "include available native recognition checks and manual steps")
 	case "diff":
 		fs.BoolVar(&f.full, "full", false, "include private text changes and asset hashes")
-		fs.BoolVar(&f.prune, "prune", false, "preview removal of verified stale items")
+		fs.BoolVar(&f.prune, "prune", false, "preview removal of verified stale items; without --target, also files left for retired harnesses")
 		fs.BoolVar(&f.migrate, "migrate-python", false, "preview Python conversion")
 		fs.BoolVar(&f.exitCode, "exit-code", false, "exit 3 when differences exist")
 		fs.StringVar(&f.skill, "skill", "", "show only this skill")
@@ -290,18 +290,21 @@ func (d *diagnostic) validate(q inspection.Request, strict bool) {
 		d.validateAssets(q)
 	}
 	for _, issue := range q.Issues {
-		level := "error"
-		if issue.Path == q.Source && strings.HasSuffix(issue.Reason, "managed or linked definitions skipped") {
-			level = "info"
-		} else {
-			d.Exit = 3
-		}
-		d.Issues = append(d.Issues, finding{Code: "source", Severity: level, Path: issue.Path, Message: issue.Reason})
+		d.Exit = 3
+		d.Issues = append(d.Issues, finding{Code: "source", Severity: "error", Path: issue.Path, Message: issue.Reason})
+	}
+	if text := q.SkippedCopies(); text != "" {
+		d.Issues = append(d.Issues, finding{Code: "source", Severity: "info", Path: q.Source, Message: text})
 	}
 	warn := func(h, name, text string) {
 		d.Issues = append(d.Issues, finding{Code: "portability", Severity: "warning", Harness: h, Item: name, Message: text})
 		if strict {
 			d.Exit = 3
+		}
+	}
+	for _, agent := range q.Unsynced {
+		for _, name := range agent.Names {
+			warn(q.Source, name, agent.Reason)
 		}
 	}
 	for _, ex := range q.Portability.Excluded {
@@ -352,7 +355,7 @@ func newAssistHealth(harness string, c handoff.Capability) *assistHealth {
 	surface := "none"
 	if c.CanLaunch {
 		surface = "local terminal (empty launch)"
-		if c.Harness == "devin-local" || c.Harness == "cursor" {
+		if c.Harness == "devin-local" {
 			surface = terminalName(c.Harness) + " (empty launch)"
 		}
 	} else if c.CanPrefill {

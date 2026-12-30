@@ -20,7 +20,6 @@ func TestTrustedTerminalResolvesDocumentedManagedAliases(t *testing.T) {
 	}{
 		{"claude", filepath.Join(home, ".local", "share", "claude", "versions", "2.5.1"), filepath.Join(home, ".local", "share", "claude", "versions", "2.5.1")},
 		{"pi", filepath.Join(home, ".pi", "agent", "bin", "pi"), filepath.Join(home, ".pi", "agent", "bin", "pi")},
-		{"cursor-agent", filepath.Join(home, ".local", "share", "cursor-agent", "versions", "1.4.0", "cursor-agent"), filepath.Join(home, ".local", "share", "cursor-agent", "versions", "1.4.0", "cursor-agent")},
 		{"devin", filepath.Join(home, ".local", "share", "devin", "cli", "_versions", "current", "bin", "devin"), filepath.Join(home, ".local", "share", "devin", "cli", "_versions", "8.0.2", "bin", "devin")},
 	}
 	for _, tc := range cases {
@@ -125,20 +124,27 @@ func TestTrustedTerminalRejectsWritableManagedAncestor(t *testing.T) {
 	}
 }
 
-func TestTrustedTerminalAcceptsRegularOmpLauncher(t *testing.T) {
+func TestTrustedTerminalAcceptsRegularLaunchers(t *testing.T) {
+	for _, name := range []string{"omp", "agy", "muse"} {
+		t.Run(name, func(t *testing.T) { regularLauncher(t, name) })
+	}
+}
+
+func regularLauncher(t *testing.T, name string) {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("PATH", "")
 	oldLookup := effectiveHomeLookup
 	effectiveHomeLookup = func() (string, error) { return home, nil }
 	t.Cleanup(func() { effectiveHomeLookup = oldLookup })
-	launcher := filepath.Join(home, ".local", "bin", "omp")
+	launcher := filepath.Join(home, ".local", "bin", name)
 	if err := os.MkdirAll(filepath.Dir(launcher), 0755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(launcher, []byte("safe synthetic terminal fixture"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	got, err := trustedTerminal("omp")
+	got, err := trustedTerminal(name)
 	if !trustedDirectory(home) || inCurrentProject(home) {
 		if err == nil {
 			t.Fatal("accepted fixture under untrusted ancestry")
@@ -146,17 +152,17 @@ func TestTrustedTerminalAcceptsRegularOmpLauncher(t *testing.T) {
 		return
 	}
 	if err != nil || got != launcher {
-		t.Fatalf("trustedTerminal(omp) = %q, %v", got, err)
+		t.Fatalf("trustedTerminal(%s) = %q, %v", name, got, err)
 	}
 	// Package managers install links, which stay with manual paste.
-	elsewhere := filepath.Join(home, "managed-omp")
+	elsewhere := filepath.Join(home, "managed-"+name)
 	if err := os.Rename(launcher, elsewhere); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(elsewhere, launcher); err != nil {
 		t.Skipf("symlink creation unavailable: %v", err)
 	}
-	if got, err := trustedTerminal("omp"); err == nil {
+	if got, err := trustedTerminal(name); err == nil {
 		t.Fatalf("accepted unknown alias to %q", got)
 	}
 }

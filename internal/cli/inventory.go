@@ -171,7 +171,7 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 		docs, label = inventory.Inventory, "Codex"
 		request.Roots = []string{root, inventory.SkillRoot}
 		request.Skills = inventory.SkillRoot
-	case "cursor", "gemini", "copilot", "devin-local", "omp":
+	case "grok", "antigravity", "muse", "copilot", "devin-local", "omp":
 		r.Source, r.Scope = selected, "native-source-inventory"
 		root, err := resolveNativeRoot(selected, options.Root)
 		if err != nil {
@@ -191,7 +191,7 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 	if selected != "opencode" {
 		portability := classifyMarkdownSkills(docs)
 		r.Portability = &portability
-		request.Agents, request.Issues = docs.Agents, docs.Issues
+		request.Agents, request.Issues, request.Unsynced = docs.Agents, docs.Issues, docs.Unsynced
 		skills := request.Skills
 		if skills == "" {
 			skills = filepath.Join(r.Root, "skills")
@@ -206,7 +206,11 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 			if err != nil {
 				return err
 			}
-			request.Rendered = append(request.Rendered, model.RenderedTarget{Target: target, Agents: agents})
+			skipped := hints.agents[target].Skipped
+			if mdsource.SkillsOnly(target) {
+				skipped = docs.Agents
+			}
+			request.Rendered = append(request.Rendered, model.RenderedTarget{Target: target, Agents: agents, Skipped: skipped})
 		}
 	}
 	if len(targets) > 1 {
@@ -269,17 +273,24 @@ func syncInventory(inv *preview, source string, options inventoryOptions) (inspe
 		return q, nil, err
 	}
 	excluded := map[string]bool{}
-	n := 0
+	var managed, linked []string
 	options.SyncInput = &q
-	options.Skip = independent(m, &n, false, excluded)
-	if err := inspectSelected(inv, source, options); err != nil {
-		return q, nil, err
-	}
-	if n > 0 {
-		if len(q.Agents)+len(q.Portability.Shared) == 0 {
-			return q, nil, fmt.Errorf("%s contains only managed or linked definitions; select an independent source", source)
+	options.Skip = skipManaged(m, false, func(path string, recorded bool) {
+		excluded[path] = true
+		if recorded {
+			managed = append(managed, path)
+		} else {
+			linked = append(linked, path)
 		}
-		q.Issues = append(q.Issues, model.Issue{Path: source, Reason: fmt.Sprintf("%d managed or linked definitions skipped", n)})
+	})
+	if err := inspectSelected(inv, source, options); err != nil {
+		return q, nil, sourceHint(err, source, options.StateRoot)
 	}
+	if len(managed)+len(linked) > 0 && len(q.Agents)+len(q.Portability.Shared) == 0 {
+		return q, nil, sourceHint(fmt.Errorf("%s %w", source, errOnlyManaged), source, options.StateRoot)
+	}
+	sort.Strings(managed)
+	sort.Strings(linked)
+	q.Managed, q.Linked = managed, linked
 	return q, excluded, nil
 }

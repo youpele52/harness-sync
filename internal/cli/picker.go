@@ -20,7 +20,7 @@ import (
 	"harness-sync/internal/syncer"
 )
 
-var displayNames = map[string]string{"opencode": "OpenCode", "claude-code": "Claude Code", "codex": "Codex", "pi": "Pi", "gemini": "Gemini CLI", "copilot": "GitHub Copilot CLI", "cursor": "Cursor", "devin-local": "Devin Local", "omp": "Oh My Pi (omp)"}
+var displayNames = map[string]string{"opencode": "OpenCode", "claude-code": "Claude Code", "codex": "Codex", "pi": "Pi", "antigravity": "Antigravity", "muse": "Muse Code", "copilot": "GitHub Copilot CLI", "grok": "Grok Build", "devin-local": "Devin Local", "omp": "Oh My Pi (omp)"}
 
 type sourceOption struct {
 	name                    string
@@ -51,6 +51,17 @@ func pathKey(path string) string {
 // Only import independently authored definitions. Never follow a managed link
 // or treat a Windows skill copy as newly authored just because it is a directory.
 func independent(m *state.Manifest, skipped *int, importing bool, excluded map[string]bool) mdsource.SkipManaged {
+	return skipManaged(m, importing, func(path string, _ bool) {
+		(*skipped)++
+		if excluded != nil {
+			excluded[path] = true
+		}
+	})
+}
+
+// skipManaged reports every path it skips, and whether hs recorded that path
+// as its own output. A marker or a link alone does not prove that.
+func skipManaged(m *state.Manifest, importing bool, skip func(path string, recorded bool)) mdsource.SkipManaged {
 	managed := map[string]bool{}
 	if m != nil {
 		for _, e := range m.Entries {
@@ -63,11 +74,10 @@ func independent(m *state.Manifest, skipped *int, importing bool, excluded map[s
 		}
 	}
 	return func(root, rel string, entry fs.DirEntry, data []byte) bool {
-		if entry.Type()&os.ModeSymlink != 0 || managed[pathKey(filepath.Join(root, filepath.FromSlash(rel)))] || data != nil && markdown.GeneratedMarker(data) {
-			(*skipped)++
-			if excluded != nil {
-				excluded[filepath.Join(root, filepath.FromSlash(rel))] = true
-			}
+		path := filepath.Join(root, filepath.FromSlash(rel))
+		recorded := managed[pathKey(path)]
+		if entry.Type()&os.ModeSymlink != 0 || recorded || data != nil && markdown.GeneratedMarker(data) {
+			skip(path, recorded)
 			return true
 		}
 		return false
@@ -183,9 +193,12 @@ func (f *syncFlags) choose(dir string, pref state.Preference) (bool, error) {
 	if f.source != "" || f.importFrom != "" || f.ui == nil || f.status || f.machine {
 		return false, nil
 	}
-	if pref.Source == "" {
+	if activeSource(pref) == "" {
 		if f.root != "" {
 			return false, fmt.Errorf("specify --source HARNESS with a custom --source-root on first use")
+		}
+		if err := state.RetiredError(pref.Source); err != nil {
+			fmt.Fprintln(f.out, err)
 		}
 		choice, err := pickSource(f.ui, f.out, dir, "", false)
 		if err != nil {
@@ -237,7 +250,7 @@ func (f syncFlags) confirm(r syncer.Report, first bool, skills, agents int) erro
 		r.Mode = "import"
 	}
 	o.changes(r, f.verbose)
-	o.notes(r.Warnings, f.verbose)
+	o.notes(r.Warnings, f.verbose, lostLimits(r, f.verbose)...)
 	if err := o.flush(f.out); err != nil {
 		return err
 	}

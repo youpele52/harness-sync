@@ -15,8 +15,8 @@ import (
 
 func TestMultiTargetPreflightBlocksAllOnForeignConflict(t *testing.T) {
 	base := t.TempDir()
-	source, claudeRoot, cursorRoot, statePath := filepath.Join(base, "source"), filepath.Join(base, "claude"), filepath.Join(base, "cursor"), filepath.Join(base, "state")
-	for _, dir := range []string{filepath.Join(source, "skills", "example"), filepath.Join(source, "agents"), filepath.Join(claudeRoot, "skills"), filepath.Join(claudeRoot, "agents"), filepath.Join(cursorRoot, "skills"), filepath.Join(cursorRoot, "agents")} {
+	source, claudeRoot, grokRoot, statePath := filepath.Join(base, "source"), filepath.Join(base, "claude"), filepath.Join(base, "grok"), filepath.Join(base, "state")
+	for _, dir := range []string{filepath.Join(source, "skills", "example"), filepath.Join(source, "agents"), filepath.Join(claudeRoot, "skills"), filepath.Join(claudeRoot, "agents"), filepath.Join(grokRoot, "skills"), filepath.Join(grokRoot, "agents")} {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -26,15 +26,15 @@ func TestMultiTargetPreflightBlocksAllOnForeignConflict(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	inventory, portability, rendered, err := opencode.InspectRenderedMany(source, func(string) bool { return false }, []string{"claude", "cursor"})
+	inventory, portability, rendered, err := opencode.InspectRenderedMany(source, func(string) bool { return false }, []string{"claude", "grok"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	foreign := filepath.Join(cursorRoot, "skills", "example")
+	foreign := filepath.Join(grokRoot, "skills", "example")
 	if err := os.Symlink(filepath.Join(source, "skills", "example"), foreign); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	result, err := inspection.Inspect(inspection.Request{Source: "opencode", Roots: []string{source}, Skills: filepath.Join(source, "skills"), State: statePath, Agents: inventory.Agents, Portability: portability, Rendered: rendered, Targets: []targetSpec{{Name: "claude-code", Root: claudeRoot}, {Name: "cursor", Root: cursorRoot}}})
+	result, err := inspection.Inspect(inspection.Request{Source: "opencode", Roots: []string{source}, Skills: filepath.Join(source, "skills"), State: statePath, Agents: inventory.Agents, Portability: portability, Rendered: rendered, Targets: []targetSpec{{Name: "claude-code", Root: claudeRoot}, {Name: "grok", Root: grokRoot}}})
 	if err != nil || !result.Intents.Blocked || result.ReadyForApply || len(result.Intents.Conflicts) != 1 || len(result.Intents.Operations) != 3 {
 		t.Fatalf("inspection %+v: %v", result, err)
 	}
@@ -48,7 +48,7 @@ func TestMultiTargetPreflightBlocksAllOnForeignConflict(t *testing.T) {
 		t.Fatalf("foreign link changed: %s %v", target, err)
 	}
 	var out, stderr bytes.Buffer
-	args := []string{"--dry-run", "--source-root", source, "--state-dir", statePath, "--inspect-target", "claude-code", "--inspect-target", "cursor", "--target-root-for", "claude-code=" + claudeRoot, "--target-root-for", "cursor=" + cursorRoot, "--report"}
+	args := []string{"--dry-run", "--source-root", source, "--state-dir", statePath, "--inspect-target", "claude-code", "--inspect-target", "grok", "--target-root-for", "claude-code=" + claudeRoot, "--target-root-for", "grok=" + grokRoot, "--report"}
 	if code := Run(args, &out, &stderr); code != 3 {
 		t.Fatalf("CLI exit %d: %s %s", code, &out, &stderr)
 	}
@@ -56,7 +56,7 @@ func TestMultiTargetPreflightBlocksAllOnForeignConflict(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.TargetInspection == nil || !report.TargetInspection.Intents.Blocked || report.TargetInspection.ReadyForApply || len(report.RenderedTargets) != 2 || len(report.TargetInspection.Capabilities) != 4 || len(report.TargetInspection.Intents.Conflicts) != 1 || report.TargetInspection.Intents.Conflicts[0].Target != "cursor" {
+	if report.TargetInspection == nil || !report.TargetInspection.Intents.Blocked || report.TargetInspection.ReadyForApply || len(report.RenderedTargets) != 2 || len(report.TargetInspection.Capabilities) != 4 || len(report.TargetInspection.Intents.Conflicts) != 1 || report.TargetInspection.Intents.Conflicts[0].Target != "grok" {
 		t.Fatalf("report %+v", report)
 	}
 	if _, err := os.Lstat(statePath); !os.IsNotExist(err) {

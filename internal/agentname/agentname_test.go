@@ -96,8 +96,8 @@ func TestKindsAreSeparate(t *testing.T) {
 	if _, ok := names.Source("codex", Agent, "doctor-custom"); ok || names.Reason("codex", Skill, "plan") != "" || !names.Has("codex") || names.Has("omp") {
 		t.Fatal("kinds or tables mixed")
 	}
-	if !Table(nil).Has("omp") || len(builtin.names("omp", Skill)) != 0 || len(builtin) != 1 {
-		t.Fatal("only omp has built-in agent names in this version")
+	if !Table(nil).Has("omp") || len(builtin.names("omp", Skill)) != 0 || len(builtin) != 4 || len(builtin.names("muse", Agent)) != 0 || len(builtin.names("muse", Skill)) != 28 {
+		t.Fatal("only omp, grok, antigravity and muse skills have built-in names in this version")
 	}
 }
 

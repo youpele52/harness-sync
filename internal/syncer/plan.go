@@ -12,7 +12,6 @@ import (
 
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/legacy"
-	"harness-sync/internal/pi"
 	"harness-sync/internal/plan"
 	"harness-sync/internal/securefs"
 	"harness-sync/internal/skillcopy"
@@ -28,6 +27,9 @@ type Options struct {
 	Revalidate                               func() error
 	Input                                    inspection.Request
 	DryRun, Copy, Switch, Migrate, Bootstrap bool
+	AllTargets                               bool   // the run is not limited to named harnesses
+	PruneCommand                             string // replaces a plain hs --prune where that would not work
+	TargetCommand                            string // the same, for files in this run's own destinations
 	Workers                                  int
 	LegacyRoots                              legacy.Roots
 }
@@ -43,6 +45,7 @@ type Rename struct {
 
 type Report struct {
 	FailureCode   string                `json:"-"`
+	Failure       error                 `json:"-"`
 	SourceChanged bool                  `json:"source_changed,omitempty"`
 	Version       int                   `json:"format_version"`
 	Source        string                `json:"source"`
@@ -52,6 +55,7 @@ type Report struct {
 	Operations    []plan.Intent         `json:"operations"`
 	Conflicts     []plan.IntentConflict `json:"conflicts"`
 	Stale         []string              `json:"stale"`
+	Kept          []string              `json:"kept,omitempty"` // may still be wanted, see keepUnclear
 	Warnings      []string              `json:"warnings"`
 	Completed     []string              `json:"completed"`
 	AgentRenames  []Rename              `json:"agent_renames,omitempty"`
@@ -78,6 +82,9 @@ type batch struct {
 	legacyEntries  []legacy.Entry
 	observed       map[string]plan.ObservedOutput
 	piRoot         string
+	keptAgents     int             // from an earlier source
+	leftovers      map[string]bool // old files that already have a warning
+	left           []leftFile      // old files in this run's own destinations
 	skills         *plan.SkillSnapshot
 	dirty          bool
 }
@@ -101,7 +108,7 @@ func prepare(o Options, r *Report) (*batch, error) {
 			return nil
 		}
 	}
-	b := &batch{imports: map[string]state.ImportRecord{}, pendingImports: map[string]state.ImportRecord{}, Options: o, report: r, owned: map[string]state.OwnedEntry{}, payload: map[string][]byte{}, sources: map[string]string{}, copies: map[string]skillcopy.Source{}, legacy: map[string]string{}, legacyStatus: map[string]string{}, legacyEvidence: map[string]plan.ObservedOutput{}, observed: map[string]plan.ObservedOutput{}}
+	b := &batch{imports: map[string]state.ImportRecord{}, pendingImports: map[string]state.ImportRecord{}, Options: o, report: r, owned: map[string]state.OwnedEntry{}, payload: map[string][]byte{}, sources: map[string]string{}, copies: map[string]skillcopy.Source{}, legacy: map[string]string{}, legacyStatus: map[string]string{}, legacyEvidence: map[string]plan.ObservedOutput{}, observed: map[string]plan.ObservedOutput{}, leftovers: map[string]bool{}}
 	if len(q.Roots) == 0 || !filepath.IsAbs(q.State) || len(q.Targets) == 0 {
 		return nil, fmt.Errorf("no usable source or destinations")
 	}
@@ -146,14 +153,15 @@ func prepare(o Options, r *Report) (*batch, error) {
 	if err := b.load(); err != nil {
 		return nil, err
 	}
-	if q.Source == "pi" && q.Prune && pi.InspectExtension(q.Roots[0]).Status != "unverified" {
-		return nil, fmt.Errorf("cannot prune while Pi source agents are unverified")
+	if err := b.checkPrune(); err != nil {
+		return nil, err
 	}
-	if len(q.Issues) > 0 && q.Prune {
-		return nil, fmt.Errorf("cannot prune with skipped source definitions")
-	}
+	b.warnUnsynced()
 	for _, issue := range q.Issues {
 		r.Warnings = append(r.Warnings, issue.Path+": "+issue.Reason)
+	}
+	if text := q.SkippedCopies(); text != "" {
+		r.Warnings = append(r.Warnings, q.Source+": "+text)
 	}
 	for _, ex := range q.Portability.Excluded {
 		r.Warnings = append(r.Warnings, "excluded "+ex.Name+": "+ex.Reason)
@@ -173,6 +181,15 @@ func prepare(o Options, r *Report) (*batch, error) {
 			return nil, fmt.Errorf("%s: %w", t.Name, err)
 		}
 	}
+	b.warnKept()
+	b.warnUnclear()
+	if err := b.retired(); err != nil {
+		return nil, err
+	}
+	b.warnLeft()
+	if err := b.warnShared(); err != nil {
+		return nil, err
+	}
 	for _, op := range r.Operations {
 		for protected := range registrations {
 			if key(protected) == key(op.Destination) {
@@ -183,6 +200,7 @@ func prepare(o Options, r *Report) (*batch, error) {
 	sort.Strings(r.Warnings)
 	r.Warnings = slices.Compact(r.Warnings)
 	sort.Strings(r.Stale)
+	sort.Strings(r.Kept)
 	sort.Slice(r.Operations, func(i, j int) bool { return r.Operations[i].Destination < r.Operations[j].Destination })
 	sort.Slice(r.Conflicts, func(i, j int) bool { return r.Conflicts[i].Destination < r.Conflicts[j].Destination })
 	for _, renames := range [][]Rename{r.AgentRenames, r.SkillRenames} {
@@ -231,24 +249,9 @@ func (b *batch) load() error {
 	if b.ImportInto != "" {
 		return b.beginImport()
 	}
-	var sources []state.SourceRoot
-	for i, path := range q.Roots {
-		if q.Source == "pi" && i > 0 {
-			continue
-		}
-		sr, err := securefs.OpenRoot(path)
-		if i > 0 && errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		id, err := securefs.RootIdentity(sr)
-		sr.Close()
-		if err != nil {
-			return err
-		}
-		sources = append(sources, state.SourceRoot{Path: path, Identity: id})
+	sources, err := sourceRoots(q)
+	if err != nil {
+		return err
 	}
 	transition, err := plan.PreviewSourceTransition(b.manifest.LastAppliedSource, q.Source, b.manifest.LastAppliedRoots, sources)
 	if err != nil {

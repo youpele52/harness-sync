@@ -35,6 +35,9 @@ type Request struct {
 	State                    string
 	Agents                   []string
 	Issues                   []model.Issue
+	Unsynced                 []model.Issue // agents that hs cannot sync from this source yet
+	Managed                  []string      // paths in the source that hs recorded as its own output
+	Linked                   []string      // other links and generated files there, which hs skips too
 	Portability              portability.Portability
 	Rendered                 []model.RenderedTarget
 	Targets                  []Target
@@ -233,6 +236,9 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 			}
 			inspection.Skipped = append(inspection.Skipped, plan.TargetSkipped{Target: spec.Name, Artifact: artifact, Name: issue.Path, Reason: issue.Reason})
 		}
+		for _, agent := range req.Unsynced {
+			inspection.Skipped = append(inspection.Skipped, plan.TargetSkipped{Target: spec.Name, Artifact: "source-agent", Name: agent.Path, Reason: agent.Reason})
+		}
 	}
 	if req.Source == "opencode" && skipUnrequested {
 		inspection.Warnings = append(inspection.Warnings, "unrequested ownership records are preserved because source agent definitions were skipped")
@@ -262,7 +268,7 @@ func Renderer(target string) string {
 	switch target {
 	case "claude-code":
 		return "claude"
-	case "opencode", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp":
+	case "opencode", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp":
 		return target
 	default:
 		return ""

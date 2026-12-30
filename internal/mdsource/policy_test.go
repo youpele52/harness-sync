@@ -50,8 +50,8 @@ func TestWebFetchLimitsReachEveryTarget(t *testing.T) {
 		{"webfetch excluded", "pi", map[string]any{"excludeTools": "webfetch"}, "read grep glob bash edit write", false, false},
 		{"tool limit", "copilot", map[string]any{"tools": list("fetch")}, "", true, false},
 		{"tool limit", "devin-local", map[string]any{"allowed-tools": list("read")}, "", true, false},
-		{"tool limit", "cursor", map[string]any{"tools": list("read")}, "", true, false},
-		{"tool limit", "gemini", map[string]any{"tools": list("read_file")}, "", true, false},
+		{"tool limit", "grok", map[string]any{"tools": list("read")}, "", true, false},
+		{"old tool names", "antigravity", map[string]any{"tools": list("web_fetch", "replace")}, "", true, false},
 	} {
 		t.Run(test.source+" "+test.name, func(t *testing.T) {
 			p := sourcePolicy(&testTarget, test.source, test.metadata, testSpawns)
@@ -99,6 +99,34 @@ func TestDeniedMCPAloneAllowsEveryTool(t *testing.T) {
 	(Policy{}).Allowed()[0] = "changed"
 	if policyTools[0] != "read" {
 		t.Fatal(policyTools)
+	}
+}
+
+func TestListedToolsThatATargetLacksAreNamed(t *testing.T) {
+	for _, test := range []struct {
+		target       *PolicyTarget
+		source, want string
+		metadata     map[string]any
+	}{
+		{&antigravityTarget, "claude-code", "`TodoWrite`, `TodoRead`, `AskUserQuestion`", map[string]any{"tools": "Read, AskUserQuestion, TodoWrite, TodoRead"}},
+		{&antigravityTarget, "claude-code", "`AskUserQuestion`", map[string]any{"tools": "Read, TodoWrite, AskUserQuestion", "disallowedTools": "TodoWrite"}},
+		{&antigravityTarget, "claude-code", "`WebFetch`, `TodoWrite`", map[string]any{"tools": "Read, TodoWrite, WebFetch"}},
+		{&antigravityTarget, "grok", "`todo_write`", map[string]any{"tools": []any{"read_file", "todo_write"}}},
+		{&antigravityTarget, "grok", "`todo_write`, `AskQuestion`", map[string]any{"tools": []any{"read_file", "todo_write", "AskQuestion"}}},
+		{&grokTarget, "claude-code", "`AskUserQuestion`", map[string]any{"tools": "Read, AskUserQuestion, TodoWrite"}},
+		{&antigravityTarget, "pi", "`todo`", map[string]any{"tools": "read, todo"}},
+		{&grokTarget, "antigravity", "`ask_user`, `write_todos`", map[string]any{"tools": []any{"read_file", "ask_user", "write_todos"}, "inheritMcp": true}},
+		{&grokTarget, "claude-code", "", map[string]any{"tools": "Read, TodoWrite"}},
+		{&antigravityTarget, "claude-code", "", nil},
+		{&antigravityTarget, "claude-code", "", map[string]any{"tools": "*"}},
+		{&antigravityTarget, "claude-code", "", map[string]any{"disallowedTools": "Bash"}},
+		{&ompTarget, "claude-code", "", map[string]any{"tools": "Read, AskUserQuestion, TodoWrite"}},
+	} {
+		p := sourcePolicy(test.target, test.source, test.metadata, testSpawns)
+		want := AccessReduced + test.target.Name + " cannot match " + test.want + ", so they were left out"
+		if text := strings.Join(p.Warnings, "\n"); test.want == "" && strings.Contains(text, "cannot match") || test.want != "" && !slices.Contains(p.Warnings, want) {
+			t.Errorf("%s %s %v: %s", test.target.Name, test.source, test.metadata, text)
+		}
 	}
 }
 

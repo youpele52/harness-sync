@@ -13,7 +13,7 @@ import (
 
 func supportedRenderTarget(target string) bool {
 	switch target {
-	case "claude", "codex", "pi", "cursor", "gemini", "copilot", "devin-local", "omp":
+	case "claude", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp":
 		return true
 	default:
 		return false
@@ -57,16 +57,24 @@ func InspectFiltered(root string, hasBinary func(string) bool, targets []string,
 		results = append(results, RenderedTarget{Target: target, Agents: []RenderedAgent{}})
 	}
 	var skillTexts, agentTexts map[string]string
+	var limits []string
 	inventory, portability, err := inspect(root, hasBinary, skip, func(skills, agents []document, skipped []string) error {
 		skillTexts, agentTexts = texts(skills), texts(agents)
 		names := names(agents)
+		if len(agents) > 0 {
+			limits = agents[0].base.limits()
+		}
 		for i := range results {
 			target := results[i].Target
 			hint := hints[target]
 			hint.Occupied = append(append([]string{}, hint.Occupied...), skipped...)
 			changed := agentname.Table(nil).Assign(target, agentname.Agent, names, hint)
 			for _, agent := range agents {
-				content, policy, err := renderAssigned(agent, names, target, changed)
+				if mdsource.SkillsOnly(target) || slices.Contains(hint.Skipped, agent.name) {
+					results[i].Skipped = append(results[i].Skipped, agent.name)
+					continue
+				}
+				content, policy, err := renderAssigned(agent, names, target, changed, hint.Skipped...)
 				if err != nil {
 					return fmt.Errorf("render %s for %s: %w", agent.name, target, err)
 				}
@@ -93,7 +101,7 @@ func InspectFiltered(root string, hasBinary func(string) bool, targets []string,
 	if err != nil {
 		return Inventory{}, Portability{}, nil, err
 	}
-	inventory.SkillTexts, inventory.AgentTexts = skillTexts, agentTexts
+	inventory.SkillTexts, inventory.AgentTexts, inventory.ConfigLimits = skillTexts, agentTexts, limits
 	return inventory, portability, results, nil
 }
 
@@ -109,9 +117,6 @@ func renderWarnings(agent document, target string, policy mdsource.Policy) []str
 	}
 	if target == "pi" {
 		warnings = append(warnings, "Pi extension loading and delegation are not verified")
-	}
-	if target == "cursor" {
-		warnings = append(warnings, "Cursor CLI does not load home-directory agents; editor recognition is not verified")
 	}
 	if target == "devin-local" {
 		warnings = append(warnings, "Devin Local Desktop recognition is not verified")

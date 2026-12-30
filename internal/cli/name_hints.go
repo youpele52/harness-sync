@@ -107,6 +107,9 @@ func skillNames(q inspection.Request, hints map[string]agentname.Hints, skills, 
 			}
 		}
 		for _, name := range q.Agents {
+			if mdsource.SkillsOnly(target.Name) {
+				break
+			}
 			warn(agentname.SkillMentionWarning(agentname.Agent, name, changed, agents[name]))
 		}
 		if result == nil {

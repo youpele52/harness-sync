@@ -108,7 +108,7 @@ func TestSyncLifecycle(t *testing.T) {
 func TestSyncParallelAndForeign(t *testing.T) {
 	base := syntheticHome(t)
 	args := []string{"--source", "opencode", "--prepare-pi-agents"}
-	for _, name := range []string{"claude-code", "codex", "pi", "gemini", "copilot", "devin-local", "cursor", "omp"} {
+	for _, name := range []string{"claude-code", "codex", "pi", "antigravity", "muse", "copilot", "devin-local", "grok", "omp"} {
 		args = append(args, "--target", name)
 	}
 	foreign := filepath.Join(base, ".claude/agents/review.md")
@@ -127,7 +127,7 @@ func TestSyncParallelAndForeign(t *testing.T) {
 	if err := os.Rename(foreign, foreign+".saved"); err != nil {
 		t.Fatal(err)
 	}
-	if got := runSync(t, 0, args...); len(got.Completed) != 16 {
+	if got := runSync(t, 0, args...); len(got.Completed) != 17 {
 		t.Fatal(got)
 	}
 	if got := runSync(t, 0, append(args, "--status")...); got.Status != "clean" {
@@ -167,7 +167,7 @@ func TestSyncCopiesAndPrune(t *testing.T) {
 
 func TestSyncPreferenceSwitchAndPending(t *testing.T) {
 	base := syntheticHome(t)
-	args := []string{"--target", "cursor"}
+	args := []string{"--target", "grok"}
 	runSync(t, 0, append(args, "--source", "opencode")...)
 	if err := os.MkdirAll(filepath.Join(base, ".claude/skills/example"), 0700); err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestSyncPreferenceSwitchAndPending(t *testing.T) {
 	}
 	runSync(t, 3, args...)
 	runSync(t, 0, append(args, "--switch-source")...)
-	data, err := os.ReadFile(filepath.Join(base, ".cursor/skills/example/SKILL.md"))
+	data, err := os.ReadFile(filepath.Join(base, ".grok/skills/example/SKILL.md"))
 	if err != nil || !bytes.Contains(data, []byte("Replacement")) {
 		t.Fatal("failed retarget", err)
 	}

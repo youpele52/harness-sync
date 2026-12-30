@@ -35,7 +35,7 @@ func ParsePreference(data []byte, absent bool) (Preference, error) {
 	if err := decoder.Decode(&extra); err != io.EOF {
 		return Preference{}, fmt.Errorf("source preference contains trailing data")
 	}
-	if preference.Version != 1 || !knownSource(preference.Source) {
+	if preference.Version != 1 || !Known(preference.Source) {
 		return Preference{}, fmt.Errorf("invalid source preference")
 	}
 	return preference, nil
@@ -44,15 +44,15 @@ func ParsePreference(data []byte, absent bool) (Preference, error) {
 // NewPreference constructs a preference without changing ownership or writing
 // state. An absent preference is distinct from an explicit selection.
 func NewPreference(source string) (Preference, error) {
-	if !knownSource(source) {
-		return Preference{}, fmt.Errorf("unknown source %q", source)
+	if err := checkActive(source); err != nil {
+		return Preference{}, err
 	}
 	return Preference{Version: 1, Source: source}, nil
 }
 
 // EncodePreference serializes a validated preference; it does not persist it.
 func EncodePreference(preference Preference) ([]byte, error) {
-	if preference.Version != 1 || !knownSource(preference.Source) {
+	if preference.Version != 1 || !Active(preference.Source) {
 		return nil, fmt.Errorf("invalid source preference")
 	}
 	data, err := json.Marshal(preference)
@@ -64,17 +64,20 @@ func EncodePreference(preference Preference) ([]byte, error) {
 
 // ResolveSource selects a one-run override without modifying the preference.
 func ResolveSource(preference Preference, override string) (string, error) {
-	if preference.Version != 1 || preference.Source != "" && !knownSource(preference.Source) {
+	if preference.Version != 1 || preference.Source != "" && !Known(preference.Source) {
 		return "", fmt.Errorf("invalid source preference")
 	}
 	if override != "" {
-		if !knownSource(override) {
-			return "", fmt.Errorf("unknown source %q", override)
+		if err := checkActive(override); err != nil {
+			return "", err
 		}
 		return override, nil
 	}
 	if preference.Source == "" {
 		return "", fmt.Errorf("no default source; run hs interactively, use hs source set HARNESS, or pass --source HARNESS")
+	}
+	if err := RetiredError(preference.Source); err != nil {
+		return "", err
 	}
 	return preference.Source, nil
 }
