@@ -4,7 +4,7 @@ See what changed in harness-sync, which features are available in the latest dow
 
 ## What's new?
 
-- **[Use your skills and subagents in more tools](#sync-with-four-more-coding-tools):** Sync with Grok Build, Antigravity and Oh My Pi, or sync your skills with Muse Code.
+- **[Use your skills and subagents in more tools](#sync-with-four-more-harnesses):** Sync with Antigravity, Grok Build, Muse Code (skills only) and Oh My Pi.
 - **[Keep both when names clash](#keep-both-when-names-clash):** If a tool already has an agent or skill with the same name as yours, you keep both. This now works in every supported tool.
 - **[Move on from Gemini CLI and Cursor](#gemini-cli-and-cursor-are-no-longer-supported):** harness-sync no longer syncs with either one. See what to use instead and how to clean up old files.
 - **[Get help with a failed sync](#get-help-with-a-failed-sync):** Ask your preferred coding assistant what went wrong. Where supported, copy a diagnostic prompt and open your preferred CLI in one step.
@@ -14,13 +14,13 @@ See what changed in harness-sync, which features are available in the latest dow
 
 ## v0.1.3 (30 December, 2026)
 
-### Sync With Four More Coding Tools
+### Sync With Four More Harnesses
 
-- **Use more of your tools:** Sync your skills and subagents with Grok Build (`grok`), Antigravity (`antigravity`) and Oh My Pi (`omp`), and your skills with Muse Code (`muse`). Each can be a destination or your source, and you can import from it. Harness Assist can open them too, where supported.
+- **Use more of your tools:** Sync your skills and subagents with **Antigravity** (`antigravity`), **Grok Build** (`grok`), **Muse Code** (`muse`, skills only) and **Oh My Pi** (`omp`). Each can be a destination or your source, and you can import from it. Harness Assist can open them too, where supported.
 - **Preview your first sync:** After you upgrade, harness-sync includes any of these tools that it finds installed. Run `hs --dry-run` first to see what would change.
 - **Know that Muse Code agents stay behind:** Only skills are synced for now, because Muse Code does not say whether it loaded an agent. harness-sync names each agent it leaves out.
-- **Keep access limits, with care:** In Grok Build, Antigravity and Oh My Pi, the agent limits that harness-sync recognizes are kept or made stricter, and the summary names agents with reduced access. Some limits cannot be carried over. None have been tested in a running Grok or Antigravity session, so do not rely on them for security.
-- **Read the details for your tool:** See [Grok Build](../README.md#grok-build), [Antigravity](../README.md#antigravity), [Muse Code](../README.md#muse-code) and [Oh My Pi](../README.md#oh-my-pi) for folders, limits and known gaps.
+- **Keep access limits, with care:** In Antigravity, Grok Build and Oh My Pi, the agent limits that harness-sync recognizes are kept or made stricter, and the summary names agents with reduced access. Some limits cannot be carried over. None have been tested in a running Antigravity or Grok session, so do not rely on them for security.
+- **Read the details for your tool:** See [Antigravity](../README.md#antigravity), [Grok Build](../README.md#grok-build), [Muse Code](../README.md#muse-code) and [Oh My Pi](../README.md#oh-my-pi) for folders, limits and known gaps.
 
 ### Keep Both When Names Clash
 
