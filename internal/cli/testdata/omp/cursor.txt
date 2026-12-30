@@ -1,0 +1,20 @@
+## plain
+## readonly
+readonly: true
+## writable
+readonly: false
+## readonly-text
+readonly: "true"
+## readonly-null
+readonly: null
+## tools
+tools: [read]
+## tools-star
+tools: "*"
+## both
+readonly: true
+tools: [read]
+## other
+model: fast
+is_background: true
+mcpServers: {x: {}}

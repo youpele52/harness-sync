@@ -1,0 +1,604 @@
+## plain
+helper "---\nname: \"helper\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Fhelper.md -->\n\nWork alone.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+reviewer-custom "---\nname: \"reviewer-custom\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Freviewer.md -->\n\nWork alone.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+## tools-1
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## tools-2
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, bash, edit, write, web_search, todo, ask, task]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## tools-3
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## tools-4
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## tools-5
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `LS` needs `read` in omp, which the source does not allow
+! agent `lead`: access reduced: `NotebookRead` needs `read` in omp, which the source does not allow
+! agent `lead`: access reduced: `Skill` needs `read` in omp, which the source does not allow
+! agent `lead`: access reduced: `WebFetch` needs `read` in omp, which the source does not allow
+! native recognition and effective permissions are not verified
+## tools-6
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## tools-7
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `NotebookEdit` needs `edit` in omp, which the source does not allow
+! native recognition and effective permissions are not verified
+## tools-8
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, task]\nspawns: [\"helper\", \"reviewer-custom\"]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: cannot start `ghost` in omp because no synced agent has that name
+! native recognition and effective permissions are not verified
+## tools-9
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: cannot start `ghost` in omp because no synced agent has that name
+! native recognition and effective permissions are not verified
+## tools-10
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, task]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## tools-11
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: omp cannot match `Bash(git diff:*, git log:*)`, so they were left out
+! native recognition and effective permissions are not verified
+## tools-12
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `mcp__github`, `mcp__github__create` left out; the agent has no MCP servers in omp
+! native recognition and effective permissions are not verified
+## tools-13
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: omp cannot match `Magic`, so they were left out
+! native recognition and effective permissions are not verified
+## tools-14
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## tools-15
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `tools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "tools" is not translated
+## tools-16
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `tools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "tools" is not translated
+## tools-17
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `tools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "tools" is not translated
+## tools-18
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-1
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-2
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: omp cannot limit part of a tool, so `Bash(rm:*)` removes the whole tool
+! native recognition and effective permissions are not verified
+## denied-3
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-4
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask, task]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-5
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-6
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## denied-7
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: omp cannot limit part of a tool, so `WebFetch(domain:example.com)` removes the whole tool
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## denied-8
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## denied-9
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## denied-10
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-11
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask, task]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-12
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask, task]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-13
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, write, web_search, todo, ask, task]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-14
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `disallowedTools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "disallowedTools" is not translated
+## denied-15
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `disallowedTools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "disallowedTools" is not translated
+## denied-16
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `disallowedTools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "disallowedTools" is not translated
+## denied-17
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-18
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-19
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp cannot deny `LS`, `NotebookRead`, `Skill`, `Magic` separately
+! native recognition and effective permissions are not verified
+## denied-20
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `disallowedTools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "disallowedTools" is not translated
+## denied-21
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-22
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [grep, glob, bash, edit, write, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-search-fetch-listed
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-from-list
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-fetch-no-read
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [grep]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## denied-task
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## mode-plan
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, web_search, todo, ask]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `permissionMode` `plan` allows no changes, so the agent has no `bash`, `edit`, `write`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+## mode-dontask
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, web_search, todo, ask]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `permissionMode` `dontAsk` allows no changes, so the agent has no `bash`, `edit`, `write`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+## mode-default
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: `permissionMode` only changes prompts here; omp uses its own approval settings
+! native recognition and effective permissions are not verified
+## mode-manual
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: `permissionMode` only changes prompts here; omp uses its own approval settings
+! native recognition and effective permissions are not verified
+## mode-acceptedits
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: `permissionMode` only changes prompts here; omp uses its own approval settings
+! native recognition and effective permissions are not verified
+## mode-auto
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: `permissionMode` only changes prompts here; omp uses its own approval settings
+! native recognition and effective permissions are not verified
+## mode-bypasspermissions
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: `permissionMode` only changes prompts here; omp uses its own approval settings
+! native recognition and effective permissions are not verified
+## mode-readonly
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `permissionMode` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "permissionMode" is not translated
+## mode-plan-list
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `permissionMode` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "permissionMode" is not translated
+## mode-plan-tools
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `permissionMode` `plan` allows no changes, so the agent has no `bash`, `edit`, `task` there
+! native recognition and effective permissions are not verified
+## hook-1
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `Bash` does not run in omp, so the agent has no `bash` there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-2
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, web_search, todo, ask]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `Edit|Write, Task` does not run in omp, so the agent has no `edit`, `write`, `task` there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-3
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [grep, glob, bash, edit, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `Read` does not run in omp, so the agent has no `read` there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-4
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `Monitor` does not run in omp, so the agent has no `bash` there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-5
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-6
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-7
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `WebFetch|mcp__github__write` does not run in omp, so the agent has no MCP servers there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-8
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `^(WebFetch|mcp__.*)$` does not run in omp, so the agent has no MCP servers there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-9
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `mcp__github__write` does not run in omp, so the agent has no MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-10
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: a `PreToolUse` hook for every tool does not run in omp, so the agent has no `read`, `grep`, `glob`, `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-11
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: a `PreToolUse` hook for every tool does not run in omp, so the agent has no `read`, `grep`, `glob`, `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-12
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `.*` does not run in omp, so the agent has no `read`, `grep`, `glob`, `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-13
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `.+` does not run in omp, so the agent has no `read`, `grep`, `glob`, `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-14
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `^.*$` does not run in omp, so the agent has no `read`, `grep`, `glob`, `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-15
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `^(Bash|Edit)$` does not run in omp, so the agent has no `bash`, `edit` there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-16
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `^Bash$` does not run in omp, so the agent has no `bash` there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-17
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `mcp__github__.*` does not run in omp, so the agent has no MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-18
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, web_search, todo, ask, task]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `Bash.*` does not run in omp, so the agent has no `bash`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-19
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, web_search, ask, task]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `^Bash$|Write$` does not run in omp, so the agent has no `bash`, `write`, `todo`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-20
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `^Notebook.*` does not run in omp, so the agent has no `edit` there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-21
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `^[^a-z]` does not run in omp, so the agent has no `read`, `grep`, `glob`, `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task` there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-22
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `$` does not run in omp, so the agent has no `read`, `grep`, `glob`, `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-23
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-24
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [grep, glob, web_search, todo, ask]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `^(?!Read)` does not run in omp, so the agent has no `read`, `bash`, `edit`, `write`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-25
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, web_search, todo, ask]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `\Agent` does not run in omp, so the agent has no `bash`, `edit`, `write`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-26
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, web_search, todo, ask]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `(Bash` does not run in omp, so the agent has no `bash`, `edit`, `write`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-27
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, todo, ask, task]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `Web.*` does not run in omp, so the agent has no `web_search`, MCP servers there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-28
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-29
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-no-matcher
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: a `PreToolUse` hook for every tool does not run in omp, so the agent has no `read`, `grep`, `glob`, `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-list-matcher
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: a `PreToolUse` hook for every tool does not run in omp, so the agent has no `read`, `grep`, `glob`, `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-text-event
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: a `PreToolUse` hook for every tool does not run in omp, so the agent has no `read`, `grep`, `glob`, `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-text
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: a `PreToolUse` hook for every tool does not run in omp, so the agent has no `read`, `grep`, `glob`, `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-empty
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-no-commands
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-other
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-permission-request
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-with-tools
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `Bash` does not run in omp, so the agent has no `bash` there
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## hook-two
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, web_search, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: the `PreToolUse` hook for `Bash` does not run in omp, so the agent has no `bash` there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+## combined
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Claude Code delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `permissionMode` `dontAsk` allows no changes, so the agent has no `bash`, `task` there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+! source field "hooks" is not translated
+! source field "mcpServers" is not translated
+! source field "model" is not translated

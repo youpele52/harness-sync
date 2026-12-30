@@ -24,7 +24,7 @@ type fileChange struct {
 func (d *diagnostic) filterDiff(f diagnosticFlags) {
 	p := f.projection
 	sources := map[string]string{}
-	for _, rename := range d.AgentRenames {
+	for _, rename := range append(slices.Clone(d.AgentRenames), d.SkillRenames...) {
 		sources[rename.Destination] = rename.SourceName
 	}
 	match := func(path string) bool {
@@ -38,7 +38,7 @@ func (d *diagnostic) filterDiff(f diagnosticFlags) {
 		}
 		name := filepath.Base(path)
 		if kind != "file" {
-			return f.skill != "" && name == f.skill
+			return f.skill != "" && (sources[path] == f.skill || staleSource(*p, path) == f.skill || name == f.skill)
 		}
 		return f.agent != "" && (sources[path] == f.agent || staleSource(*p, path) == f.agent || name == f.agent+".md" || name == f.agent+".agent.md" || name == f.agent+".toml")
 	}
@@ -85,8 +85,17 @@ func staleSource(p syncer.Projection, path string) string {
 		return ""
 	}
 	for _, target := range p.Input.Targets {
-		if _, agents, suffix, err := inspection.OutputPaths(target); err == nil && filepath.Dir(path) == agents {
-			source, _ := agentname.Source(inspection.Renderer(target.Name), strings.TrimSuffix(filepath.Base(path), suffix))
+		skills, agents, suffix, err := inspection.OutputPaths(target)
+		if err != nil {
+			continue
+		}
+		renderer, name := inspection.Renderer(target.Name), filepath.Base(path)
+		switch filepath.Dir(path) {
+		case agents:
+			source, _ := p.Input.Names.Source(renderer, agentname.Agent, strings.TrimSuffix(name, suffix))
+			return source
+		case skills:
+			source, _ := p.Input.Names.Source(renderer, agentname.Skill, name)
 			return source
 		}
 	}
@@ -108,7 +117,7 @@ func changeText(p syncer.Projection, op plan.Intent) string {
 			old = files
 		}
 		if op.Action != "remove" {
-			files, hash, err := skillcopy.FileHashes(p.Copies[op.Destination])
+			files, hash, err := p.Copies[op.Destination].FileHashes()
 			if err != nil || hash != op.Value {
 				return "Source changed during comparison"
 			}

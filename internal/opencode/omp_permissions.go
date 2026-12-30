@@ -47,14 +47,14 @@ type permissionRule struct {
 	narrow bool
 }
 
-var ompActions = map[string][]string{
+var toolActions = map[string][]string{
 	"read": {"read"}, "grep": {"grep"}, "glob": {"glob"}, "find": {"glob"}, "bash": {"bash"}, "shell": {"bash"},
 	"edit": {"edit", "write"}, "write": {"edit", "write"}, "patch": {"edit", "write"}, "apply_patch": {"edit", "write"}, "multiedit": {"edit", "write"},
 	"task": {"task"}, "subagent": {"task"}, "websearch": {"web_search"}, "webfetch": {"webfetch"}, "list": {"ls"}, "ls": {"ls"},
 	"external_directory": {"external_directory"},
 }
 
-// Known OpenCode actions without an omp tool. Any other name may be an MCP tool.
+// Known OpenCode actions without a neutral tool. Any other name may be an MCP tool.
 var otherActions = []string{"skill", "question", "todowrite", "todoread", "lsp", "codesearch", "external_directory", "doom_loop", "generate_image", "execute", "batch", "invalid", "plan_enter", "plan_exit"}
 
 // permissionField holds the outcome of one source field.
@@ -179,7 +179,7 @@ func applyRules(field string, rules []permissionRule) permissionField {
 			clear(result.mcp)
 			continue
 		}
-		tools := ompActions[rule.action]
+		tools := toolActions[rule.action]
 		// Only OpenCode's own `edit` permission covers all file changes.
 		if rule.allow && len(tools) == 2 && (field == "tools" || rule.action != "edit") {
 			tools = []string{"edit"}
@@ -188,7 +188,7 @@ func applyRules(field string, rules []permissionRule) permissionField {
 			}
 		}
 		if wildcard {
-			for action, names := range ompActions {
+			for action, names := range toolActions {
 				if ok, err := path.Match(rule.action, action); ok || err != nil {
 					tools = append(slices.Clone(tools), names...)
 				}
@@ -235,12 +235,12 @@ func (l resolvedLayer) decide(tool string) (granted, denied, ignored bool) {
 	return granted && !denied, denied, false
 }
 
-type ompResolver struct {
+type resolver struct {
 	layers           []resolvedLayer // the agent first, then the config
 	unclear, ignored []string
 }
 
-func (r *ompResolver) decide(tool string, byDefault bool) (allowed, denied bool) {
+func (r *resolver) decide(tool string, byDefault bool) (allowed, denied bool) {
 	for _, layer := range r.layers {
 		granted, denied, ignored := layer.decide(tool)
 		if ignored {
@@ -265,7 +265,7 @@ func (r *ompResolver) decide(tool string, byDefault bool) (allowed, denied bool)
 }
 
 // active drops the config layer once the agent sets a value for everything.
-func (r *ompResolver) active() []resolvedLayer {
+func (r *resolver) active() []resolvedLayer {
 	if set, _ := r.layers[0].global(); set {
 		return r.layers[:1]
 	}
@@ -274,7 +274,7 @@ func (r *ompResolver) active() []resolvedLayer {
 
 // outsideDenied reports a limit on folders outside the project. The agent's own
 // value wins over the config's.
-func (r *ompResolver) outsideDenied() bool {
+func (r *resolver) outsideDenied() bool {
 	for _, layer := range r.active() {
 		if granted, denied, ignored := layer.decide("external_directory"); granted || denied {
 			return denied && !ignored
@@ -283,11 +283,12 @@ func (r *ompResolver) outsideDenied() bool {
 	return false
 }
 
-// ompPermissions maps OpenCode permissions without widening them. An agent's
-// own rules apply on top of base. delegates are its targets' names in omp.
-func ompPermissions(base, own permissionLayer, delegates []string) mdsource.OmpPolicy {
-	p := mdsource.OmpPolicy{Translated: slices.Clone(permissionFields)}
-	r := &ompResolver{layers: []resolvedLayer{own.read(), base.read()}}
+// agentPolicy maps OpenCode permissions without widening them. An agent's
+// own rules apply on top of base. delegates are its
+// agents' names in the target.
+func agentPolicy(t *mdsource.PolicyTarget, base, own permissionLayer, delegates []string) mdsource.Policy {
+	p := mdsource.Policy{Translated: slices.Clone(permissionFields)}
+	r := &resolver{layers: []resolvedLayer{own.read(), base.read()}}
 	tools := map[string]bool{}
 	for _, tool := range []string{"read", "grep", "glob", "bash", "edit", "write"} {
 		tools[tool], _ = r.decide(tool, true)
@@ -298,26 +299,26 @@ func ompPermissions(base, own permissionLayer, delegates []string) mdsource.OmpP
 	fetch, fetchDenied := r.decide("webfetch", false)
 	list, _ := r.decide("ls", false)
 	tools["web_search"] = search
-	if tools["read"] && !fetch && (fetchDenied || searchDenied) {
-		p.Warn(mdsource.OmpURLWarning)
-	}
 	for _, item := range []struct {
 		tool   string
 		wanted bool
 	}{{"list", list}, {"webfetch", fetch}} {
-		if item.wanted && !tools["read"] {
-			p.Reduce("`" + item.tool + "` needs `read` in omp, which the source does not allow")
+		if item.wanted && !t.ReadCovers {
+			p.Reduce(t.Name + " cannot match `" + item.tool + "`, so it was left out")
+		} else if item.wanted && !tools["read"] {
+			p.Reduce("`" + item.tool + "` needs `read` in " + t.Name + ", which the source does not allow")
 		}
 	}
 	if tools["task"] {
 		p.Spawns = delegates
 		p.Translated = append(p.Translated, "delegates")
 	} else if len(delegates) > 0 {
-		p.Reduce("the source denies delegation, so the agent cannot start " + mdsource.QuoteNames(delegates) + " in omp")
+		p.Reduce("the source denies delegation, so the agent cannot start " + mdsource.QuoteNames(delegates) + " in " + t.Name)
 	} else if granted, _, _ := r.layers[0].decide("task"); granted {
-		p.Reduce("the source names no agents to delegate to, so the agent cannot start any in omp")
+		p.Reduce("the source names no agents to delegate to, so the agent cannot start any in " + t.Name)
 	}
 	var lost []string
+	fetchLimited := false
 	for _, layer := range r.active() {
 		if _, denied := layer.global(); denied {
 			p.NoMCP = true
@@ -330,12 +331,13 @@ func ompPermissions(base, own permissionLayer, delegates []string) mdsource.OmpP
 				if slices.Contains(otherActions, action) {
 					continue
 				}
-				for _, tool := range ompActions[action] {
+				fetchLimited = fetchLimited || !fetch && slices.Contains(toolActions[action], "webfetch")
+				for _, tool := range toolActions[action] {
 					if allowed, _ := r.decide(tool, tool != "web_search" && tool != "webfetch" && tool != "ls"); !allowed {
 						r.unclear = append(r.unclear, action)
 					}
 				}
-				if ompActions[action] == nil {
+				if toolActions[action] == nil {
 					lost = append(lost, action)
 				}
 			}
@@ -355,18 +357,19 @@ func ompPermissions(base, own permissionLayer, delegates []string) mdsource.OmpP
 		delete(tools, "bash")
 		delete(tools, "edit")
 		delete(tools, "write")
-		p.Reduce("omp cannot enforce `external_directory`, so the agent has no `bash`, `edit` or `write` there")
+		p.Reduce(t.Name + " cannot enforce `external_directory`, so the agent has no `bash`, `edit` or `write` there")
 	}
 	if p.NoMCP && len(lost) > 0 {
-		p.Reduce("omp cannot allow only " + quoteSet(lost) + ", so the agent has no MCP servers there")
+		p.Reduce(t.Name + " cannot allow only " + quoteSet(lost) + ", so the agent has no MCP servers there")
 	}
 	if len(r.unclear) > 0 {
-		p.Reduce("omp cannot express the ask, pattern or unrecognised rules for " + quoteSet(r.unclear) + ", so they are denied there")
+		p.Reduce(t.Name + " cannot express the ask, pattern or unrecognised rules for " + quoteSet(r.unclear) + ", so they are denied there")
 	}
 	if len(r.ignored) > 0 {
 		p.Reduce("a global denial overrides what `tools` allows for " + quoteSet(r.ignored))
 	}
 	p.SetTools(tools)
+	p.SetFetch(t, !fetch && (fetchDenied || searchDenied), fetchLimited)
 	return p
 }
 

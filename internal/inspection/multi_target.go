@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"harness-sync/internal/agentname"
 	"harness-sync/internal/model"
 	"harness-sync/internal/plan"
 	"harness-sync/internal/portability"
@@ -18,6 +19,12 @@ type Target struct {
 	Name       string
 	Root       string
 	SkillsRoot string
+}
+
+// SkillNaming maps source skill names to their names in one target.
+type SkillNaming struct {
+	Names    map[string]string
+	Warnings []string
 }
 
 // Request is a restricted point-in-time inspection, never authorization.
@@ -31,6 +38,8 @@ type Request struct {
 	Portability              portability.Portability
 	Rendered                 []model.RenderedTarget
 	Targets                  []Target
+	Names                    agentname.Table        // nil uses the built-in names
+	SkillNames               map[string]SkillNaming // by render target, only where a skill is renamed
 	PreparePi, Prune, Status bool
 }
 
@@ -232,6 +241,9 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 	}
 	inspection.Warnings = append(inspection.Warnings, warnings...)
 	inspection.Warnings = append(inspection.Warnings, "unrelated target content and compatibility-root precedence are not fully inspected")
+	if len(req.SkillNames) > 0 {
+		inspection.Warnings = append(inspection.Warnings, "renamed skills are shown under their source names; use hs --dry-run for the exact outputs")
+	}
 	if copilotRoot != nil {
 		if err := inspectCopilotAliases(copilotRoot, copilotAgents, &inspection); err != nil {
 			return nil, err

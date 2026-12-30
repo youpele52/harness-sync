@@ -7,7 +7,7 @@ type document struct {
 	source                  string
 	skipReason              string
 	metadata                map[string]any
-	base, own               permissionLayer // for omp only
+	base, own               permissionLayer // for targets with an access policy
 }
 
 func parseDocument(data []byte, name string) (document, error) {

@@ -1,0 +1,294 @@
+## plain
+helper "---\nname: \"helper\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Fhelper.md -->\n\nWork alone.\n"
+! Pi tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+reviewer-custom "---\nname: \"reviewer-custom\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Freviewer.md -->\n\nWork alone.\n"
+! Pi tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+## tools-1
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## tools-2
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [glob]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `ls` needs `read` in omp, which the source does not allow
+! native recognition and effective permissions are not verified
+## tools-3
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: omp cannot match `mcp:github`, `./tool.ts`, `magic`, so they were left out
+! native recognition and effective permissions are not verified
+## tools-4
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## tools-5
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## tools-6
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `tools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "tools" is not translated
+## tools-7
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, task]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## tools-8
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, bash]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## exclude-1
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## exclude-2
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## exclude-3
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## exclude-4
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `mcp:github` may be MCP tools, so the agent has no MCP servers in omp
+! native recognition and effective permissions are not verified
+## exclude-5
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## exclude-6
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## exclude-7
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## exclude-8
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## exclude-9
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## exclude-10
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## exclude-11
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `excludeTools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "excludeTools" is not translated
+## exclude-12
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `magic` may be MCP tools, so the agent has no MCP servers in omp
+! native recognition and effective permissions are not verified
+## exclude-read-list
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [grep]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## exclude-web-no-read
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [grep]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## agents
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, task]\nspawns: [\"helper\", \"reviewer-custom\"]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: cannot start `ghost` in omp because no synced agent has that name
+! native recognition and effective permissions are not verified
+## agents-no-tools
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## agents-nested
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## agents-empty
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## agents-unknown
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: cannot start `ghost` in omp because no synced agent has that name
+! native recognition and effective permissions are not verified
+## agents-malformed
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: cannot start `allowedAgents` in omp because no synced agent has that name
+! native recognition and effective permissions are not verified
+## depth-0
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `maxSubagentDepth` allows no further agents, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## depth-tools-0
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `maxSubagentDepth` allows no further agents, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## depth-1
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## depth-tools-1
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, task]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp's `task.maxRecursionDepth` setting replaces `maxSubagentDepth`
+! native recognition and effective permissions are not verified
+## depth-2
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## depth-tools-2
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, task]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp's `task.maxRecursionDepth` setting replaces `maxSubagentDepth`
+! native recognition and effective permissions are not verified
+## depth-minus
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `maxSubagentDepth` allows no further agents, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## depth-tools-minus
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `maxSubagentDepth` allows no further agents, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## depth-none
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `maxSubagentDepth` allows no further agents, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## depth-tools-none
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `maxSubagentDepth` allows no further agents, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## depth-1-5
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `maxSubagentDepth` allows no further agents, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## depth-tools-1-5
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `maxSubagentDepth` allows no further agents, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## nested-true
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## nested-tools-true
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, task]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## nested-false
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `allowNestedSubagents` is off, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## nested-tools-false
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `allowNestedSubagents` is off, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## nested-text
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `allowNestedSubagents` is off, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## nested-tools-text
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `allowNestedSubagents` is off, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## nested-null
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `allowNestedSubagents` is off, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## nested-tools-null
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `allowNestedSubagents` is off, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## extensions
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## other
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Pi tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "model" is not translated
+! source field "thinking" is not translated

@@ -53,7 +53,7 @@ func RenderNamedTarget(inventory Inventory, o RenderOptions) ([]RenderedAgent, e
 		names = append(names, agent.Name)
 	}
 	o.Hints.Occupied = append(skippedAgents(inventory.Issues), o.Hints.Occupied...)
-	changed := agentname.Assign(o.Target, names, o.Hints)
+	changed := agentname.Table(nil).Assign(o.Target, agentname.Agent, names, o.Hints)
 	spawns := func(wanted []string) (assigned, unknown []string) {
 		known := map[string]string{}
 		for _, name := range names {
@@ -90,9 +90,11 @@ func RenderNamedTarget(inventory Inventory, o RenderOptions) ([]RenderedAgent, e
 		switch o.Target {
 		case "opencode":
 			rendered.Content, rendered.Warnings = renderOpenCodeAgent(agent, description, o.Label)
-		case "omp":
-			rendered.Content, rendered.Warnings = renderOmpAgent(agent, rendered.Name, description, o, spawns)
 		default:
+			if target := PolicyTargetFor(o.Target); target != nil {
+				rendered.Content, rendered.Warnings = renderPolicyAgent(agent, rendered.Name, description, o, target, spawns)
+				break
+			}
 			rendered.Content, rendered.Warnings = renderTargetAgent(agent, rendered.Name, description, o.Label, o.Target)
 		}
 		if warning := agentname.MentionWarning(agent.Name, changed, description, agent.Body); warning != "" {
@@ -104,8 +106,8 @@ func RenderNamedTarget(inventory Inventory, o RenderOptions) ([]RenderedAgent, e
 	return result, nil
 }
 
-func renderOmpAgent(agent AgentDocument, name, description string, o RenderOptions, spawns ompSpawns) (string, []string) {
-	policy := ompAccess(o.SourceID, agent.Metadata, spawns)
+func renderPolicyAgent(agent AgentDocument, name, description string, o RenderOptions, target *PolicyTarget, spawns spawnNames) (string, []string) {
+	policy := sourcePolicy(target, o.SourceID, agent.Metadata, spawns)
 	translated := map[string]bool{"name": true, "description": true}
 	for _, field := range policy.Translated {
 		translated[field] = true
@@ -118,8 +120,8 @@ func renderOmpAgent(agent AgentDocument, name, description string, o RenderOptio
 			warnings[1] = o.Label + " delegation semantics in the prompt are not translated"
 		}
 	}
-	marker := "<!-- harness-sync:managed version=2 target=omp source=" + url.PathEscape(agent.Path) + " -->"
-	content := OmpFrontmatter(name, description, policy) + "\n" + marker + "\n\n" + strings.TrimRight(agent.Body, "\r\n") + "\n"
+	marker := "<!-- harness-sync:managed version=2 target=" + o.Target + " source=" + url.PathEscape(agent.Path) + " -->"
+	content := target.Frontmatter(name, description, policy) + "\n" + marker + "\n\n" + strings.TrimRight(agent.Body, "\r\n") + "\n"
 	return content, append(warnings, policy.AgentWarnings(agent.Name)...)
 }
 

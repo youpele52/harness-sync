@@ -8,6 +8,7 @@ import (
 
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/plan"
+	"harness-sync/internal/skillcopy"
 )
 
 // A projection stays in memory: it can contain prompts and private asset paths.
@@ -15,7 +16,7 @@ type Projection struct {
 	Desired    map[string]plan.DesiredOutput
 	Input      inspection.Request
 	Payload    map[string][]byte
-	Copies     map[string]string
+	Copies     map[string]skillcopy.Source
 	Observed   map[string]plan.ObservedOutput
 	operations []plan.Intent
 	conflicts  []plan.IntentConflict

@@ -1,15 +1,14 @@
 package syncer
 
 import (
+	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"harness-sync/internal/plan"
-	"harness-sync/internal/skillcopy"
 )
 
-func (b *batch) perform(op plan.Intent) (plan.ObservedOutput, error) {
+func (b *batch) perform(op plan.Intent) (result plan.ObservedOutput, fail error) {
 	empty := plan.ObservedOutput{}
 	path := op.Destination
 	dir := filepath.Dir(path)
@@ -60,17 +59,13 @@ func (b *batch) perform(op plan.Intent) (plan.ObservedOutput, error) {
 		return empty, nil
 	}
 	stage := filepath.Join(dir, ".hs-"+token())
-	var err error
-	switch op.Kind {
-	case "file":
-		err = writeNew(stage, b.payload[path])
-	case "link":
-		err = os.Symlink(op.Value, stage)
-	case "copy":
-		_, err = skillcopy.Stage(b.copies[path], stage)
-	default:
-		return empty, fmt.Errorf("invalid output type")
-	}
+	created, err := b.stage(op, stage)
+	published := false
+	defer func() {
+		if !published && created != nil {
+			fail = errors.Join(fail, b.discardStage(stage, op.Kind, created))
+		}
+	}()
 	if err != nil {
 		return empty, err
 	}
@@ -79,7 +74,7 @@ func (b *batch) perform(op plan.Intent) (plan.ObservedOutput, error) {
 		return empty, err
 	}
 	if prepared.Object.Kind != op.Kind || op.Kind == "link" && prepared.Object.Target != op.Value || op.Kind != "link" && prepared.Object.ContentSHA256 != op.Value {
-		return empty, fmt.Errorf("staged output differs from plan: %s", stage)
+		return empty, fmt.Errorf("staged output differs from plan")
 	}
 	publishedID, release, err := pinStage(stage, prepared.Object.Identity, op.Kind == "copy")
 	if err != nil {
@@ -123,6 +118,7 @@ func (b *batch) perform(op plan.Intent) (plan.ObservedOutput, error) {
 	if err != nil {
 		return empty, err
 	}
+	published = true
 	if err = syncDir(dir); err != nil {
 		return empty, err
 	}

@@ -58,7 +58,7 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 		r.SourceWarnings = append(r.SourceWarnings, "canonical plural skill and Markdown agent directories and limited V1- or V2-shaped inline agents are inspected; other configured, compatible and project discovery surfaces are not inspected and source promotion is unverified")
 	}
 	targets := options.Targets
-	request := inspection.Request{Source: selected, State: options.StateRoot, Targets: targets, Prune: options.Prune, Status: options.Status, PreparePi: options.PreparePi}
+	request := inspection.Request{Names: nameTable, Source: selected, State: options.StateRoot, Targets: targets, Prune: options.Prune, Status: options.Status, PreparePi: options.PreparePi}
 	var renderers []string
 	for _, spec := range targets {
 		if spec.Name == selected {
@@ -79,6 +79,8 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 	}
 	var docs mdsource.Inventory
 	var label string
+	var hints itemHints
+	var skillTexts, agentTexts map[string]string
 	var err error
 	switch selected {
 	case "opencode":
@@ -93,17 +95,18 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 		if len(renderers) == 0 && options.Skip == nil {
 			inventory, portability, err = opencode.Inspect(root, hasBinary)
 		} else {
-			hints, hintErr := nameHints(options.StateRoot, selected, root, targets, renderers)
-			if hintErr != nil {
-				return hintErr
+			hints, err = nameHints(options.StateRoot, selected, root, filepath.Join(root, "skills"), targets, renderers)
+			if err != nil {
+				return err
 			}
-			inventory, portability, request.Rendered, err = opencode.InspectFiltered(root, hasBinary, renderers, options.Skip, hints)
+			inventory, portability, request.Rendered, err = opencode.InspectFiltered(root, hasBinary, renderers, options.Skip, hints.agents)
 		}
 		if err != nil {
 			return err
 		}
 		r.Canonical, r.Portability = &inventory, &portability
 		request.Agents, request.Issues = inventory.Agents, inventory.Skipped
+		skillTexts, agentTexts = inventory.SkillTexts, inventory.AgentTexts
 		if options.PreviewPi {
 			r.Scope = "source-inventory-and-pi-illustration"
 			r.PiPreview, err = previewPi(root, options.PiRoot, options.StateRoot, options.PreparePi, inventory, portability)
@@ -189,12 +192,17 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 		portability := classifyMarkdownSkills(docs)
 		r.Portability = &portability
 		request.Agents, request.Issues = docs.Agents, docs.Issues
-		hints, err := nameHints(options.StateRoot, selected, r.Root, targets, renderers)
+		skills := request.Skills
+		if skills == "" {
+			skills = filepath.Join(r.Root, "skills")
+		}
+		skillTexts, agentTexts = documentTexts(docs)
+		hints, err = nameHints(options.StateRoot, selected, r.Root, skills, targets, renderers)
 		if err != nil {
 			return err
 		}
 		for _, target := range renderers {
-			agents, err := mdsource.RenderNamedTarget(docs, mdsource.RenderOptions{SourceID: selected, Label: label, Target: target, Hints: hints[target]})
+			agents, err := mdsource.RenderNamedTarget(docs, mdsource.RenderOptions{SourceID: selected, Label: label, Target: target, Hints: hints.agents[target]})
 			if err != nil {
 				return err
 			}
@@ -222,6 +230,7 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 		request.Skills = filepath.Join(r.Root, "skills")
 	}
 	request.Portability = *r.Portability
+	request.SkillNames = skillNames(request, hints.skills, skillTexts, agentTexts)
 	if options.SyncInput != nil {
 		*options.SyncInput = request
 		return nil

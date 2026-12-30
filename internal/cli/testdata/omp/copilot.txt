@@ -1,0 +1,40 @@
+## plain
+## tools
+tools: [read, search]
+## tools-star
+tools: ["*"]
+## tools-empty
+tools: []
+## agents
+agents: [helper]
+## agents-empty
+agents: []
+## agents-star
+agents: ["*"]
+## github
+github: {permissions: {issues: read}}
+## server
+mcp-servers: {x: {command: run, tools: ["*"]}}
+## server-tools
+mcp-servers: {x: {tools: [get]}}
+## server-camel
+mcpServers: {x: {tools: [get]}}
+## server-malformed
+mcp-servers: {x: run}
+## hook
+hooks: {preToolUse: [{bash: guard.sh}]}
+## hook-matcher
+hooks: {PreToolUse: [{matcher: bash, command: guard.sh}]}
+## hook-empty
+hooks: {preToolUse: []}
+## hook-post
+hooks: {postToolUse: [{bash: log.sh}]}
+## hook-text
+hooks: x
+## github-hook
+github: {toolsets: [issues]}
+hooks: {preToolUse: [{bash: x}]}
+## other
+model: x
+target: vscode
+infer: false

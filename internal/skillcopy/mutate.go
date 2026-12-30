@@ -18,7 +18,15 @@ import (
 // for the verified source and staged trees. Files are created privately; Unix
 // executable bits are retained while other permission bits are ignored.
 func Stage(source, absentDest string) (string, error) {
-	sourceRoot, err := openDirectoryRoot(source)
+	return Source{Path: source}.Stage(absentDest)
+}
+
+func (s Source) Stage(absentDest string) (string, error) { return s.StageNoting(absentDest, nil) }
+
+// StageNoting reports the new directory to note, so that a caller can find it
+// again when staging fails later on.
+func (s Source) StageNoting(absentDest string, note func(os.FileInfo)) (string, error) {
+	sourceRoot, err := openDirectoryRoot(s.Path)
 	if err != nil {
 		return "", err
 	}
@@ -47,7 +55,10 @@ func Stage(source, absentDest string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	state := &treeWalker{hash: sha256.New(), visit: func(name string, mode fs.FileMode, directory bool, reader io.Reader, size int64) error {
+	if note != nil {
+		note(created)
+	}
+	state := &treeWalker{source: s, hash: sha256.New(), visit: func(name string, mode fs.FileMode, directory bool, reader io.Reader, size int64) error {
 		if name == "." {
 			return nil
 		}
@@ -84,6 +95,9 @@ func Stage(source, absentDest string) (string, error) {
 	if err := state.walk(sourceRoot, ".", 0); err != nil {
 		return "", fmt.Errorf("stage copy at %s is incomplete: %w", absentDest, err)
 	}
+	if err := s.check(state); err != nil {
+		return "", err
+	}
 	current, err := os.Lstat(absentDest)
 	if err != nil || !current.IsDir() || !os.SameFile(created, current) {
 		return "", fmt.Errorf("stage directory changed while copying")
@@ -96,7 +110,7 @@ func Stage(source, absentDest string) (string, error) {
 	if stagedDigest != digest {
 		return "", fmt.Errorf("staged tree verification failed")
 	}
-	sourceDigest, err := Digest(source)
+	sourceDigest, err := s.Digest()
 	if err != nil {
 		return "", err
 	}

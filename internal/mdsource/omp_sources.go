@@ -5,24 +5,24 @@ import (
 	"strings"
 )
 
-// ompSpawns maps allowed agent names to their names in omp.
-type ompSpawns func(names []string) (assigned, unknown []string)
+// spawnNames maps allowed agent names to their names in the target.
+type spawnNames func(names []string) (assigned, unknown []string)
 
-func ompAccess(sourceID string, metadata map[string]any, spawns ompSpawns) OmpPolicy {
+func sourcePolicy(t *PolicyTarget, sourceID string, metadata map[string]any, spawns spawnNames) Policy {
 	switch sourceID {
 	case "claude-code":
-		return claudeOmpPolicy(metadata, spawns)
+		return claudePolicy(t, metadata, spawns)
 	case "pi":
-		return piOmpPolicy(metadata, spawns)
+		return piPolicy(t, metadata, spawns)
 	case "codex":
-		return codexOmpPolicy(metadata)
+		return codexPolicy(t, metadata)
 	}
-	return fixedOmpPolicy(sourceID, metadata)
+	return fixedPolicy(t, sourceID, metadata)
 }
 
-// fixedOmpPolicy covers sources whose tool lists have no safe mapping.
-func fixedOmpPolicy(sourceID string, metadata map[string]any) OmpPolicy {
-	l := newOmpLimiter()
+// fixedPolicy covers sources whose tool lists have no safe mapping.
+func fixedPolicy(t *PolicyTarget, sourceID string, metadata map[string]any) Policy {
+	l := newLimiter(t)
 	// These fields are safe only when they allow everything.
 	fields := map[string][]string{
 		"cursor": {"tools"}, "copilot": {"tools", "agents"}, "devin-local": {"allowed-tools", "tools"},
@@ -45,7 +45,7 @@ func fixedOmpPolicy(sourceID string, metadata map[string]any) OmpPolicy {
 		if value, exists := metadata["readonly"]; exists {
 			l.Translated = append(l.Translated, "readonly")
 			if value == true {
-				l.limit("`readonly` allows only reading", true, ompBeyondReading...)
+				l.limit("`readonly` allows only reading", true, beyondReading...)
 			} else if value != false {
 				unmapped = append(unmapped, "readonly")
 			}
@@ -54,7 +54,7 @@ func fixedOmpPolicy(sourceID string, metadata map[string]any) OmpPolicy {
 		if value, exists := metadata["max-nesting"]; exists {
 			l.Translated = append(l.Translated, "max-nesting")
 			if positiveNumber(value) {
-				l.Warn(ompDepthWarning("max-nesting"))
+				l.Warn(t.depthWarning("max-nesting"))
 			} else {
 				l.limit("`max-nesting` allows no further agents", false, "task")
 			}
@@ -62,7 +62,7 @@ func fixedOmpPolicy(sourceID string, metadata map[string]any) OmpPolicy {
 	case "copilot":
 		serverFields = []string{"mcp-servers", "mcpServers"}
 		if metadata["github"] != nil {
-			l.limit("`github` limits cannot be enforced in omp", true)
+			l.limit("`github` limits cannot be enforced in "+t.Name, true)
 		}
 		// Copilot matchers use other tool names, so any hook may cover any tool.
 		events, ok := metadata["hooks"].(map[string]any)
@@ -71,7 +71,7 @@ func fixedOmpPolicy(sourceID string, metadata map[string]any) OmpPolicy {
 			guarded = guarded || strings.EqualFold(event, "PreToolUse") && len(hookMatchers(events, event)) > 0
 		}
 		if guarded {
-			l.limit("`hooks` before tool use do not run in omp", true, ompTools...)
+			l.limit("`hooks` before tool use do not run in "+t.Name, true, policyTools...)
 		}
 	case "gemini":
 		serverFields = []string{"mcp_servers", "mcpServers"}
@@ -86,11 +86,11 @@ func fixedOmpPolicy(sourceID string, metadata map[string]any) OmpPolicy {
 			return false
 		})
 		if limited {
-			l.limit("`"+field+"` limits cannot be enforced in omp", true)
+			l.limit("`"+field+"` limits cannot be enforced in "+t.Name, true)
 		}
 	}
 	if len(unmapped) > 0 {
-		return closedOmpPolicy(unmapped...)
+		return closedPolicy(t, unmapped...)
 	}
 	return l.finish()
 }
@@ -125,13 +125,9 @@ func positiveNumber(value any) bool {
 	return ok && number.String() != "0" && !strings.ContainsAny(number.String(), "-.eE")
 }
 
-func ompDepthWarning(field string) string {
-	return "omp's `task.maxRecursionDepth` setting replaces `" + field + "`"
-}
-
-func closedOmpPolicy(fields ...string) OmpPolicy {
-	p := OmpPolicy{Restricted: true, NoMCP: true}
-	p.Reduce(QuoteNames(fields) + " cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it")
+func closedPolicy(t *PolicyTarget, fields ...string) Policy {
+	p := Policy{Restricted: true, NoMCP: true, FetchDenied: true}
+	p.Reduce(QuoteNames(fields) + " cannot be translated safely, so the agent has no tools or MCP servers in " + t.Name + " until you adjust it")
 	return p
 }
 

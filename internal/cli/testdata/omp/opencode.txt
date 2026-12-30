@@ -1,0 +1,233 @@
+## plain
+config: {}
+## base-1
+config: {"permission": {"bash":"deny"}}
+## base-2
+config: {"permission": {"edit":"deny","bash":"ask"}}
+## base-3
+config: {"permission": "deny"}
+## base-4
+config: {"permission": "ask"}
+## base-5
+config: {"permission": "allow"}
+## base-6
+config: {"permission": {"bash":"{env:X}"}}
+## base-7
+config: {"permission": 3}
+## base-8
+config: {"permission": {"webfetch":"deny"}}
+## base-9
+config: {"permission": {"webfetch":"ask"}}
+## base-10
+config: {"permission": {"webfetch":{"https://a/*":"allow"}}}
+## base-11
+config: {"permission": {"webfetch":{"*":"allow","https://a/*":"deny"}}}
+## base-12
+config: {"permission": {"websearch":"deny"}}
+## base-13
+config: {"permission": {"websearch":"allow"}}
+## base-14
+config: {"permission": {"web*":"deny"}}
+## base-15
+config: {"permission": {"external_directory":"ask"}}
+## base-16
+config: {"permission": {"external_directory":{"~/x/*":"allow"}}}
+## base-17
+config: {"permission": {"task":"deny"}}
+## base-18
+config: {"permission": {"list":"allow"}}
+## base-19
+config: {"permission": {"webfetch":"allow"}}
+## base-20
+config: {"permission": {"server_*":"deny"}}
+## base-21
+config: {"permission": {"skill":"deny","question":"ask"}}
+## base-22
+config: {"permission": {"bash":"allow","*":"deny"}}
+## base-23
+config: {"permission": {"*":"deny","bash":"allow"}}
+## base-tools-1
+config: {"tools": {"bash":false}}
+## base-tools-2
+config: {"tools": {"webfetch":false}}
+## base-tools-3
+config: {"tools": {"server_*":false}}
+## base-tools-4
+config: {"tools": {"write":false}}
+## base-tools-5
+config: {"tools": {"*":false}}
+## base-tools-6
+config: {"tools": {"*":false,"edit":true}}
+## base-tools-7
+config: {"tools": "x"}
+## base-list
+config: {"permissions":[{"action":"shell","resource":"*","effect":"deny"}]}
+## base-list-fetch
+config: {"permissions":[{"action":"webfetch","resource":"*","effect":"deny"}]}
+## agent-1
+config: {}
+permission: {bash: deny}
+## agent-2
+config: {}
+permission: deny
+## agent-3
+config: {}
+permission: {webfetch: deny}
+## agent-4
+config: {}
+permission: {webfetch: ask}
+## agent-5
+config: {}
+permission: {webfetch: {"https://a/*": deny}}
+## agent-6
+config: {}
+permission: {webfetch: {"https://a/*": allow}}
+## agent-7
+config: {}
+permission: {read: deny, webfetch: allow, list: allow}
+## agent-8
+config: {}
+permission: {"*": deny, bash: allow}
+## agent-9
+config: {}
+permission: {bash: allow, "*": deny}
+## agent-10
+config: {}
+permission: {"*": deny, write: allow}
+## agent-11
+config: {}
+permission: {"*": deny, multiedit: allow}
+## agent-12
+config: {}
+permission: {"*": deny, patch: allow}
+## agent-13
+config: {}
+permission: {"*": deny, edit: allow}
+## agent-14
+config: {}
+permission: {Bash: deny}
+## agent-15
+config: {}
+permission: {"*": deny, Bash: allow}
+## agent-16
+config: {}
+permission: {bash: {"git *": allow}}
+## agent-17
+config: {}
+permission: {bash: {"*": allow, "rm *": deny}}
+## agent-18
+config: {}
+permission: {bash: {"*": allow}}
+## agent-19
+config: {}
+permission: {external_directory: deny}
+## agent-20
+config: {}
+permission: {external_directory: allow}
+## agent-21
+config: {}
+permission: {task: deny}
+## agent-22
+config: {}
+permission: {task: allow}
+## agent-23
+config: {}
+permission: {"e*": deny}
+## agent-24
+config: {}
+permission: {"server_*": allow}
+## agent-25
+config: {}
+permission: {"*": deny, "server_*": allow}
+## agent-26
+config: {}
+permission: {"server_tool": ask}
+## agent-27
+config: {}
+permission: {edit: maybe}
+## agent-tools-1
+config: {}
+tools: {bash: false, webfetch: false}
+## agent-tools-2
+config: {}
+tools: {read: true, bash: false, webfetch: true}
+## agent-tools-3
+config: {}
+tools: {"*": false}
+## agent-tools-4
+config: {}
+tools: {bash: "no"}
+## agent-tools-5
+config: {}
+tools: {write: true, "*": false}
+## agent-tools-6
+config: {}
+tools: [bash]
+## list-1
+config: {}
+permissions:
+  - {action: "*", resource: "*", effect: deny}
+  - {action: "write", resource: "*", effect: allow}
+## list-2
+config: {}
+permissions:
+  - {action: "*", resource: "*", effect: deny}
+  - {action: "Shell", resource: "*", effect: allow}
+## list-3
+config: {}
+permissions:
+  - {action: "external_directory", resource: "*", effect: deny}
+  - {action: "external_directory", resource: "*", effect: allow}
+## list-4
+config: {}
+permissions:
+  - {action: "webfetch", resource: "*", effect: ask}
+## list-5
+config: {}
+permissions:
+  - {action: "webfetch", resource: "https://a", effect: deny}
+## list-6
+config: {}
+permissions: [x]
+## layer-1
+config: {"permission": {"bash":"deny"}}
+permission: {bash: allow}
+## layer-2
+config: {"permission": "deny"}
+permission: {bash: allow}
+## layer-3
+config: {"permission": "deny"}
+tools: {bash: true}
+## layer-4
+config: {"permission": {"bash":"deny"}}
+permission: allow
+## layer-5
+config: {"permission": {"external_directory":"ask"}}
+permission: {external_directory: allow}
+## layer-6
+config: {"permission": {"external_directory":"allow"}}
+permission: {external_directory: deny}
+## layer-7
+config: {"permission": {"webfetch":"deny"}}
+permission: {webfetch: allow}
+## layer-8
+config: {"permission": {"webfetch":"allow"}}
+permission: {webfetch: deny}
+## conflict
+config: {}
+permission: deny
+tools: {bash: true}
+## delegates
+config: {}
+delegates: [helper, reviewer]
+## delegates-denied
+config: {}
+delegates: [helper]
+permission: {task: deny}
+## other
+config: {}
+mode: subagent
+model: x
+temperature: 0.5
+## inline
+config: {"permission":{"bash":"deny"},"agent":{"inline":{"description":"Inline","prompt":"Body @reviewer","permission":{"grep":"allow","*":"deny"}},"off":{"disable":true}}}

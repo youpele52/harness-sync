@@ -15,6 +15,7 @@ import (
 	"harness-sync/internal/pi"
 	"harness-sync/internal/plan"
 	"harness-sync/internal/securefs"
+	"harness-sync/internal/skillcopy"
 	"harness-sync/internal/state"
 )
 
@@ -31,12 +32,12 @@ type Options struct {
 	LegacyRoots                              legacy.Roots
 }
 
-// AgentRename is an agent that needs a different name in one target.
-type AgentRename struct {
+// Rename is an agent or skill that needs a different name in one target.
+type Rename struct {
 	Target      string `json:"target"`
 	SourceName  string `json:"source_name"`
 	Name        string `json:"name"`
-	Reason      string `json:"reason"` // native_agent | reserved_name | original_name
+	Reason      string `json:"reason"` // see agentname
 	Destination string `json:"destination"`
 }
 
@@ -53,7 +54,8 @@ type Report struct {
 	Stale         []string              `json:"stale"`
 	Warnings      []string              `json:"warnings"`
 	Completed     []string              `json:"completed"`
-	AgentRenames  []AgentRename         `json:"agent_renames,omitempty"`
+	AgentRenames  []Rename              `json:"agent_renames,omitempty"`
+	SkillRenames  []Rename              `json:"skill_renames,omitempty"`
 	Backup        string                `json:"backup,omitempty"`
 	Errors        []string              `json:"errors"`
 	Exit          int                   `json:"exit_code"`
@@ -68,8 +70,8 @@ type batch struct {
 	prior          plan.ObservedOutput
 	owned          map[string]state.OwnedEntry
 	payload        map[string][]byte
-	sources        map[string]string // agent destination -> source name
-	copies         map[string]string
+	sources        map[string]string // destination -> source name
+	copies         map[string]skillcopy.Source
 	legacy         map[string]string
 	legacyStatus   map[string]string
 	legacyEvidence map[string]plan.ObservedOutput
@@ -99,7 +101,7 @@ func prepare(o Options, r *Report) (*batch, error) {
 			return nil
 		}
 	}
-	b := &batch{imports: map[string]state.ImportRecord{}, pendingImports: map[string]state.ImportRecord{}, Options: o, report: r, owned: map[string]state.OwnedEntry{}, payload: map[string][]byte{}, sources: map[string]string{}, copies: map[string]string{}, legacy: map[string]string{}, legacyStatus: map[string]string{}, legacyEvidence: map[string]plan.ObservedOutput{}, observed: map[string]plan.ObservedOutput{}}
+	b := &batch{imports: map[string]state.ImportRecord{}, pendingImports: map[string]state.ImportRecord{}, Options: o, report: r, owned: map[string]state.OwnedEntry{}, payload: map[string][]byte{}, sources: map[string]string{}, copies: map[string]skillcopy.Source{}, legacy: map[string]string{}, legacyStatus: map[string]string{}, legacyEvidence: map[string]plan.ObservedOutput{}, observed: map[string]plan.ObservedOutput{}}
 	if len(q.Roots) == 0 || !filepath.IsAbs(q.State) || len(q.Targets) == 0 {
 		return nil, fmt.Errorf("no usable source or destinations")
 	}
@@ -183,10 +185,12 @@ func prepare(o Options, r *Report) (*batch, error) {
 	sort.Strings(r.Stale)
 	sort.Slice(r.Operations, func(i, j int) bool { return r.Operations[i].Destination < r.Operations[j].Destination })
 	sort.Slice(r.Conflicts, func(i, j int) bool { return r.Conflicts[i].Destination < r.Conflicts[j].Destination })
-	sort.Slice(r.AgentRenames, func(i, j int) bool {
-		a, b := r.AgentRenames[i], r.AgentRenames[j]
-		return a.Target < b.Target || a.Target == b.Target && a.SourceName < b.SourceName
-	})
+	for _, renames := range [][]Rename{r.AgentRenames, r.SkillRenames} {
+		sort.Slice(renames, func(i, j int) bool {
+			a, b := renames[i], renames[j]
+			return a.Target < b.Target || a.Target == b.Target && a.SourceName < b.SourceName
+		})
+	}
 	if b.Projection != nil || b.Reviewed != nil {
 		if err := b.project(); err != nil {
 			return nil, err

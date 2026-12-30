@@ -82,7 +82,11 @@ func (b *batch) importGroup(target, suffix string, wanted []plan.DesiredOutput) 
 		}
 		if old, ok := b.imports[path]; ok {
 			if old.From != receipt.From || old.Root != receipt.Root || old.Into != target || old.Name != name || old.OriginalName != receipt.OriginalName {
-				return fmt.Errorf("another import already owns %s", path)
+				earlier, item := old.OriginalName, b.sources[path]
+				if earlier == "" {
+					earlier = old.Name
+				}
+				return fmt.Errorf("another import already owns %s: it holds `%s`, imported earlier from %s; rename `%s` in %s, then import again", path, earlier, old.From, item, b.Input.Source)
 			}
 			prior = append(prior, old.Output)
 		}

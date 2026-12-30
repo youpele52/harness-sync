@@ -140,3 +140,42 @@ func TestWatchPausesOnInvalidSourceAndResumes(t *testing.T) {
 	}
 	cancel()
 }
+
+func TestWatchUpdatesARenamedSkill(t *testing.T) {
+	home := useSkillNames(t)
+	claudeSkill(t, home, "plan", "First")
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	output := make(watchOutput, 16)
+	done := make(chan error, 1)
+	go func() {
+		done <- runWatch(ctx, filepath.Join(home, "state"), syncFlags{source: "claude-code", targets: targetNames{"cursor"}, workers: 1, machine: true}, output)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	})
+	copied := filepath.Join(home, ".cursor", "skills", "plan-custom", "SKILL.md")
+	for _, body := range []string{"First", "Second"} {
+		if body != "First" {
+			claudeSkill(t, home, "plan", body)
+		}
+		select {
+		case msg := <-output:
+			var r syncer.Report
+			if json.Unmarshal(msg, &r) != nil || r.Status != "synced" || len(r.SkillRenames) != 1 {
+				t.Fatal(string(msg))
+			}
+		case err := <-done:
+			done <- nil
+			t.Fatalf("watch returned: %v", err)
+		case <-ctx.Done():
+			t.Fatal("watch timeout")
+		}
+		if text := readFile(t, copied); !strings.Contains(text, body) || !strings.Contains(text, "'plan-custom'") {
+			t.Fatal(text)
+		}
+	}
+}

@@ -21,17 +21,18 @@ var (
 )
 
 // guardClaudeHooks removes the tools that a PreToolUse hook would have checked.
-func (l *ompLimiter) guardClaudeHooks(hooks any) {
+func (l *limiter) guardClaudeHooks(hooks any) {
 	for _, matcher := range hookMatchers(hooks, "PreToolUse") {
 		if matcher == "" || matcher == "*" {
-			l.limit("a `PreToolUse` hook for every tool does not run in omp", true, ompTools...)
+			l.limit("a `PreToolUse` hook for every tool does not run in "+l.target.Name, true, policyTools...)
+			l.fetchDenied = true
 			continue
 		}
 		var tools []string
 		mcp := false
 		cover := func(name string) {
 			tools = append(tools, claudeGuarded[name])
-			l.webDenied = l.webDenied || name == "webfetch"
+			l.fetchDenied = l.fetchDenied || name == "webfetch"
 		}
 		if plainHookFilter.MatchString(matcher) {
 			for _, name := range strings.FieldsFunc(strings.ToLower(matcher), func(r rune) bool { return r == '|' || r == ',' }) {
@@ -50,14 +51,14 @@ func (l *ompLimiter) guardClaudeHooks(hooks any) {
 				}
 			}
 		} else {
-			tools, mcp = slices.Clone(ompWriteTools), true
+			tools, mcp, l.fetchUnclear = slices.Clone(writeTools), true, true
 			for name := range claudeGuarded {
 				if strings.Contains(strings.ToLower(matcher), name) {
 					cover(name)
 				}
 			}
 		}
-		l.limit("the `PreToolUse` hook for `"+matcher+"` does not run in omp", mcp, tools...)
+		l.limit("the `PreToolUse` hook for `"+matcher+"` does not run in "+l.target.Name, mcp, tools...)
 	}
 }
 

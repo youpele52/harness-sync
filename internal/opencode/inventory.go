@@ -23,6 +23,8 @@ type Inventory struct {
 	SkillCount int           `json:"skill_count"`
 	AgentCount int           `json:"agent_count"`
 	Skipped    []SourceIssue `json:"skipped,omitempty"`
+	// InspectFiltered sets these for finding mentions of renamed skills.
+	SkillTexts, AgentTexts map[string]string `json:"-"`
 }
 
 var validName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -33,7 +35,7 @@ func Inspect(rootPath string, hasBinary func(string) bool) (Inventory, Portabili
 	return inspect(rootPath, hasBinary, nil, nil)
 }
 
-func inspect(rootPath string, hasBinary func(string) bool, skip mdsource.SkipManaged, visit func(agents []document, skipped []string) error) (Inventory, Portability, error) {
+func inspect(rootPath string, hasBinary func(string) bool, skip mdsource.SkipManaged, visit func(skills, agents []document, skipped []string) error) (Inventory, Portability, error) {
 	info, err := os.Lstat(rootPath)
 	if err != nil {
 		return Inventory{}, Portability{}, err
@@ -81,11 +83,20 @@ func inspect(rootPath string, hasBinary func(string) bool, skip mdsource.SkipMan
 	}
 	inv := Inventory{Skills: names(skills), Agents: names(agents), SkillCount: len(skills), AgentCount: len(agents), Skipped: skipped}
 	if visit != nil {
-		if err := visit(agents, skippedNames); err != nil {
+		if err := visit(skills, agents, skippedNames); err != nil {
 			return Inventory{}, Portability{}, err
 		}
 	}
 	return inv, classify(skills, hasBinary), nil
+}
+
+func texts(docs []document) map[string]string {
+	result := map[string]string{}
+	for _, doc := range docs {
+		description, _ := doc.metadata["description"].(string)
+		result[doc.name] = description + "\n" + doc.body
+	}
+	return result
 }
 
 func names(docs []document) []string {

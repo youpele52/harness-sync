@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 
+	"harness-sync/internal/agentname"
 	"harness-sync/internal/handoff"
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/plan"
@@ -315,7 +316,7 @@ func (d *diagnostic) validate(q inspection.Request, strict bool) {
 				d.problem("render", fmt.Sprintf("%s/%s: %v", render.Target, a.Name, err), "Check the original definition.")
 			}
 			if a.SourceName != "" {
-				d.Issues = append(d.Issues, finding{Code: "renamed_agent", Severity: "info", Harness: render.Target, Item: a.SourceName, Message: renameText(render.Target, a.SourceName, a.Name)})
+				d.Issues = append(d.Issues, finding{Code: "renamed_agent", Severity: "info", Harness: render.Target, Item: a.SourceName, Message: renameText(q.Names.Reason(render.Target, agentname.Agent, a.SourceName), render.Target, a.SourceName, a.Name)})
 			}
 			for _, msg := range a.Warnings {
 				if msg != "native recognition and effective permissions are not verified" {
@@ -323,7 +324,11 @@ func (d *diagnostic) validate(q inspection.Request, strict bool) {
 				}
 			}
 		}
+		for _, name := range render.Skipped {
+			warn(render.Target, name, "This agent is not synced there.")
+		}
 	}
+	d.validateSkillNames(q, warn)
 	if d.Exit != 0 {
 		d.Status = "failed"
 	} else if len(d.Issues) > 0 {

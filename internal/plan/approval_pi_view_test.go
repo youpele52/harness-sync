@@ -63,10 +63,14 @@ func TestApprovalIDBindsPiFilteredViewAndExclusions(t *testing.T) {
 	changed.ConfiguredDiscovery = []PiConfiguredDiscovery{{Path: filepath.Join(root, "user-skills"), ResolvedPath: filepath.Join(root, "user-skills"), Status: "directory", Identity: "user-root", SnapshotSHA256: strings.Repeat("f", 64), Evidence: "direct fixture inspection"}}
 	base.PiSkillView = &changed
 	withConfigured, err := ApprovalID(base)
-	if err != nil || withConfigured == id { t.Fatalf("configured discovery not bound: %v", err) }
+	if err != nil || withConfigured == id {
+		t.Fatalf("configured discovery not bound: %v", err)
+	}
 	changed.ConfiguredDiscovery[0].SnapshotSHA256 = strings.Repeat("1", 64)
 	base.PiSkillView = &changed
-	if next, err := ApprovalID(base); err != nil || next == withConfigured { t.Fatalf("configured snapshot change not bound: %v", err) }
+	if next, err := ApprovalID(base); err != nil || next == withConfigured {
+		t.Fatalf("configured snapshot change not bound: %v", err)
+	}
 	changed = reordered
 	changed.SharedRootResolved = filepath.Join(root, "other-resolved", "skills")
 	base.PiSkillView = &changed

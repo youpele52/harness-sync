@@ -1,0 +1,339 @@
+## plain
+helper "---\nname: \"helper\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/helper.md -->\n\nWork alone.\n"
+! native recognition and effective permissions are not verified
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+reviewer-custom "---\nname: \"reviewer-custom\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/reviewer.md -->\n\nWork alone.\n"
+! native recognition and effective permissions are not verified
+## base-1
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## base-2
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `bash`, so they are denied there
+! native recognition and effective permissions are not verified
+## base-3
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## base-4
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `*`, so they are denied there
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## base-5
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## base-6
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `bash`, so they are denied there
+! native recognition and effective permissions are not verified
+## base-7
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `*`, so they are denied there
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## base-8
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## base-9
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `webfetch`, so they are denied there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## base-10
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `webfetch`, so they are denied there
+! native recognition and effective permissions are not verified
+## base-11
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `webfetch`, so they are denied there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## base-12
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## base-13
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## base-14
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## base-15
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot enforce `external_directory`, so the agent has no `bash`, `edit` or `write` there
+! native recognition and effective permissions are not verified
+## base-16
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## base-17
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## base-18
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## base-19
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## base-20
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## base-21
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## base-22
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## base-23
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [bash]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## base-tools-1
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## base-tools-2
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## base-tools-3
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## base-tools-4
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## base-tools-5
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## base-tools-6
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [edit]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## base-tools-7
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `*`, so they are denied there
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## base-list
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## base-list-fetch
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## agent-1
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## agent-2
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## agent-3
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## agent-4
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `webfetch`, so they are denied there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## agent-5
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `webfetch`, so they are denied there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## agent-6
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `webfetch`, so they are denied there
+! native recognition and effective permissions are not verified
+## agent-7
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: `list` needs `read` in omp, which the source does not allow
+! agent `lead`: access reduced: `webfetch` needs `read` in omp, which the source does not allow
+! native recognition and effective permissions are not verified
+## agent-8
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [bash]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## agent-9
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## agent-10
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [write]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## agent-11
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [edit]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## agent-12
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [edit]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## agent-13
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [edit, write]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## agent-14
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## agent-15
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `bash`, so they are denied there
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## agent-16
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## agent-17
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `bash`, so they are denied there
+! native recognition and effective permissions are not verified
+## agent-18
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## agent-19
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot enforce `external_directory`, so the agent has no `bash`, `edit` or `write` there
+! native recognition and effective permissions are not verified
+## agent-20
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## agent-21
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## agent-22
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## agent-23
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, task]\nspawns: [\"helper\", \"reviewer-custom\"]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot enforce `external_directory`, so the agent has no `bash`, `edit` or `write` there
+! native recognition and effective permissions are not verified
+## agent-24
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## agent-25
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: omp cannot allow only `server_*`, so the agent has no MCP servers there
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## agent-26
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `server_tool`, so they are denied there
+! native recognition and effective permissions are not verified
+## agent-27
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `edit`, `write`, so they are denied there
+! native recognition and effective permissions are not verified
+## agent-tools-1
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## agent-tools-2
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## agent-tools-3
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## agent-tools-4
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `bash`, so they are denied there
+! native recognition and effective permissions are not verified
+## agent-tools-5
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## agent-tools-6
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `*`, so they are denied there
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## list-1
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [write]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## list-2
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `shell`, so they are denied there
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## list-3
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## list-4
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `webfetch`, so they are denied there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## list-5
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `webfetch`, so they are denied there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## list-6
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: omp cannot express the ask, pattern or unrecognised rules for `*`, so they are denied there
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## layer-1
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## layer-2
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [bash]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## layer-3
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [bash]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## layer-4
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## layer-5
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## layer-6
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: access reduced: omp cannot enforce `external_directory`, so the agent has no `bash`, `edit` or `write` there
+! native recognition and effective permissions are not verified
+## layer-7
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## layer-8
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## conflict
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: a global denial overrides what `tools` allows for `bash`
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+## delegates
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+## delegates-denied
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n"
+! agent `lead`: access reduced: the source denies delegation, so the agent cannot start `helper`, `reviewer-custom` in omp
+! native recognition and effective permissions are not verified
+! source field "delegates" may not retain its native semantics
+## other
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified
+! source field "mode" may not retain its native semantics
+! source field "model" may not retain its native semantics
+! source field "temperature" may not retain its native semantics
+## inline
+inline "---\nname: \"inline\"\ndescription: \"Inline\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=opencode.json%23agent.inline -->\n\nBody the `reviewer-custom` agent\n"
+! agent `inline`: access reduced: the source denies delegation, so the agent cannot start `reviewer-custom` in omp
+! inline profile is interpreted as a V1-shaped candidate; native OpenCode major is not verified
+! native recognition and effective permissions are not verified
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, edit, write, task]\nspawns: [\"helper\", \"reviewer-custom\"]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents/lead.md -->\n\nAsk the `helper` agent and the `reviewer-custom` agent. Use the `task` agent.\n\n## Delegation guidance\n\nUse the `task` tool to delegate to these agents: `helper`, `reviewer-custom`.\n"
+! native recognition and effective permissions are not verified

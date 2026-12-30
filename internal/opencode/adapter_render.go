@@ -66,10 +66,10 @@ func renderAdapter(doc document, names []string, target string) (string, error) 
 }
 
 // renderAssigned matches source names and prints the names in changed. The
-// policy is empty for every target except omp.
-func renderAssigned(doc document, names []string, target string, changed map[string]string) (string, mdsource.OmpPolicy, error) {
-	var policy mdsource.OmpPolicy
-	fail := func(err error) (string, mdsource.OmpPolicy, error) { return "", policy, err }
+// policy is empty for a target whose access rules are not mapped.
+func renderAssigned(doc document, names []string, target string, changed map[string]string) (string, mdsource.Policy, error) {
+	var policy mdsource.Policy
+	fail := func(err error) (string, mdsource.Policy, error) { return "", policy, err }
 	if !supportedRenderTarget(target) {
 		return fail(fmt.Errorf("unsupported adapter %q", target))
 	}
@@ -91,8 +91,9 @@ func renderAssigned(doc document, names []string, target string, changed map[str
 		return fail(err)
 	}
 	body = strings.Trim(body, "\n")
-	if target == "omp" {
-		policy = ompPermissions(doc.base, doc.own, targets)
+	access := mdsource.PolicyTargetFor(target)
+	if access != nil {
+		policy = agentPolicy(access, doc.base, doc.own, targets)
 		targets = policy.Spawns
 	}
 	if len(targets) > 0 {
@@ -107,8 +108,8 @@ func renderAssigned(doc document, names []string, target string, changed map[str
 		if target == "pi" {
 			guidance = "Pi core does not provide native subagents. With the installed `pi-subagents` extension, use its `subagent` tool when delegating to these named targets: " + strings.Join(quoted, ", ") + "."
 		}
-		if target == "omp" {
-			guidance = "Use the `task` tool to delegate to these agents: " + strings.Join(quoted, ", ") + "."
+		if access != nil {
+			guidance = access.Delegation + strings.Join(quoted, ", ") + "."
 		}
 		if body != "" {
 			body += "\n\n"
@@ -120,8 +121,8 @@ func renderAssigned(doc document, names []string, target string, changed map[str
 	if source == "" {
 		source = "agents/" + doc.name + ".md"
 	}
-	if target == "omp" {
-		return mdsource.OmpFrontmatter(name, description, policy) + "\n<!-- harness-sync:managed version=2 target=omp source=" + source + " -->\n\n" + body, policy, nil
+	if access != nil {
+		return access.Frontmatter(name, description, policy) + "\n<!-- harness-sync:managed version=2 target=" + target + " source=" + source + " -->\n\n" + body, policy, nil
 	}
 	flags, err := toolFlags(doc.metadata)
 	if err != nil {

@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -74,21 +75,28 @@ func (o *output) changes(r syncer.Report, verbose bool) {
 	if len(paths) < len(r.Operations) && r.Status != "synced" {
 		o.line("  Add --verbose for every planned path.")
 	}
-	var renames []string
-	for _, rename := range r.AgentRenames {
-		if verbose || rename.Reason != agentname.OriginalName && len(r.Operations)+len(r.Conflicts) > 0 {
-			renames = append(renames, renameText(rename.Target, rename.SourceName, rename.Name))
+	for _, group := range []struct {
+		title string
+		items []syncer.Rename
+	}{{"Renamed agents", r.AgentRenames}, {"Renamed skills", r.SkillRenames}} {
+		var renames []string
+		for _, rename := range group.items {
+			if verbose || rename.Reason != agentname.OriginalName && len(r.Operations)+len(r.Conflicts) > 0 {
+				renames = append(renames, renameText(rename.Reason, rename.Target, rename.SourceName, rename.Name))
+			}
 		}
+		o.list(group.title, renames, len(renames))
 	}
-	o.list("Renamed agents", renames, len(renames))
 }
 
-func renameText(target, source, name string) string {
-	switch agentname.Reason(inspection.Renderer(target), source) {
-	case agentname.NativeAgent:
+func renameText(reason, target, source, name string) string {
+	switch reason {
+	case agentname.NativeAgent, agentname.NativeSkill:
 		return fmt.Sprintf("%s has its own `%s`; yours is `%s` there.", target, source, name)
 	case agentname.ReservedName:
 		return fmt.Sprintf("%s reserves `%s`; yours is `%s` there.", target, source, name)
+	case agentname.UnsupportedName:
+		return fmt.Sprintf("%s cannot use the name `%s`; yours is `%s` there.", target, source, name)
 	}
 	return fmt.Sprintf("`%s` keeps its original name `%s` in %s.", source, name, target)
 }
@@ -128,22 +136,22 @@ func (o *output) notes(warnings []string, verbose bool) {
 	var notes []string
 	seen := map[string]bool{}
 	stale, skipped, translations := 0, 0, 0
-	var reduced []string
+	reduced := map[string][]string{}
 	for _, w := range warnings {
 		if !verbose {
 			id, msg, _ := strings.Cut(w, ": ")
-			if agent, detail, ok := strings.Cut(strings.TrimPrefix(msg, "agent "), ": "); ok && id == "omp" {
-				if strings.HasPrefix(detail, mdsource.OmpReduced) {
-					if !slices.Contains(reduced, agent) {
-						reduced = append(reduced, agent)
+			if agent, detail, ok := strings.Cut(strings.TrimPrefix(msg, "agent "), ": "); ok && mdsource.PolicyTargetFor(inspection.Renderer(id)) != nil {
+				if strings.HasPrefix(detail, mdsource.AccessReduced) {
+					if !slices.Contains(reduced[id], agent) {
+						reduced[id] = append(reduced[id], agent)
 					}
 					continue
 				}
-				if detail == mdsource.OmpPromptsWarning {
+				if detail == mdsource.PolicyTargetFor(inspection.Renderer(id)).PromptsWarning() {
 					translations++
 					continue
 				}
-				w = "omp: " + detail
+				w = id + ": " + detail
 			}
 			switch {
 			case strings.HasPrefix(w, "Python stale: "):
@@ -187,10 +195,10 @@ func (o *output) notes(warnings []string, verbose bool) {
 	if skipped > 0 {
 		notes = append(notes, countLabel(skipped, "original item")+" preserved at the source.")
 	}
-	if len(reduced) > 0 {
-		slices.Sort(reduced)
-		text := "omp: access reduced for " + strings.Join(reduced[:min(len(reduced), 4)], ", ")
-		if more := len(reduced) - 4; more > 0 {
+	for _, id := range slices.Sorted(maps.Keys(reduced)) {
+		agents := slices.Sorted(slices.Values(reduced[id]))
+		text := id + ": access reduced for " + strings.Join(agents[:min(len(agents), 4)], ", ")
+		if more := len(agents) - 4; more > 0 {
 			text += " and " + countLabel(more, "more agent")
 		}
 		notes = append(notes, text+". See --verbose.")

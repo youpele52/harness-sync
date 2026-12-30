@@ -1,0 +1,119 @@
+## plain
+## tools-1
+tools: read, grep, find, ls, bash, edit, write
+## tools-2
+tools: ls, find
+## tools-3
+tools: read, mcp:github, ./tool.ts, magic
+## tools-4
+tools: 
+## tools-5
+tools: ""
+## tools-6
+tools: true
+## tools-7
+tools: read, subagent
+## tools-8
+tools: [read, bash]
+## exclude-1
+excludeTools: bash, find
+## exclude-2
+excludeTools: ls
+## exclude-3
+excludeTools: read
+## exclude-4
+excludeTools: mcp:github
+## exclude-5
+excludeTools: web_search
+## exclude-6
+excludeTools: fetch_content
+## exclude-7
+excludeTools: web_fetch
+## exclude-8
+excludeTools: webfetch
+## exclude-9
+excludeTools: subagent
+## exclude-10
+excludeTools: "*"
+## exclude-11
+excludeTools: true
+## exclude-12
+excludeTools: magic
+## exclude-read-list
+tools: read, ls, grep
+excludeTools: [read]
+## exclude-web-no-read
+tools: grep
+excludeTools: webfetch
+## agents
+tools: read, subagent
+allowedAgents: helper, reviewer, ghost
+## agents-no-tools
+allowedAgents: helper
+## agents-nested
+allowedAgents: helper
+allowNestedSubagents: true
+## agents-empty
+tools: read, subagent
+allowedAgents: ""
+## agents-unknown
+tools: read, subagent
+allowedAgents: ghost
+## agents-malformed
+tools: read, subagent
+allowedAgents: 3
+## depth-0
+maxSubagentDepth: 0
+## depth-tools-0
+tools: read, subagent
+maxSubagentDepth: 0
+## depth-1
+maxSubagentDepth: 1
+## depth-tools-1
+tools: read, subagent
+maxSubagentDepth: 1
+## depth-2
+maxSubagentDepth: 2
+## depth-tools-2
+tools: read, subagent
+maxSubagentDepth: 2
+## depth-minus
+maxSubagentDepth: -1
+## depth-tools-minus
+tools: read, subagent
+maxSubagentDepth: -1
+## depth-none
+maxSubagentDepth: none
+## depth-tools-none
+tools: read, subagent
+maxSubagentDepth: none
+## depth-1-5
+maxSubagentDepth: 1.5
+## depth-tools-1-5
+tools: read, subagent
+maxSubagentDepth: 1.5
+## nested-true
+allowNestedSubagents: true
+## nested-tools-true
+tools: read, subagent
+allowNestedSubagents: true
+## nested-false
+allowNestedSubagents: false
+## nested-tools-false
+tools: read, subagent
+allowNestedSubagents: false
+## nested-text
+allowNestedSubagents: "true"
+## nested-tools-text
+tools: read, subagent
+allowNestedSubagents: "true"
+## nested-null
+allowNestedSubagents: null
+## nested-tools-null
+tools: read, subagent
+allowNestedSubagents: null
+## extensions
+extensions: []
+## other
+model: x
+thinking: high

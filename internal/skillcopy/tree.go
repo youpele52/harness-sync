@@ -2,6 +2,7 @@
 package skillcopy
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
@@ -24,6 +25,8 @@ const (
 )
 
 type treeWalker struct {
+	source  Source
+	renamed bool
 	hash    hash.Hash
 	entries int
 	bytes   int64
@@ -34,11 +37,15 @@ type treeWalker struct {
 // and file contents determine the digest; permissions and timestamps do not.
 // Symlinks, reparse points, special files, and trees beyond the fixed bounds
 // are rejected. The result is a lowercase SHA-256 hex string.
-func Digest(rootPath string) (string, error) { return digestTree(rootPath, nil) }
+func Digest(rootPath string) (string, error) { return Source{Path: rootPath}.Digest() }
 
 func FileHashes(rootPath string) (map[string]string, string, error) {
+	return Source{Path: rootPath}.FileHashes()
+}
+
+func (s Source) FileHashes() (map[string]string, string, error) {
 	files := map[string]string{}
-	digest, err := digestTree(rootPath, func(name string, _ fs.FileMode, dir bool, r io.Reader, size int64) error {
+	digest, err := digestTree(s, func(name string, _ fs.FileMode, dir bool, r io.Reader, size int64) error {
 		if dir {
 			return nil
 		}
@@ -51,8 +58,8 @@ func FileHashes(rootPath string) (map[string]string, string, error) {
 	})
 	return files, digest, err
 }
-func digestTree(rootPath string, visit func(string, fs.FileMode, bool, io.Reader, int64) error) (string, error) {
-	root, err := openDirectoryRoot(rootPath)
+func digestTree(source Source, visit func(string, fs.FileMode, bool, io.Reader, int64) error) (string, error) {
+	root, err := openDirectoryRoot(source.Path)
 	if err != nil {
 		return "", err
 	}
@@ -61,8 +68,11 @@ func digestTree(rootPath string, visit func(string, fs.FileMode, bool, io.Reader
 	if err != nil {
 		return "", err
 	}
-	state := &treeWalker{hash: sha256.New(), visit: visit}
+	state := &treeWalker{source: source, hash: sha256.New(), visit: visit}
 	if err := state.walk(root, ".", 0); err != nil {
+		return "", err
+	}
+	if err := source.check(state); err != nil {
 		return "", err
 	}
 	current, err := os.Lstat(root.Name())
@@ -148,19 +158,31 @@ func (w *treeWalker) file(root *os.Root, name string) error {
 	if err != nil || !before.Mode().IsRegular() || before.Size() < 0 {
 		return fmt.Errorf("tree entry %q is not a regular file", name)
 	}
-	if before.Size() > maxBytes-w.bytes {
+	var content io.Reader = file
+	size := before.Size()
+	if size > maxBytes-w.bytes {
 		return fmt.Errorf("tree exceeds %d bytes", maxBytes)
 	}
-	if err := w.addEntry('f', name, uint64(before.Size())); err != nil {
+	changed, err := w.rewrite(name, file, size)
+	if err != nil {
+		return err
+	}
+	if changed != nil {
+		content, size = bytes.NewReader(changed), int64(len(changed))
+		if size > maxBytes-w.bytes {
+			return fmt.Errorf("tree exceeds %d bytes", maxBytes)
+		}
+	}
+	if err := w.addEntry('f', name, uint64(size)); err != nil {
 		return err
 	}
 	if w.visit != nil {
 		// Hash the same bytes we stage, not a second read of a mutable file.
-		reader := io.TeeReader(io.LimitReader(file, before.Size()), w.hash)
-		if err := w.visit(name, before.Mode(), false, reader, before.Size()); err != nil {
+		reader := io.TeeReader(io.LimitReader(content, size), w.hash)
+		if err := w.visit(name, before.Mode(), false, reader, size); err != nil {
 			return err
 		}
-	} else if _, err := io.CopyN(w.hash, file, before.Size()); err != nil {
+	} else if _, err := io.CopyN(w.hash, content, size); err != nil {
 		return fmt.Errorf("read %q: %w", name, err)
 	}
 	var extra [1]byte
@@ -174,7 +196,7 @@ func (w *treeWalker) file(root *os.Root, name string) error {
 	if err := entry.finish(); err != nil {
 		return fmt.Errorf("file %q changed while inspecting: %w", name, err)
 	}
-	w.bytes += before.Size()
+	w.bytes += size
 	return nil
 }
 

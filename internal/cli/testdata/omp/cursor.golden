@@ -1,0 +1,66 @@
+## plain
+helper "---\nname: \"helper\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Fhelper.md -->\n\nWork alone.\n"
+! cursor tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! cursor tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+reviewer-custom "---\nname: \"reviewer-custom\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Freviewer.md -->\n\nWork alone.\n"
+! cursor tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+## readonly
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `readonly` allows only reading, so the agent has no `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! cursor delegation semantics in the prompt are not translated
+! native recognition and effective permissions are not verified
+## writable
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! cursor delegation semantics in the prompt are not translated
+! native recognition and effective permissions are not verified
+## readonly-text
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `readonly` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! cursor tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+! source field "readonly" is not translated
+## readonly-null
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `readonly` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! cursor tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+! source field "readonly" is not translated
+## tools
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `tools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! cursor tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+! source field "tools" is not translated
+## tools-star
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `tools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! cursor tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+! source field "tools" is not translated
+## both
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `tools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! cursor tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+! source field "readonly" is not translated
+! source field "tools" is not translated
+## other
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! cursor tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+! source field "is_background" is not translated
+! source field "mcpServers" is not translated
+! source field "model" is not translated

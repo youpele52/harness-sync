@@ -7,16 +7,16 @@ import (
 
 // Codex now ignores several of these keys in agent files. They still show what
 // the author wanted the agent to be limited to.
-func codexOmpPolicy(metadata map[string]any) OmpPolicy {
-	l := newOmpLimiter()
+func codexPolicy(t *PolicyTarget, metadata map[string]any) Policy {
+	l := newLimiter(t)
 	var unmapped []string
 	closed := func(field string) { unmapped = append(unmapped, field) }
 	limit := func(field string, mcp bool, tools ...string) {
 		l.Translated = append(l.Translated, field)
-		l.limit("`"+field+"` limits cannot be enforced in omp", mcp, tools...)
+		l.limit("`"+field+"` limits cannot be enforced in "+t.Name, mcp, tools...)
 	}
 	noWeb := func(field string) {
-		l.webDenied = true
+		l.fetchDenied = true
 		limit(field, false, "web_search")
 	}
 	for _, item := range []struct{ field, readOnly, full string }{
@@ -25,7 +25,7 @@ func codexOmpPolicy(metadata map[string]any) OmpPolicy {
 		switch value, exists := metadata[item.field]; {
 		case !exists:
 		case value == item.readOnly:
-			limit(item.field, true, ompBeyondReading...)
+			limit(item.field, true, beyondReading...)
 		case value == item.full:
 			l.Translated = append(l.Translated, item.field)
 		default:
@@ -44,7 +44,7 @@ func codexOmpPolicy(metadata map[string]any) OmpPolicy {
 		case "never":
 			l.Translated = append(l.Translated, "approval_policy")
 		case "untrusted", "on-request", "on-failure":
-			limit("approval_policy", true, ompWriteTools...)
+			limit("approval_policy", true, writeTools...)
 		default:
 			closed("approval_policy")
 		}
@@ -52,12 +52,12 @@ func codexOmpPolicy(metadata map[string]any) OmpPolicy {
 		if value["granular"] == nil {
 			closed("approval_policy")
 		} else {
-			limit("approval_policy", true, ompWriteTools...)
+			limit("approval_policy", true, writeTools...)
 		}
 	default:
 		closed("approval_policy")
 	}
-	// Cached and indexed search are narrower than omp's live search.
+	// Cached and indexed search are narrower than live search.
 	if value, exists := metadata["web_search"]; exists && value != "live" && value != true {
 		noWeb("web_search")
 	}
@@ -96,14 +96,14 @@ func codexOmpPolicy(metadata map[string]any) OmpPolicy {
 		}
 		if depth, set := table["max_depth"]; set && positiveNumber(depth) {
 			l.Translated = append(l.Translated, "agents")
-			l.Warn(ompDepthWarning("agents.max_depth"))
+			l.Warn(t.depthWarning("agents.max_depth"))
 		} else if set {
 			limit("agents.max_depth", false, "task")
 			l.Translated = append(l.Translated, "agents")
 		}
 	}
 	if len(unmapped) > 0 {
-		return closedOmpPolicy(slices.Compact(unmapped)...)
+		return closedPolicy(t, slices.Compact(unmapped)...)
 	}
 	return l.finish()
 }
@@ -115,7 +115,7 @@ var codexNeutralFeatures = []string{
 }
 
 // codexFeatures fails closed for shell_tool, because Codex reads files through
-// the shell, and for any feature without a clear omp equivalent.
+// the shell, and for any feature without a clear equivalent.
 func codexFeatures(value any, closed func(string), limit func(string, bool, ...string), noWeb func(string)) {
 	if value == nil {
 		return

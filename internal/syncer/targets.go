@@ -3,7 +3,7 @@ package syncer
 import (
 	"fmt"
 	"path/filepath"
-	"runtime"
+	"slices"
 	"strings"
 
 	"harness-sync/internal/agentname"
@@ -11,7 +11,6 @@ import (
 	"harness-sync/internal/mdsource"
 	"harness-sync/internal/pi"
 	"harness-sync/internal/plan"
-	"harness-sync/internal/skillcopy"
 	"harness-sync/internal/state"
 )
 
@@ -67,59 +66,42 @@ func (b *batch) target(t inspection.Target) error {
 		}
 	}
 	if skills != "" {
-		var names []string
-		for _, name := range q.Portability.Shared {
-			if !b.fromOrigin(t, name, "copy") {
-				names = append(names, name)
-			}
-		}
-		links, err := plan.SkillLinkIntents(q.Skills, skills, names)
+		links, err := b.skillOutputs(t, skills)
 		if err != nil {
 			return err
 		}
-		for i, d := range links {
-			existing := b.owned[d.Destination]
-			if existing.Kind == "copy" || ((runtime.GOOS == "windows" || b.Copy) && existing.Kind != "link") {
-				hash, err := skillcopy.Digest(d.Value)
-				if err != nil {
-					return err
-				}
-				b.copies[d.Destination] = d.Value
-				links[i].Kind, links[i].Value = "copy", hash
-			}
-		}
+		before := len(b.report.Stale)
 		if err = b.group(t.Name, skills, "", links); err != nil {
 			return err
 		}
+		b.warnStale(t, agentname.Skill, "", b.report.Stale[before:])
 	}
 	if !active {
 		return nil
 	}
 	var profiles []plan.AgentCandidate
-	seen := 0
+	var skipped []string
 	found := false
 	for _, render := range q.Rendered {
 		if render.Target != inspection.Renderer(t.Name) {
 			continue
 		}
-		found = true
+		if found {
+			return fmt.Errorf("incomplete rendered agents: rendered twice")
+		}
+		if err := checkRendered(q.Agents, render); err != nil {
+			return err
+		}
+		found, skipped = true, render.Skipped
 		for _, a := range render.Agents {
-			seen++
-			source := a.SourceName
-			if source == "" {
-				source = a.Name
-			}
+			source := sourceName(a)
 			if b.fromOrigin(t, source, "file") {
 				continue
 			}
 			path := filepath.Join(agents, a.Name+suffix)
 			b.sources[path] = source
 			if source != a.Name {
-				reason := agentname.Reason(render.Target, source)
-				if reason == "" {
-					reason = agentname.OriginalName
-				}
-				b.report.AgentRenames = append(b.report.AgentRenames, AgentRename{Target: t.Name, SourceName: source, Name: a.Name, Reason: reason, Destination: path})
+				b.report.AgentRenames = append(b.report.AgentRenames, b.rename(t, agentname.Agent, source, a.Name, path))
 			}
 			if b.ImportInto != "" {
 				a.Content, err = editable(a.Content)
@@ -144,7 +126,7 @@ func (b *batch) target(t inspection.Target) error {
 			}
 		}
 	}
-	if !found || seen != len(q.Agents) {
+	if !found {
 		return fmt.Errorf("incomplete rendered agents")
 	}
 	files, err := plan.AgentFileIntents(agents, suffix, profiles)
@@ -160,16 +142,11 @@ func (b *batch) target(t inspection.Target) error {
 	if err := b.group(t.Name, agents, suffix, wanted); err != nil {
 		return err
 	}
-	if b.Input.Prune {
-		return nil
+	reported, err := b.warnSkipped(t, agents, suffix, skipped)
+	if err != nil {
+		return err
 	}
-	for _, path := range b.report.Stale[before:] {
-		name := strings.TrimSuffix(filepath.Base(path), suffix)
-		renderer := inspection.Renderer(t.Name)
-		if _, renamed := agentname.Source(renderer, name); b.observed[path].Exists && (renamed || agentname.Reason(renderer, name) != "") {
-			b.report.Warnings = append(b.report.Warnings, fmt.Sprintf("%s still loads %s until you run hs --prune.", t.Name, name))
-		}
-	}
+	b.warnStale(t, agentname.Agent, suffix, slices.DeleteFunc(slices.Clone(b.report.Stale[before:]), func(path string) bool { return reported[path] }))
 	return nil
 }
 
@@ -205,10 +182,7 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 		if suffix != "" && e.Kind != "file" || suffix == "" && e.Kind != "link" && e.Kind != "copy" {
 			continue
 		}
-		if suffix == "" && excludedSkill(name, b.Input) {
-			continue
-		}
-		if _, requested := paths[path]; !requested && len(b.Input.Issues) > 0 {
+		if _, requested := paths[path]; !requested && (len(b.Input.Issues) > 0 || suffix == "" && b.excludedSkill(target, name)) {
 			continue
 		}
 		records = append(records, e)
@@ -265,15 +239,6 @@ func (b *batch) appendIntents(target string, preview plan.IntentPreview) {
 		c.Target = target
 		b.report.Conflicts = append(b.report.Conflicts, c)
 	}
-}
-
-func excludedSkill(name string, q inspection.Request) bool {
-	for _, item := range q.Portability.Excluded {
-		if item.Name == name {
-			return true
-		}
-	}
-	return false
 }
 
 // Matching existing objects remain unclaimed when there is no Go ownership.

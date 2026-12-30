@@ -1,0 +1,177 @@
+## plain
+## sandbox-read-only
+sandbox_mode = "read-only"
+## sandbox-workspace-write
+sandbox_mode = "workspace-write"
+## sandbox-danger-full-access
+sandbox_mode = "danger-full-access"
+## sandbox-3
+sandbox_mode = 3
+## default-read-only
+default_permissions = ":read-only"
+## default-workspace
+default_permissions = ":workspace"
+## default-danger-full-access
+default_permissions = ":danger-full-access"
+## default-mine
+default_permissions = "mine"
+## permissions
+default_permissions = "mine"
+[permissions.mine]
+x = 1
+## workspace-write
+[sandbox_workspace_write]
+network_access = false
+## approval-never
+approval_policy = "never"
+## approval-untrusted
+approval_policy = "untrusted"
+## approval-on-request
+approval_policy = "on-request"
+## approval-on-failure
+approval_policy = "on-failure"
+## approval-sometimes
+approval_policy = "sometimes"
+## approval-true
+approval_policy = true
+## approval-granular
+[approval_policy.granular]
+rules = true
+## approval-table
+[approval_policy]
+x = true
+## approval-sandbox
+approval_policy = "on-request"
+sandbox_mode = "read-only"
+## web-disabled
+web_search = "disabled"
+## web-cached
+web_search = "cached"
+## web-indexed
+web_search = "indexed"
+## web-live
+web_search = "live"
+## web-false
+web_search = false
+## web-true
+web_search = true
+## tools-off
+[tools]
+web_search = false
+## tools-on
+[tools]
+web_search = true
+## tools-domains
+[tools]
+web_search = {allowed_domains = ["example.com"]}
+## tools-size
+[tools]
+web_search = {context_size = "low"}
+## tools-other-off
+[tools]
+mystery = false
+## tools-other-on
+[tools]
+mystery = true
+## tools-text
+tools = "x"
+## server-off
+[mcp_servers.github]
+enabled = false
+## server-off-text
+[mcp_servers.github]
+enabled = "false"
+## server-allow
+[mcp_servers.github]
+enabled_tools = ["read"]
+## server-deny
+[mcp_servers.github]
+disabled_tools = ["write"]
+## server-prompt
+[mcp_servers.github]
+default_tools_approval_mode = "prompt"
+## server-approve
+[mcp_servers.github]
+default_tools_approval_mode = "approve"
+## server-definition
+[mcp_servers.github]
+command = "x"
+enabled = true
+## server-text
+mcp_servers = false
+## server-tool
+[mcp_servers.github.tools.write]
+approval_mode = "prompt"
+## apps-off
+[apps._default]
+enabled = false
+## apps-on
+[apps._default]
+enabled = true
+## agents-off
+[agents]
+enabled = false
+## agents-depth-zero
+[agents]
+max_depth = 0
+## agents-depth-negative
+[agents]
+max_depth = -1
+## agents-depth-text
+[agents]
+max_depth = "2"
+## agents-depth-fraction
+[agents]
+max_depth = 1.5
+## agents-depth
+[agents]
+max_depth = 2
+## agents-depth-off
+[agents]
+max_depth = 2
+enabled = false
+## agents-threads
+[agents]
+max_threads = 1
+## feature-shell
+[features]
+shell_tool = false
+## feature-shell-text
+[features]
+shell_tool = "false"
+## feature-web
+[features]
+web_search_request = false
+## feature-web-cached
+[features]
+web_search_cached = false
+## feature-multi
+[features]
+multi_agent = false
+## feature-collab
+[features]
+collab = false
+## feature-apps
+[features]
+apps = false
+## feature-plugins
+[features]
+plugins = false
+## feature-neutral
+[features]
+memories = false
+## feature-on
+[features]
+shell_tool = true
+apps = true
+## feature-other
+[features]
+mystery = false
+## features-text
+features = "off"
+## combined
+sandbox_mode = "read-only"
+web_search = "disabled"
+model = "x"
+[agents]
+max_depth = 0

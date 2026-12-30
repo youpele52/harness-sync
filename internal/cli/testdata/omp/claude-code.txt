@@ -1,0 +1,302 @@
+## plain
+## tools-1
+tools: Read, Grep, Glob
+## tools-2
+tools: Read, Bash, Edit, Write, MultiEdit, NotebookEdit, WebSearch, TodoWrite, AskUserQuestion, Task
+## tools-3
+tools: "*"
+## tools-4
+tools: Read, WebFetch
+## tools-5
+tools: WebFetch, LS, NotebookRead, Skill
+## tools-6
+tools: Read, WebFetch, LS, NotebookRead, Skill
+## tools-7
+tools: Read, NotebookEdit
+## tools-8
+tools: Read, Agent(helper, reviewer, ghost)
+## tools-9
+tools: Read, Task(ghost)
+## tools-10
+tools: Read, Task
+## tools-11
+tools: Read, Bash(git diff:*, git log:*)
+## tools-12
+tools: Read, mcp__github, mcp__github__create
+## tools-13
+tools: Read, Magic
+## tools-14
+tools: ""
+## tools-15
+tools: {Read: true}
+## tools-16
+tools: [Read, true]
+## tools-17
+tools: Read, Bash(git
+## tools-18
+tools: [Read, Grep]
+## denied-1
+disallowedTools: Write, Edit
+## denied-2
+disallowedTools: Bash(rm:*)
+## denied-3
+disallowedTools: Bash
+## denied-4
+disallowedTools: mcp__github__create
+## denied-5
+disallowedTools: "*"
+## denied-6
+disallowedTools: WebFetch
+## denied-7
+disallowedTools: WebFetch(domain:example.com)
+## denied-8
+disallowedTools: WebSearch
+## denied-9
+disallowedTools: "Web*"
+## denied-10
+disallowedTools: "Edit*"
+## denied-11
+disallowedTools: "mcp*"
+## denied-12
+disallowedTools: "mcp__*"
+## denied-13
+disallowedTools: "*Edit"
+## denied-14
+disallowedTools: Edit|Write
+## denied-15
+disallowedTools: "Ba.*"
+## denied-16
+disallowedTools: "[EW]*"
+## denied-17
+disallowedTools: NotebookEdit
+## denied-18
+disallowedTools: PowerShell
+## denied-19
+disallowedTools: LS, NotebookRead, Skill, Magic
+## denied-20
+disallowedTools: true
+## denied-21
+disallowedTools: ""
+## denied-22
+disallowedTools: WebSearch, Read
+## denied-search-fetch-listed
+tools: Read, WebFetch, WebSearch
+disallowedTools: WebSearch
+## denied-from-list
+tools: Read, Bash
+disallowedTools: "B*"
+## denied-fetch-no-read
+tools: Grep
+disallowedTools: WebFetch
+## denied-task
+tools: Read, Agent(helper)
+disallowedTools: Agent
+## mode-plan
+permissionMode: plan
+## mode-dontask
+permissionMode: dontAsk
+## mode-default
+permissionMode: default
+## mode-manual
+permissionMode: manual
+## mode-acceptedits
+permissionMode: acceptEdits
+## mode-auto
+permissionMode: auto
+## mode-bypasspermissions
+permissionMode: bypassPermissions
+## mode-readonly
+permissionMode: readOnly
+## mode-plan-list
+permissionMode: [plan]
+## mode-plan-tools
+permissionMode: plan
+tools: Read, Bash, Edit, Task
+## hook-1
+hooks:
+  PreToolUse:
+    - matcher: 'Bash'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-2
+hooks:
+  PreToolUse:
+    - matcher: 'Edit|Write, Task'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-3
+hooks:
+  PreToolUse:
+    - matcher: 'Read'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-4
+hooks:
+  PreToolUse:
+    - matcher: 'Monitor'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-5
+hooks:
+  PreToolUse:
+    - matcher: 'WebFetch'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-6
+hooks:
+  PreToolUse:
+    - matcher: '^WebFetch$'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-7
+hooks:
+  PreToolUse:
+    - matcher: 'WebFetch|mcp__github__write'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-8
+hooks:
+  PreToolUse:
+    - matcher: '^(WebFetch|mcp__.*)$'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-9
+hooks:
+  PreToolUse:
+    - matcher: 'mcp__github__write'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-10
+hooks:
+  PreToolUse:
+    - matcher: '*'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-11
+hooks:
+  PreToolUse:
+    - matcher: ''
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-12
+hooks:
+  PreToolUse:
+    - matcher: '.*'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-13
+hooks:
+  PreToolUse:
+    - matcher: '.+'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-14
+hooks:
+  PreToolUse:
+    - matcher: '^.*$'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-15
+hooks:
+  PreToolUse:
+    - matcher: '^(Bash|Edit)$'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-16
+hooks:
+  PreToolUse:
+    - matcher: '^Bash$'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-17
+hooks:
+  PreToolUse:
+    - matcher: 'mcp__github__.*'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-18
+hooks:
+  PreToolUse:
+    - matcher: 'Bash.*'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-19
+hooks:
+  PreToolUse:
+    - matcher: '^Bash$|Write$'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-20
+hooks:
+  PreToolUse:
+    - matcher: '^Notebook.*'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-21
+hooks:
+  PreToolUse:
+    - matcher: '^[^a-z]'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-22
+hooks:
+  PreToolUse:
+    - matcher: '$'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-23
+hooks:
+  PreToolUse:
+    - matcher: '^Custom.+$'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-24
+hooks:
+  PreToolUse:
+    - matcher: '^(?!Read)'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-25
+hooks:
+  PreToolUse:
+    - matcher: '\Agent'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-26
+hooks:
+  PreToolUse:
+    - matcher: '(Bash'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-27
+hooks:
+  PreToolUse:
+    - matcher: 'Web.*'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-28
+hooks:
+  PreToolUse:
+    - matcher: 'LS'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-29
+hooks:
+  PreToolUse:
+    - matcher: 'Skill'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-no-matcher
+hooks: {PreToolUse: [{hooks: [{type: command, command: x}]}]}
+## hook-list-matcher
+hooks: {PreToolUse: [{matcher: [Bash], hooks: [{type: command, command: x}]}]}
+## hook-text-event
+hooks: {PreToolUse: x}
+## hook-text
+hooks: x
+## hook-empty
+hooks: {PreToolUse: []}
+## hook-no-commands
+hooks: {PreToolUse: [{matcher: Bash, hooks: []}]}
+## hook-other
+hooks:
+  PostToolUse:
+    - matcher: 'Bash'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-permission-request
+hooks:
+  PermissionRequest:
+    - matcher: 'Bash'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-with-tools
+tools: Read, Bash
+hooks:
+  PreToolUse:
+    - matcher: 'Bash'
+      hooks: [{type: command, command: ./guard.sh}]
+## hook-two
+hooks:
+  PreToolUse:
+    - {matcher: Bash, hooks: [{type: command, command: x}]}
+    - {matcher: WebFetch, hooks: [{type: command, command: x}]}
+## combined
+tools: Read, Bash, WebFetch, Agent(helper)
+disallowedTools: WebSearch
+permissionMode: dontAsk
+mcpServers: {x: {command: run}}
+model: opus
+hooks:
+  PreToolUse:
+    - matcher: 'WebFetch'
+      hooks: [{type: command, command: ./guard.sh}]

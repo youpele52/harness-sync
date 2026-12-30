@@ -123,7 +123,7 @@ func TestSyncOmpImportRefusesUnrelatedAndSwappedNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	claudeAgent(t, base, "reviewer-custom", "Different agent")
-	if got := runSync(t, 3, "--import-from", "claude-code"); !strings.Contains(strings.Join(got.Errors, " "), "another import already owns") {
+	if got := runSync(t, 3, "--import-from", "claude-code"); !strings.Contains(strings.Join(got.Errors, " "), "another import already owns "+custom+": it holds `reviewer`, imported earlier from claude-code; rename `reviewer-custom` in claude-code, then import again") {
 		t.Fatalf("%+v", got)
 	}
 	if readFile(t, custom) != imported {

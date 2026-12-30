@@ -56,13 +56,15 @@ func InspectFiltered(root string, hasBinary func(string) bool, targets []string,
 		}
 		results = append(results, RenderedTarget{Target: target, Agents: []RenderedAgent{}})
 	}
-	inventory, portability, err := inspect(root, hasBinary, skip, func(agents []document, skipped []string) error {
+	var skillTexts, agentTexts map[string]string
+	inventory, portability, err := inspect(root, hasBinary, skip, func(skills, agents []document, skipped []string) error {
+		skillTexts, agentTexts = texts(skills), texts(agents)
 		names := names(agents)
 		for i := range results {
 			target := results[i].Target
 			hint := hints[target]
 			hint.Occupied = append(append([]string{}, hint.Occupied...), skipped...)
-			changed := agentname.Assign(target, names, hint)
+			changed := agentname.Table(nil).Assign(target, agentname.Agent, names, hint)
 			for _, agent := range agents {
 				content, policy, err := renderAssigned(agent, names, target, changed)
 				if err != nil {
@@ -91,10 +93,11 @@ func InspectFiltered(root string, hasBinary func(string) bool, targets []string,
 	if err != nil {
 		return Inventory{}, Portability{}, nil, err
 	}
+	inventory.SkillTexts, inventory.AgentTexts = skillTexts, agentTexts
 	return inventory, portability, results, nil
 }
 
-func renderWarnings(agent document, target string, policy mdsource.OmpPolicy) []string {
+func renderWarnings(agent document, target string, policy mdsource.Policy) []string {
 	warnings := append([]string{"native recognition and effective permissions are not verified"}, policy.AgentWarnings(agent.name)...)
 	if strings.Contains(agent.source, "%23agents.") {
 		warnings = append(warnings, "inline profile is interpreted as a V2-shaped candidate; native OpenCode major is not verified")

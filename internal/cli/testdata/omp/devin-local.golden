@@ -1,0 +1,76 @@
+## plain
+helper "---\nname: \"helper\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Fhelper.md -->\n\nWork alone.\n"
+! devin-local tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! devin-local tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+reviewer-custom "---\nname: \"reviewer-custom\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Freviewer.md -->\n\nWork alone.\n"
+! devin-local tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+## tools
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `allowed-tools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! devin-local tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+! source field "allowed-tools" is not translated
+## tools-alias
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `tools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! devin-local tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+! source field "tools" is not translated
+## tools-star
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `allowed-tools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! devin-local tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+! source field "allowed-tools" is not translated
+## nesting-zero
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `max-nesting` allows no further agents, so the agent has no `task` there
+! devin-local delegation semantics in the prompt are not translated
+! native recognition and effective permissions are not verified
+## nesting-negative
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `max-nesting` allows no further agents, so the agent has no `task` there
+! devin-local delegation semantics in the prompt are not translated
+! native recognition and effective permissions are not verified
+## nesting-text
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `max-nesting` allows no further agents, so the agent has no `task` there
+! devin-local delegation semantics in the prompt are not translated
+! native recognition and effective permissions are not verified
+## nesting-null
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `max-nesting` allows no further agents, so the agent has no `task` there
+! devin-local delegation semantics in the prompt are not translated
+! native recognition and effective permissions are not verified
+## nesting
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp's `task.maxRecursionDepth` setting replaces `max-nesting`
+! devin-local delegation semantics in the prompt are not translated
+! native recognition and effective permissions are not verified
+## nesting-tools
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `allowed-tools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! devin-local tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+! source field "allowed-tools" is not translated
+! source field "max-nesting" is not translated
+## other
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.md -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! devin-local tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+! source field "model" is not translated

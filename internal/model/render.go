@@ -13,6 +13,8 @@ type RenderedAgent struct {
 type RenderedTarget struct {
 	Target string          `json:"target"`
 	Agents []RenderedAgent `json:"agents"`
+	// Skipped lists source agents that this target cannot take.
+	Skipped []string `json:"skipped,omitempty"`
 }
 
 type Issue struct {

@@ -1,0 +1,26 @@
+## plain
+## kind
+kind: local
+## tools
+tools: [read_file, grep_search]
+## tools-star
+tools: ["*"]
+## tools-text
+tools: "*"
+## tools-empty
+tools: []
+## server
+mcp_servers: {x: {command: run}}
+## server-exclude
+mcp_servers: {x: {exclude_tools: [write]}}
+## server-include
+mcpServers: {x: {include_tools: [get]}}
+## server-include-all
+mcp_servers: {x: {includeTools: ["*"]}}
+## server-text
+mcp_servers: x
+## other
+model: x
+max_turns: 3
+timeout_mins: 2
+temperature: 0.5

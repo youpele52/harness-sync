@@ -1,0 +1,419 @@
+## plain
+helper "---\nname: \"helper\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Fhelper.toml -->\n\nWork alone.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+reviewer-custom "---\nname: \"reviewer-custom\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Freviewer.toml -->\n\nWork alone.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! native recognition and effective permissions are not verified
+## sandbox-read-only
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `sandbox_mode` limits cannot be enforced in omp, so the agent has no `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+## sandbox-workspace-write
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `sandbox_mode` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "sandbox_mode" is not translated
+## sandbox-danger-full-access
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## sandbox-3
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `sandbox_mode` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "sandbox_mode" is not translated
+## default-read-only
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `default_permissions` limits cannot be enforced in omp, so the agent has no `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+## default-workspace
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `default_permissions` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "default_permissions" is not translated
+## default-danger-full-access
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## default-mine
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `default_permissions` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "default_permissions" is not translated
+## permissions
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `default_permissions`, `permissions` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "default_permissions" is not translated
+! source field "permissions" is not translated
+## workspace-write
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `sandbox_workspace_write` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "sandbox_workspace_write" is not translated
+## approval-never
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+## approval-untrusted
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, web_search, todo, ask]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `approval_policy` limits cannot be enforced in omp, so the agent has no `bash`, `edit`, `write`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+## approval-on-request
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, web_search, todo, ask]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `approval_policy` limits cannot be enforced in omp, so the agent has no `bash`, `edit`, `write`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+## approval-on-failure
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, web_search, todo, ask]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `approval_policy` limits cannot be enforced in omp, so the agent has no `bash`, `edit`, `write`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+## approval-sometimes
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `approval_policy` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "approval_policy" is not translated
+## approval-true
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `approval_policy` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "approval_policy" is not translated
+## approval-granular
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, web_search, todo, ask]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `approval_policy` limits cannot be enforced in omp, so the agent has no `bash`, `edit`, `write`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+## approval-table
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `approval_policy` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "approval_policy" is not translated
+## approval-sandbox
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `sandbox_mode` limits cannot be enforced in omp, so the agent has no `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! native recognition and effective permissions are not verified
+## web-disabled
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `web_search` limits cannot be enforced in omp, so the agent has no `web_search` there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## web-cached
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `web_search` limits cannot be enforced in omp, so the agent has no `web_search` there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## web-indexed
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `web_search` limits cannot be enforced in omp, so the agent has no `web_search` there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## web-live
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "web_search" is not translated
+## web-false
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `web_search` limits cannot be enforced in omp, so the agent has no `web_search` there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## web-true
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "web_search" is not translated
+## tools-off
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `tools` limits cannot be enforced in omp, so the agent has no `web_search` there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## tools-on
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "tools" is not translated
+## tools-domains
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `tools` limits cannot be enforced in omp, so the agent has no `web_search` there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## tools-size
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "tools" is not translated
+## tools-other-off
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `tools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "tools" is not translated
+## tools-other-on
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "tools" is not translated
+## tools-text
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `tools` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "tools" is not translated
+## server-off
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `mcp_servers` limits cannot be enforced in omp, so the agent has no MCP servers there
+! native recognition and effective permissions are not verified
+## server-off-text
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `mcp_servers` limits cannot be enforced in omp, so the agent has no MCP servers there
+! native recognition and effective permissions are not verified
+## server-allow
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `mcp_servers` limits cannot be enforced in omp, so the agent has no MCP servers there
+! native recognition and effective permissions are not verified
+## server-deny
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `mcp_servers` limits cannot be enforced in omp, so the agent has no MCP servers there
+! native recognition and effective permissions are not verified
+## server-prompt
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `mcp_servers` limits cannot be enforced in omp, so the agent has no MCP servers there
+! native recognition and effective permissions are not verified
+## server-approve
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "mcp_servers" is not translated
+## server-definition
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "mcp_servers" is not translated
+## server-text
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `mcp_servers` limits cannot be enforced in omp, so the agent has no MCP servers there
+! native recognition and effective permissions are not verified
+## server-tool
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `mcp_servers` limits cannot be enforced in omp, so the agent has no MCP servers there
+! native recognition and effective permissions are not verified
+## apps-off
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `apps` limits cannot be enforced in omp, so the agent has no MCP servers there
+! native recognition and effective permissions are not verified
+## apps-on
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "apps" is not translated
+## agents-off
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `agents` limits cannot be enforced in omp, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## agents-depth-zero
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `agents.max_depth` limits cannot be enforced in omp, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## agents-depth-negative
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `agents.max_depth` limits cannot be enforced in omp, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## agents-depth-text
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `agents.max_depth` limits cannot be enforced in omp, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## agents-depth-fraction
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `agents.max_depth` limits cannot be enforced in omp, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## agents-depth
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: omp's `task.maxRecursionDepth` setting replaces `agents.max_depth`
+! native recognition and effective permissions are not verified
+## agents-depth-off
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `agents` limits cannot be enforced in omp, so the agent has no `task` there
+! agent `lead`: omp's `task.maxRecursionDepth` setting replaces `agents.max_depth`
+! native recognition and effective permissions are not verified
+## agents-threads
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "agents" is not translated
+## feature-shell
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `features` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "features" is not translated
+## feature-shell-text
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `features` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "features" is not translated
+## feature-web
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `features` limits cannot be enforced in omp, so the agent has no `web_search` there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## feature-web-cached
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, todo, ask, task]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `features` limits cannot be enforced in omp, so the agent has no `web_search` there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+## feature-multi
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `features` limits cannot be enforced in omp, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## feature-collab
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob, bash, edit, write, web_search, todo, ask]\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `features` limits cannot be enforced in omp, so the agent has no `task` there
+! native recognition and effective permissions are not verified
+## feature-apps
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `features` limits cannot be enforced in omp, so the agent has no MCP servers there
+! native recognition and effective permissions are not verified
+## feature-plugins
+lead "---\nname: \"lead\"\ndescription: \"Case\"\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `features` limits cannot be enforced in omp, so the agent has no MCP servers there
+! native recognition and effective permissions are not verified
+## feature-neutral
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "features" is not translated
+## feature-on
+lead "---\nname: \"lead\"\ndescription: \"Case\"\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! native recognition and effective permissions are not verified
+! source field "features" is not translated
+## feature-other
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `features` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "features" is not translated
+## features-text
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: []\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex tool policy and delegation semantics are not translated; target defaults may differ
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `features` cannot be translated safely, so the agent has no tools or MCP servers in omp until you adjust it
+! native recognition and effective permissions are not verified
+! source field "features" is not translated
+## combined
+lead "---\nname: \"lead\"\ndescription: \"Case\"\ntools: [read, grep, glob]\nmcp: none\n---\n\n<!-- harness-sync:managed version=2 target=omp source=agents%2Flead.toml -->\n\nAsk @helper and @reviewer. Use the `task` agent.\n"
+! Codex delegation semantics in the prompt are not translated
+! agent `lead` still mentions `reviewer` (now `reviewer-custom`); check its text
+! agent `lead`: access reduced: `sandbox_mode` limits cannot be enforced in omp, so the agent has no `bash`, `edit`, `write`, `web_search`, `todo`, `ask`, `task`, MCP servers there
+! agent `lead`: omp's `read` can also open URLs; `fetch.enabled: false` turns that off for all agents.
+! native recognition and effective permissions are not verified
+! source field "model" is not translated

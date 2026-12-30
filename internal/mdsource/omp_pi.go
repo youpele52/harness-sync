@@ -2,10 +2,10 @@ package mdsource
 
 import "slices"
 
-var piOmpTools = map[string]string{"read": "read", "grep": "grep", "find": "glob", "bash": "bash", "edit": "edit", "write": "write", "subagent": "task"}
+var piTools = map[string]string{"read": "read", "grep": "grep", "find": "glob", "bash": "bash", "edit": "edit", "write": "write", "subagent": "task"}
 
-func piOmpPolicy(metadata map[string]any, spawns ompSpawns) OmpPolicy {
-	p := OmpPolicy{Translated: []string{"tools", "excludeTools", "allowedAgents", "maxSubagentDepth", "extensions", "allowNestedSubagents"}}
+func piPolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) Policy {
+	p := Policy{Translated: []string{"tools", "excludeTools", "allowedAgents", "maxSubagentDepth", "extensions", "allowNestedSubagents"}}
 	// Pi reaches MCP through an extension.
 	_, p.NoMCP = metadata["extensions"]
 	rawTools, hasTools := metadata["tools"]
@@ -14,7 +14,7 @@ func piOmpPolicy(metadata map[string]any, spawns ompSpawns) OmpPolicy {
 	nested, hasNested := metadata["allowNestedSubagents"]
 	excluded, ok := toolNames(metadata["excludeTools"])
 	if !ok {
-		return closedOmpPolicy("excludeTools")
+		return closedPolicy(t, "excludeTools")
 	}
 	if !hasTools && !hasAgents && !hasDepth && len(excluded) == 0 && (!hasNested || nested == true) {
 		return p
@@ -24,21 +24,21 @@ func piOmpPolicy(metadata map[string]any, spawns ompSpawns) OmpPolicy {
 	if hasTools {
 		names, ok := toolNames(rawTools)
 		if !ok {
-			return closedOmpPolicy("tools")
+			return closedPolicy(t, "tools")
 		}
 		p.NoMCP = true
 		for _, name := range names {
-			if tool := piOmpTools[name]; tool != "" {
+			if tool := piTools[name]; tool != "" {
 				tools[tool] = true
-			} else if name != "ls" {
+			} else if name != "ls" || !t.ReadCovers {
 				dropped = append(dropped, name)
 			}
 		}
-		if slices.Contains(names, "ls") && !tools["read"] {
-			p.Reduce("`ls` needs `read` in omp, which the source does not allow")
+		if slices.Contains(names, "ls") && t.ReadCovers && !tools["read"] {
+			p.Reduce("`ls` needs `read` in " + t.Name + ", which the source does not allow")
 		}
 	} else {
-		for _, tool := range piOmpTools {
+		for _, tool := range piTools {
 			tools[tool] = tool != "task" || hasNested
 		}
 	}
@@ -52,9 +52,10 @@ func piOmpPolicy(metadata map[string]any, spawns ompSpawns) OmpPolicy {
 		switch {
 		case name == "*":
 			clear(tools)
+			webDenied = true
 			p.NoMCP = true
-		case piOmpTools[name] != "":
-			delete(tools, piOmpTools[name])
+		case piTools[name] != "":
+			delete(tools, piTools[name])
 		case name == "web_search" || name == "fetch_content" || name == "web_fetch" || name == "webfetch":
 			webDenied = true
 		case name != "ls":
@@ -64,13 +65,13 @@ func piOmpPolicy(metadata map[string]any, spawns ompSpawns) OmpPolicy {
 	}
 	if hasDepth {
 		if !positiveNumber(depth) {
-			// Without other fields, an omp agent could have started others.
+			// Without other fields, the agent could have started others.
 			if tools["task"] || !hasTools && !hasNested {
 				p.Reduce("`maxSubagentDepth` allows no further agents, so the agent has no `task` there")
 			}
 			delete(tools, "task")
 		} else if tools["task"] {
-			p.Warn(ompDepthWarning("maxSubagentDepth"))
+			p.Warn(t.depthWarning("maxSubagentDepth"))
 		}
 	}
 	if hasAgents && tools["task"] {
@@ -80,7 +81,7 @@ func piOmpPolicy(metadata map[string]any, spawns ompSpawns) OmpPolicy {
 			assigned, unknown = nil, []string{"allowedAgents"}
 		}
 		if len(unknown) > 0 {
-			p.Reduce("cannot start " + QuoteNames(unknown) + " in omp because no synced agent has that name")
+			p.Reduce("cannot start " + QuoteNames(unknown) + " in " + t.Name + " because no synced agent has that name")
 		}
 		p.Spawns = assigned
 		if len(assigned) == 0 {
@@ -88,14 +89,12 @@ func piOmpPolicy(metadata map[string]any, spawns ompSpawns) OmpPolicy {
 		}
 	}
 	if len(dropped) > 0 {
-		p.Reduce("omp cannot match " + QuoteNames(dropped) + ", so they were left out")
+		p.Reduce(t.Name + " cannot match " + QuoteNames(dropped) + ", so they were left out")
 	}
 	if len(maybeMCP) > 0 {
-		p.Reduce(QuoteNames(maybeMCP) + " may be MCP tools, so the agent has no MCP servers in omp")
-	}
-	if tools["read"] && webDenied {
-		p.Warn(OmpURLWarning)
+		p.Reduce(QuoteNames(maybeMCP) + " may be MCP tools, so the agent has no MCP servers in " + t.Name)
 	}
 	p.SetTools(tools)
+	p.SetFetch(t, webDenied, false)
 	return p
 }

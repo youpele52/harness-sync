@@ -37,7 +37,7 @@ func TestAssign(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			for range 10 {
 				rand.Shuffle(len(tc.sources), func(i, j int) { tc.sources[i], tc.sources[j] = tc.sources[j], tc.sources[i] })
-				if got := Assign(tc.target, tc.sources, tc.hints); !maps.Equal(got, tc.want) {
+				if got := Table(nil).Assign(tc.target, Agent, tc.sources, tc.hints); !maps.Equal(got, tc.want) {
 					t.Fatalf("got %v, want %v", got, tc.want)
 				}
 			}
@@ -46,18 +46,19 @@ func TestAssign(t *testing.T) {
 }
 
 func TestReasonAndSource(t *testing.T) {
-	if Reason("omp", "reviewer") != NativeAgent || Reason("omp", "main") != ReservedName || Reason("omp", "writer") != "" || Reason("claude", "reviewer") != "" {
+	var names Table
+	if names.Reason("omp", Agent, "reviewer") != NativeAgent || names.Reason("omp", Agent, "main") != ReservedName || names.Reason("omp", Agent, "writer") != "" || names.Reason("claude", Agent, "reviewer") != "" {
 		t.Fatal("wrong reason")
 	}
 	for output, want := range map[string]string{
 		"reviewer-custom": "reviewer", "reviewer-custom-2": "reviewer", "main-custom-12": "main", "security-reviewer-custom": "security-reviewer",
 		"reviewer": "", "writer-custom": "", "reviewer-custom-1": "", "reviewer-custom-02": "", "reviewer-custom-x": "",
 	} {
-		if got, ok := Source("omp", output); got != want || ok != (want != "") {
+		if got, ok := names.Source("omp", Agent, output); got != want || ok != (want != "") {
 			t.Errorf("%s: %q %v", output, got, ok)
 		}
 	}
-	if _, ok := Source("claude", "reviewer-custom"); ok {
+	if _, ok := names.Source("claude", Agent, "reviewer-custom"); ok {
 		t.Fatal("renamed for a target without native names")
 	}
 }
@@ -69,7 +70,7 @@ func TestMentions(t *testing.T) {
 		"the reviewer": false, "@reviewer-custom": false, "`reviewer-custom`": false, "security-reviewer agent": false,
 		"me@reviewer": false, "`run reviewer`": false, "reviewer agents": false, "reviewers agent": false, "": false,
 	} {
-		if got := Mentions(text, "reviewer"); got != want {
+		if got := Mentions(Agent, text, "reviewer"); got != want {
 			t.Errorf("%q: %v", text, got)
 		}
 	}
@@ -79,6 +80,44 @@ func TestMentions(t *testing.T) {
 		t.Fatal(got)
 	}
 	if got := MentionWarning("reviewer", changed, "I am the reviewer agent. Do the main task."); got != "" {
+		t.Fatal(got)
+	}
+}
+
+func TestKindsAreSeparate(t *testing.T) {
+	names := Table{"codex": {Agent: {"plan": NativeAgent}, Skill: {"doctor": NativeSkill}}}
+	sources := []string{"plan", "doctor", "doctor-custom"}
+	if got := names.Assign("codex", Agent, sources, Hints{}); !maps.Equal(got, map[string]string{"plan": "plan-custom"}) {
+		t.Fatal(got)
+	}
+	if got := names.Assign("codex", Skill, sources, Hints{}); !maps.Equal(got, map[string]string{"doctor": "doctor-custom-2"}) {
+		t.Fatal(got)
+	}
+	if _, ok := names.Source("codex", Agent, "doctor-custom"); ok || names.Reason("codex", Skill, "plan") != "" || !names.Has("codex") || names.Has("omp") {
+		t.Fatal("kinds or tables mixed")
+	}
+	if !Table(nil).Has("omp") || len(builtin.names("omp", Skill)) != 0 || len(builtin) != 1 {
+		t.Fatal("only omp has built-in agent names in this version")
+	}
+}
+
+func TestSkillMentions(t *testing.T) {
+	for text, want := range map[string]bool{
+		"run /plan": true, "/plan": true, "(/plan)": true, "Use $plan.": true, "`/plan`": true, "`plan`": true, "the 'plan'": true, "the plan skill": true, "plan Skill.": true, "see /plan.\nNext": true,
+		"the plan": false, "docs/plan": false, "/plan/notes": false, "/plan.md": false, "../plan": false, "~/plan": false, "/plan-custom": false, "$planner": false, "$$plan": false, "plan skills": false, "@plan": false, "my-plan skill": false,
+	} {
+		if got := Mentions(Skill, text, "plan"); got != want {
+			t.Errorf("%q: %v", text, got)
+		}
+	}
+	changed := map[string]string{"plan": "plan-custom", "doctor": "doctor-custom"}
+	if got := SkillMentionWarning(Skill, "plan", changed, "Run /plan, then /doctor"); got != "skill `plan` still mentions skill `doctor` (now `doctor-custom`); check its text" {
+		t.Fatal(got)
+	}
+	if got := SkillMentionWarning(Agent, "plan", changed, "Run /plan"); got != "agent `plan` still mentions skill `plan` (now `plan-custom`); check its text" {
+		t.Fatal(got)
+	}
+	if got := SkillMentionWarning(Agent, "lead", changed, "No plan here"); got != "" {
 		t.Fatal(got)
 	}
 }
