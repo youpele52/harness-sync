@@ -29,11 +29,9 @@ func TestReadPreferenceRejectsDanglingParentAlias(t *testing.T) {
 }
 
 func TestReadPreferenceRejectsMalformedAndLinkedFiles(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateDir(t)
 	file := filepath.Join(dir, "preference.json")
-	if err := os.WriteFile(file, []byte(`{"version":1,"source":"pi"}`), 0600); err != nil {
-		t.Fatal(err)
-	}
+	writePrivate(t, file, []byte(`{"version":1,"source":"pi"}`))
 	preference, err := ReadPreference(dir)
 	if err != nil || preference.Source != "pi" {
 		t.Fatalf("preference %+v: %v", preference, err)

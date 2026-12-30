@@ -9,7 +9,7 @@ import (
 )
 
 func TestReadJournalNeverCreatesOrClearsPendingState(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateDir(t)
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -25,9 +25,7 @@ func TestReadJournalNeverCreatesOrClearsPendingState(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := filepath.Join(dir, "pending.json")
-	if err := os.WriteFile(file, data, 0600); err != nil {
-		t.Fatal(err)
-	}
+	writePrivate(t, file, data)
 	journal, err = ReadJournal(root)
 	if err != nil || journal == nil || journal.Transaction != "fixture" {
 		t.Fatalf("journal %+v: %v", journal, err)

@@ -2,13 +2,39 @@ package state
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"harness-sync/internal/securefs"
 )
 
+// privateDir is a state folder as hs makes it. On Windows an administrator's
+// ordinary folders and files belong to a group, which hs rejects.
+func privateDir(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "state")
+	if err := securefs.MkdirPrivate(dir); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func writePrivate(t *testing.T, path string, data []byte) {
+	t.Helper()
+	f, err := securefs.CreatePrivate(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.Write(data)
+	if err = errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestReadManifestIsReadOnlyAndRejectsForeignState(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateDir(t)
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -28,9 +54,7 @@ func TestReadManifestIsReadOnlyAndRejectsForeignState(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := filepath.Join(dir, "manifest.json")
-	if err := os.WriteFile(file, data, 0600); err != nil {
-		t.Fatal(err)
-	}
+	writePrivate(t, file, data)
 	manifest, err = ReadManifest(root)
 	if err != nil || manifest == nil || manifest.Generation != "fixture" {
 		t.Fatalf("manifest %+v: %v", manifest, err)
@@ -49,7 +73,7 @@ func TestReadManifestIsReadOnlyAndRejectsForeignState(t *testing.T) {
 }
 
 func TestReadManifestRejectsSymlink(t *testing.T) {
-	dir := t.TempDir()
+	dir := privateDir(t)
 	outside := filepath.Join(t.TempDir(), "foreign")
 	if err := os.WriteFile(outside, []byte("foreign"), 0600); err != nil {
 		t.Fatal(err)
