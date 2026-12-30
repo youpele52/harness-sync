@@ -48,7 +48,7 @@ func TestDiscardStageTouchesOnlyItsOwn(t *testing.T) {
 	if err := os.Mkdir(stage, 0700); err != nil {
 		t.Fatal(err)
 	}
-	created, err := os.Lstat(stage)
+	created, err := identify(stage)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestDiscardStageTouchesOnlyItsOwn(t *testing.T) {
 	}
 
 	// Without a usable backup folder, a verified stage is deleted.
-	created, err = os.Lstat(stage)
+	created, err = identify(stage)
 	if err != nil {
 		t.Fatal(err)
 	}

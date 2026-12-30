@@ -31,12 +31,22 @@ func (b *batch) stage(op plan.Intent, stage string) (created os.FileInfo, err er
 		if err = os.Symlink(op.Value, stage); err != nil {
 			return nil, err
 		}
-		return os.Lstat(stage)
+		return identify(stage)
 	case "copy":
 		_, err = b.copies[op.Destination].StageNoting(stage, func(info os.FileInfo) { created = info })
 		return created, err
 	}
 	return nil, fmt.Errorf("invalid output type")
+}
+
+// identify reads which object is at path now. Windows otherwise looks that up
+// at the first comparison, when another object may have taken the name.
+func identify(path string) (os.FileInfo, error) {
+	info, err := os.Lstat(path)
+	if err == nil && !os.SameFile(info, info) {
+		err = fmt.Errorf("cannot identify %s", path)
+	}
+	return info, err
 }
 
 // discardStage takes an unpublished stage out of the harness's folder, where it
