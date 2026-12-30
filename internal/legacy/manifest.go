@@ -17,7 +17,12 @@ import (
 	"harness-sync/internal/securefs"
 )
 
-type Roots struct{ Source, Home, Codex, Pi string }
+type Roots struct {
+	Source, Home, Codex, Pi string
+	// Skip leaves out source definitions that a sync leaves out too. It never
+	// makes a record or a link acceptable.
+	Skip mdsource.SkipManaged
+}
 
 type manifest struct {
 	Version   int                        `json:"version"`

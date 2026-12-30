@@ -505,7 +505,7 @@ just sync
 just status
 ```
 
-Matching skill links, identical files and matching copies are left alone, not claimed for pruning. For Python-generated agent links, `hs` checks the Python v2 manifest, actual link target and generated file. If the current rendering matches, nothing is rewritten. If only your source has changed, `hs` backs up the verified link and replaces it with the updated native agent file. A tampered file, unexpected link or changed ownership still blocks writes. The exception is a link under [a name that the harness uses itself](#when-names-clash): `hs` keeps it, warns, and writes yours under the `-custom` name.
+Matching skill links, identical files and matching copies are left alone, not claimed for pruning. For Python-generated agent links, `hs` checks the Python v2 manifest, actual link target and generated file. If the current rendering matches, nothing is rewritten. If only your source has changed, `hs` backs up the verified link and replaces it with the updated native agent file. Linked items in your source are left out, as in any sync. A tampered file, unexpected link or changed ownership still blocks writes. The exception is a link under [a name that the harness uses itself](#when-names-clash): `hs` keeps it, warns, and writes yours under the `-custom` name.
 
 New destinations still need real work. For example, Codex's shared `~/.agents/skills` is distinct from Python's `~/.codex/skills`. Old Python caches, stale links, settings and records are not automatically deleted. Never run both writers together.
 

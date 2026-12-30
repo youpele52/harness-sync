@@ -9,8 +9,19 @@ import (
 )
 
 func TestSyncMigratePython(t *testing.T) {
+	for name, linked := range map[string]bool{"complete": false, "linked skill in the source": true} {
+		t.Run(name, func(t *testing.T) { migratePython(t, linked) })
+	}
+}
+
+func migratePython(t *testing.T, linked bool) {
 	syntheticHome(t)
 	src, home := pythonFixture(t)
+	if linked {
+		if err := os.Symlink(src, filepath.Join(src, "skills", "zed")); err != nil {
+			t.Fatal(err)
+		}
+	}
 	t.Setenv("HOME", home)
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
 	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))

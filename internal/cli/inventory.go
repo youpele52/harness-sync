@@ -33,25 +33,31 @@ type inventoryOptions struct {
 	Status       bool
 }
 
+// skipRegistered also leaves out the operating skills that hs installed. It
+// returns skip itself, which can be nil, when there are none.
+func skipRegistered(stateRoot string, skip mdsource.SkipManaged) (mdsource.SkipManaged, error) {
+	paths, err := syncer.BundlePaths(stateRoot)
+	if err != nil || len(paths) == 0 {
+		return skip, err
+	}
+	keys := map[string]bool{}
+	for path := range paths {
+		keys[pathKey(path)] = true
+	}
+	return func(root, rel string, entry fs.DirEntry, data []byte) bool {
+		if keys[pathKey(filepath.Join(root, filepath.FromSlash(rel)))] {
+			return true
+		}
+		return skip != nil && skip(root, rel, entry, data)
+	}, nil
+}
+
 func inspectSelected(r *preview, selected string, options inventoryOptions) error {
 	r.Source = selected
 	if options.StateRoot != "" {
-		paths, err := syncer.BundlePaths(options.StateRoot)
-		if err != nil {
+		var err error
+		if options.Skip, err = skipRegistered(options.StateRoot, options.Skip); err != nil {
 			return err
-		}
-		if len(paths) > 0 {
-			keys := map[string]bool{}
-			for path := range paths {
-				keys[pathKey(path)] = true
-			}
-			skip := options.Skip
-			options.Skip = func(root, rel string, entry fs.DirEntry, data []byte) bool {
-				if keys[pathKey(filepath.Join(root, filepath.FromSlash(rel)))] {
-					return true
-				}
-				return skip != nil && skip(root, rel, entry, data)
-			}
 		}
 	}
 	if selected == "opencode" {

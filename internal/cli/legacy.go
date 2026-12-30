@@ -30,7 +30,13 @@ func legacyInspection(args []string, out, stderr io.Writer) int {
 		flags.Usage()
 		return 2
 	}
+	leftOut := map[string]bool{}
+	roots.Skip = skipManaged(nil, false, func(path string, _ bool) { leftOut[path] = true })
 	report := legacy.Inspect(roots)
+	note := leftOutNote(len(leftOut))
+	if note != "" && len(report.Errors) == 0 {
+		report.Notes = append(report.Notes, note)
+	}
 	var err error
 	if *machine {
 		err = json.NewEncoder(out).Encode(report)
@@ -62,6 +68,9 @@ func legacyInspection(args []string, out, stderr io.Writer) int {
 			sort.SliceStable(issues, func(i, j int) bool { return issues[i] < issues[j] })
 			o.list("Review", issues, 6)
 			o.line("")
+			if note != "" && len(report.Errors) == 0 {
+				o.line("%s", note)
+			}
 			o.line("Matching records are not proof of ownership. Add --verbose for all paths.")
 		}
 		err = o.flush(out)
@@ -74,6 +83,16 @@ func legacyInspection(args []string, out, stderr io.Writer) int {
 		return 3
 	}
 	return report.ExitCode
+}
+
+func leftOutNote(n int) string {
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return "1 linked or generated source item was left out. Any records of it are listed as stale."
+	}
+	return fmt.Sprintf("%d linked or generated source items were left out. Any records of them are listed as stale.", n)
 }
 
 // Probe only the selected source's conventional state location. The legacy

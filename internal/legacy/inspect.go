@@ -69,7 +69,7 @@ func (r *Report) compare(input Roots) error {
 	if err != nil {
 		return fmt.Errorf("legacy manifest: %w", err)
 	}
-	inv, portable, renderings, err := opencode.InspectRenderedMany(roots.Source, func(name string) bool { _, err := exec.LookPath(name); return err == nil }, []string{"claude", "codex", "pi"})
+	inv, portable, renderings, err := opencode.InspectFiltered(roots.Source, func(name string) bool { _, err := exec.LookPath(name); return err == nil }, []string{"claude", "codex", "pi"}, input.Skip, nil)
 	if err != nil {
 		return err
 	}

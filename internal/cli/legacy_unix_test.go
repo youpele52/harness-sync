@@ -5,6 +5,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -201,5 +202,54 @@ func TestLegacyUnrecordedDestinationsAreNotAdopted(t *testing.T) {
 	}
 	if found != 2 {
 		t.Fatal(r)
+	}
+}
+
+func TestSyncRecordsNameLeftOutItems(t *testing.T) {
+	const one = "1 linked or generated source item was left out. Any records of it are listed as stale."
+	const two = "2 linked or generated source items were left out. Any records of them are listed as stale."
+	generated := "---\ndescription: x\n---\n<!-- harness-sync:managed version=2 target=claude source=agents/x.md -->\n"
+	for name, test := range map[string]struct {
+		linked, generated, recorded bool
+		note                        string
+		code                        int
+	}{
+		"none":     {},
+		"one":      {linked: true, note: one},
+		"two":      {linked: true, generated: true, note: two},
+		"recorded": {recorded: true, note: one, code: 3}, // because of the stale records, not the note
+	} {
+		t.Run(name, func(t *testing.T) {
+			source, home := pythonFixture(t)
+			agent := filepath.Join(source, "agents", "example-agent.md")
+			if test.linked {
+				if err := os.Symlink(home, filepath.Join(source, "skills", "zed")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if test.generated {
+				writeFile(t, filepath.Join(source, "agents", "copied.md"), generated)
+			}
+			if test.recorded {
+				if err := errors.Join(os.Rename(agent, filepath.Join(source, "mine.md")), os.Symlink("../mine.md", agent)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			report := inspectPython(t, source, home, test.code)
+			if notes := strings.Join(report.Notes[2:], "\n"); len(report.Errors) != 0 || notes != test.note {
+				t.Fatalf("%q %+v", notes, report)
+			}
+			for _, more := range [][]string{nil, {"--verbose"}} {
+				text := runText(t, test.code, append([]string{"legacy-inspect", "--source-root", source, "--home", home}, more...)...)
+				text = strings.Join(strings.Fields(text), " ") // lines can wrap
+				want := 0
+				if test.note != "" {
+					want = 1
+				}
+				if strings.Count(text, "left out") != want || !strings.Contains(text, test.note) {
+					t.Fatal(text)
+				}
+			}
+		})
 	}
 }

@@ -101,10 +101,7 @@ func (b *batch) warnUnverified(target, path, next string) {
 	if !filepath.IsAbs(link) {
 		link = filepath.Join(filepath.Dir(path), link)
 	}
-	if !slices.ContainsFunc(b.Input.Roots, func(root string) bool {
-		rel, err := filepath.Rel(key(root), key(link))
-		return err == nil && filepath.IsLocal(rel)
-	}) {
+	if !b.inSource(path, link) {
 		return
 	}
 	hides := ""
@@ -114,6 +111,26 @@ func (b *batch) warnUnverified(target, path, next string) {
 		}
 	}
 	b.report.Warnings = append(b.report.Warnings, target+": "+path+" is a link that hs cannot verify, so hs keeps it."+hides+" The new name for your version is "+filepath.Base(next)+". Once hs has written it, remove the link if you no longer need it.")
+}
+
+// inSource reports whether a link leads into the source, as written or after
+// resolving links. It only decides about a warning, so an error means no.
+func (b *batch) inSource(path, link string) bool {
+	inside := func(root, to string) bool {
+		rel, err := filepath.Rel(key(root), key(to))
+		return err == nil && filepath.IsLocal(rel)
+	}
+	if slices.ContainsFunc(b.Input.Roots, func(root string) bool { return inside(root, link) }) {
+		return true
+	}
+	to, err := plan.ResolvePath(path)
+	if err != nil { // the link dangles, so resolve what exists of its target
+		to, err = plan.ResolvePath(link)
+	}
+	return err == nil && slices.ContainsFunc(b.Input.Roots, func(root string) bool {
+		root, err := plan.ResolvePath(root)
+		return err == nil && inside(root, to)
+	})
 }
 
 func destinations(conflicts []plan.IntentConflict) map[string]bool {

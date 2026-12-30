@@ -333,6 +333,14 @@ func (f syncFlags) run() (syncer.Report, error) {
 			return r, rootErr
 		}
 		if rootErr == nil {
+			m, err := savedManifest(dir)
+			if err != nil {
+				return r, err
+			}
+			// The same filter as syncInventory, which already reported what it skipped.
+			if roots.Skip, err = skipRegistered(dir, skipManaged(m, false, func(string, bool) {})); err != nil {
+				return r, err
+			}
 			opts.LegacyRoots = roots
 		}
 	}

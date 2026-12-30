@@ -4,6 +4,8 @@ package cli
 
 import (
 	"crypto/sha256"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -14,12 +16,13 @@ import (
 
 	"harness-sync/internal/agentname"
 	"harness-sync/internal/plan"
+	"harness-sync/internal/syncer"
 )
 
 // The older Python tool linked an agent under a name that Codex and Pi, but
 // not Claude Code, keep for themselves.
 func TestSyncReplacesPythonLinkUnderNativeName(t *testing.T) {
-	for _, name := range []string{"complete", "managed"} {
+	for _, name := range []string{"complete", "managed", "linked", "broken operating skill"} {
 		t.Run(name, func(t *testing.T) { replacesPythonLink(t, name) })
 	}
 }
@@ -82,6 +85,20 @@ func replacesPythonLink(t *testing.T, source string) {
 		writeFile(t, filepath.Join(base, "other", "skills", "report", "SKILL.md"), "---\nname: report\ndescription: x\n---\nBody\n")
 		runSync(t, 0, "--source", "claude-code", "--source-root", filepath.Join(base, "other"), "--target-root-for", "opencode="+src)
 		args = append(args, "--switch-source")
+	}
+	if source == "broken operating skill" { // hs installed it, so no inventory reads it
+		path := filepath.Join(src, "skills", "harness-sync")
+		writeFile(t, filepath.Join(path, "SKILL.md"), "no metadata\n")
+		data, err := json.Marshal(syncer.BundleRegistry{Version: 1, Entries: []syncer.BundleRegistration{{Path: path, Root: filepath.Dir(path), RootIdentity: "x", Identity: "x", Digest: "x", Bundle: "x", Consumers: []string{"opencode"}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, statePath(t, "skill-registrations.json"), string(data))
+	}
+	if source == "linked" {
+		if err := os.Symlink(src, filepath.Join(src, "skills", "zed")); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if got := runSync(t, 0, append(args, "--dry-run")...); got.Status != "planned" || !slices.Equal(present(), before) {
 		t.Fatalf("%v %+v", present(), got)
@@ -203,7 +220,10 @@ func keepsLink(t *testing.T, code int, path, warning string, args []string) {
 
 func TestSyncKeepsUnverifiedPythonLink(t *testing.T) {
 	for name, spoil := range map[string]func(src, path string) error{
-		"linked skill": func(src, _ string) error { return os.Symlink(src, filepath.Join(src, "skills", "zed")) },
+		"changed generated file beside a linked skill": func(src, _ string) error {
+			err := os.Symlink(src, filepath.Join(src, "skills", "zed"))
+			return errors.Join(err, os.WriteFile(filepath.Join(src, ".harness-sync/generated/codex/agents/worker.toml"), []byte("mine"), 0600))
+		},
 		"changed generated file": func(src, _ string) error {
 			return os.WriteFile(filepath.Join(src, ".harness-sync/generated/codex/agents/worker.toml"), []byte("mine"), 0600)
 		},
@@ -240,12 +260,17 @@ func TestSyncKeepsHandMadeSkillLink(t *testing.T) {
 		skill, link, hides string
 		warns, blocked     bool
 	}{
-		"into the source":    {skill: "run", link: "SOURCE/skills/run", hides: hides, warns: true},
-		"relative":           {skill: "run", link: "../../.config/opencode/skills/run", hides: hides, warns: true},
-		"blocked":            {skill: "run", link: "SOURCE/skills/run", hides: hides, warns: true, blocked: true},
-		"reserved name":      {skill: "ship", link: "SOURCE/skills/ship", warns: true},
-		"elsewhere":          {skill: "run", link: "SOURCE-old/skills/run"},
-		"relative elsewhere": {skill: "run", link: "../run"},
+		"into the source":            {skill: "run", link: "SOURCE/skills/run", hides: hides, warns: true},
+		"relative":                   {skill: "run", link: "../../.config/opencode/skills/run", hides: hides, warns: true},
+		"blocked":                    {skill: "run", link: "SOURCE/skills/run", hides: hides, warns: true, blocked: true},
+		"reserved name":              {skill: "ship", link: "SOURCE/skills/ship", warns: true},
+		"elsewhere":                  {skill: "run", link: "SOURCE-old/skills/run"},
+		"relative elsewhere":         {skill: "run", link: "../run"},
+		"linked folder":              {skill: "run", link: "DOTS/skills/run", hides: hides, warns: true},
+		"linked folder, dangling":    {skill: "run", link: "DOTS/skills/gone/run", hides: hides, warns: true},
+		"linked folder, out of it":   {skill: "run", link: "DOTS/../other"},
+		"linked folder to elsewhere": {skill: "run", link: "OTHER/skills/run"},
+		"system alias":               {skill: "run", link: "REAL/skills/run", hides: hides, warns: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			base := syntheticHome(t)
@@ -260,7 +285,16 @@ func TestSyncKeepsHandMadeSkillLink(t *testing.T) {
 			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.Symlink(strings.Replace(test.link, "SOURCE", source, 1), path); err != nil {
+			// DOTS and OTHER are links to the source and to another folder. REAL
+			// has no system alias, such as /var on macOS.
+			dots, other := filepath.Join(base, "links", "dots"), filepath.Join(base, "links", "other")
+			writeFile(t, filepath.Join(base, "elsewhere", "skills", "run", "SKILL.md"), "mine")
+			writeFile(t, filepath.Join(base, "links", "readme"), "")
+			resolved, err := filepath.EvalSymlinks(source)
+			if err := errors.Join(err, os.Symlink(source, dots), os.Symlink(filepath.Join(base, "elsewhere"), other)); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(strings.NewReplacer("SOURCE", source, "DOTS", dots, "OTHER", other, "REAL", resolved).Replace(test.link), path); err != nil {
 				t.Fatal(err)
 			}
 			warning := ""
