@@ -29,43 +29,6 @@ const (
 // A nil Table means the built-in one.
 type Table map[string]map[Kind]map[string]string
 
-// Recheck antigravity against `agy agents` and the skills it unpacks; this is version 1.6.5.
-// Recheck grok against its user guide and `grok inspect`; this is version 2.0.25.
-// Recheck muse against `skills list --json`; this is version 1.5.5. Its agents are not synced yet, so they have no names here.
-// Recheck omp against task/agents.ts and discovery/helpers.ts in new versions.
-var builtin = Table{
-	"omp": {Agent: {
-		"scout": NativeAgent, "reviewer": NativeAgent, "security-reviewer": NativeAgent,
-		"task": NativeAgent, "sonic": NativeAgent, "main": ReservedName, "sub": ReservedName,
-	}},
-	"antigravity": {
-		Agent: map[string]string{"research": NativeAgent, "browser": NativeAgent, "image-generator": NativeAgent, "self": ReservedName},
-		Skill: all(NativeSkill, "agy-customizations", "antigravity-guide", "automation", "conversations", "mcp-app-development", "memory",
-			"migrate-agent-settings", "migrate-workflows", "permissioned-github", "plugin", "run-workflow", "swarm", "theme", "ui-plugin-navigation"),
-	},
-	"muse": {
-		Skill: all(NativeSkill, "3d-asset-generation", "blender", "browser-app-delivery", "browser-game", "create-plugin", "create-skill", "doctor",
-			"durable-test-collateral", "game-3d-visuals", "gamedev", "git", "greenfield-project-scaffolding", "grill", "import", "manage-settings",
-			"migrate", "plan", "python-env", "read-session", "requirements-clarification", "resume-claude", "resume-codex", "table-fit", "taste",
-			"threejs", "visual-coding", "web3d", "workflow-authoring"),
-	},
-	"grok": {
-		Agent: all(NativeAgent, "general-purpose", "explore", "plan", "grok-build", "grok-build-concise", "grok-build-plan",
-			"grok-build-plan-no-subagents", "grok-build-ask-user", "grok-build-orchestrator", "codex", "opencode", "browser-use", "cursor"),
-		Skill: all(NativeSkill, "build-with-ai", "code-review", "create-skill", "create-workflow", "docx", "imagine", "imagine-video",
-			"learn", "long-running-background-tasks", "migrate-workflow", "pdf", "pptx", "resume-claude", "resume-codex",
-			"resume-cursor", "resume-grok", "skill-design-principles", "statusline", "threejs-frame-conventions", "goal", "loop"),
-	},
-}
-
-func all(reason string, names ...string) map[string]string {
-	reasons := make(map[string]string, len(names))
-	for _, name := range names {
-		reasons[name] = reason
-	}
-	return reasons
-}
-
 func (t Table) names(target string, kind Kind) map[string]string {
 	if t == nil {
 		t = builtin

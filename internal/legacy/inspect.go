@@ -107,16 +107,20 @@ func (r *Report) compare(input Roots) error {
 				r.checkLink(e, dest, rel, item, filepath.Join(roots.Source, rel), shared[id])
 			}
 		}
-		expected := map[string]string{}
-		for _, a := range render.Agents {
-			expected[a.Name] = fmt.Sprintf("%x", sha256.Sum256([]byte(a.Content)))
-		}
 		ids := map[string]bool{}
 		for id := range m.Generated[name] {
 			ids[id] = true
 		}
 		for id := range m.Links[name+"_agents"] {
 			ids[id] = true
+		}
+		expected := map[string]string{}
+		for _, a := range render.Agents {
+			id := a.Name
+			if ids[a.SourceName] { // the Python tool never renamed an agent
+				id = a.SourceName
+			}
+			expected[id] = fmt.Sprintf("%x", sha256.Sum256([]byte(a.Content)))
 		}
 		suffix := ".md"
 		if name == "codex" {

@@ -284,7 +284,7 @@ func TestDiffSkillFindsRenamedCopies(t *testing.T) {
 	}
 }
 
-func TestSyncSkillNamesAreBuiltInOnlyForOmpAgents(t *testing.T) {
+func TestSkillsWithoutAClashStayLinks(t *testing.T) {
 	if nameTable != nil {
 		t.Fatal("a test left its name table behind")
 	}

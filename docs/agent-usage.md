@@ -2,7 +2,7 @@
 
 For installed users, run `hs skill` to read the self-contained operating guide shipped with that exact binary. `hs skill --full` also prints offline command and recovery references. The embedded guide is authoritative for safe operation; do not rely on contributor instructions or a checkout that may not be present.
 
-In JSON reports, `agent_renames` lists agents that need a different name in one target, such as `reviewer-custom` in Oh My Pi. `skill_renames` does the same for skills, such as `code-review-custom` in Grok Build or `memory-custom` in Antigravity. Warnings that contain `access reduced` name agents with fewer tools than the source, in omp, Grok or Antigravity.
+In JSON reports, `agent_renames` lists agents that need a different name in one target, such as `reviewer-custom` in Oh My Pi and Pi. `skill_renames` does the same for skills, such as `code-review-custom` in Claude Code and Grok Build. This applies to every harness. `operations` can then include a `remove` for the unchanged file that an earlier `hs` wrote under the old name, even without `--prune`. Warnings that contain `access reduced` name agents with fewer tools than the source, in omp, Grok or Antigravity.
 
 Muse Code agents are not synced yet. `warnings` has one line for each agent left out, such as ``muse: agent `lead` is not synced there``. This is not an error or drift. With `muse` as the source, `--prune` is refused while it has agents.
 

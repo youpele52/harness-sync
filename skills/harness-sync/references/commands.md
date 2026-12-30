@@ -23,7 +23,7 @@ hs --dry-run --json --source claude-code --target antigravity
 hs --dry-run --json --source claude-code --target muse
 ```
 
-A renamed agent appears as `{"target":"omp","source_name":"reviewer","name":"reviewer-custom","reason":"native_agent","destination":"..."}`. Entries in `skill_renames` have the same fields, with the reason `native_skill`. Other reasons are `reserved_name` and `original_name`, which restores the name an import changed. `hs diff --agent reviewer` finds the renamed file. `hs doctor --deep --omp-sha256 SHA256` runs omp in a temporary profile; use it only with a digest the user trusts and their approval.
+A renamed agent appears as `{"target":"omp","source_name":"reviewer","name":"reviewer-custom","reason":"native_agent","destination":"..."}`. Entries in `skill_renames` have the same fields, with the reason `native_skill`. Other reasons are `reserved_name` and `original_name`, which restores the name an import changed. A `remove` operation for the old name can come with a rename, without `--prune`; `hs rollback` restores that file. `hs diff --agent reviewer` finds the renamed file. `hs doctor --deep --omp-sha256 SHA256` runs omp in a temporary profile; use it only with a digest the user trusts and their approval.
 
 Preview the removal of files left in the old Cursor and Gemini CLI folders, or an import of the user's own files from there:
 

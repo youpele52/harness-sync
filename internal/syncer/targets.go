@@ -176,7 +176,8 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 	if b.ImportInto != "" {
 		return b.importGroup(target, suffix, wanted)
 	}
-	var records []state.OwnedEntry
+	var records, old []state.OwnedEntry
+	replaced := b.replaced(target, dir, suffix)
 	for path, e := range b.owned {
 		if filepath.Dir(path) != dir {
 			continue
@@ -192,7 +193,7 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 			if suffix == "" && b.excludedSkill(target, name) {
 				continue
 			}
-			if b.Input.Incomplete() {
+			if b.Input.Incomplete() && replaced[path] == "" {
 				b.keepUnclear(path)
 				continue
 			}
@@ -201,7 +202,11 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 			b.keptAgents++
 			continue
 		}
-		records = append(records, e)
+		if _, requested := paths[path]; !requested && replaced[path] != "" {
+			old = append(old, e)
+		} else {
+			records = append(records, e)
+		}
 		paths[path] = e.Kind == "copy"
 	}
 	actual := map[string]plan.ObservedOutput{}
@@ -243,7 +248,10 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 		}
 		b.report.Stale = append(b.report.Stale, p)
 	}
-	return nil
+	if err := b.replaceLegacy(target, replaced, paths, preview.Conflicts); err != nil {
+		return err
+	}
+	return b.replaceOld(target, old, replaced, actual, preview.Conflicts)
 }
 
 func (b *batch) appendIntents(target string, preview plan.IntentPreview) {

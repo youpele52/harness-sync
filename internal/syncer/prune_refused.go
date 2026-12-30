@@ -105,6 +105,9 @@ func (b *batch) warnUnclear() {
 	warn := func(text string) { b.report.Warnings = append(b.report.Warnings, text) }
 	if b.Input.Prune && b.retiredOnly() {
 		text := removesNothing
+		if slices.ContainsFunc(b.report.Operations, func(op plan.Intent) bool { return op.Action == "remove" }) {
+			text = strings.Replace(text, "nothing", "nothing else", 1) // old files got a new name in this run
+		}
 		if folders := b.ownedRetired(); folders != "" {
 			text += " Only the old " + folders + map[bool]string{true: " are", false: " is"}[strings.HasSuffix(folders, "s")] + " cleaned up."
 		}

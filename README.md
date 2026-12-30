@@ -233,23 +233,47 @@ Repeat the same selection for every command. With a single `--target`, `--target
 | `claude-code` | `~/.claude`                            | `agents/*.md`                                               |
 | `codex`       | `~/.codex`                             | `agents/*.toml`                                             |
 | `pi`          | `~/.pi/agent`                          | `agents/*.md` for pi-subagents                              |
-| `grok`        | `$GROK_HOME` or `~/.grok`              | `agents/*.md`, some names get `-custom`                     |
-| `antigravity` | `~/.gemini/config`                     | `agents/*.md`, some names get `-custom`                     |
+| `grok`        | `$GROK_HOME` or `~/.grok`              | `agents/*.md`                                               |
+| `antigravity` | `~/.gemini/config`                     | `agents/*.md`                                               |
 | `muse`        | `$XDG_CONFIG_HOME/muse` or `~/.config/muse` | None yet, [only skills](#muse-code) |
 | `copilot`     | `~/.copilot`                           | `agents/*.agent.md`                                         |
 | `devin-local` | `~/.config/devin` or `%APPDATA%\devin` | `agents/*.md`, Desktop recognition unverified               |
-| `omp`         | `~/.omp/agent`                         | `agents/*.md`, some names get `-custom`                     |
+| `omp`         | `~/.omp/agent`                         | `agents/*.md`                                               |
 
 Skills are directories containing `SKILL.md` and supporting assets under `skills/`. Codex uses the shared `~/.agents/skills` instead. On macOS and Linux, skill directories are symlinks. Windows uses verified copies without needing Developer Mode. `--copy-skills` opts into copies for new skills elsewhere. Existing outputs retain their mode. Rerun sync to refresh copies and rendered agent files. Unsupported or incomplete definitions and translation losses are reported. Do not assume hooks, tool permissions, models or automatic delegation transfer.
 
 Pi uses its native `skills/` directory. When Pi settings already point to the source directory, `hs` leaves that entry alone and avoids duplicating those skills. It warns because existing discovery can expose excluded skills. A `pi-subagents` package reference enables agent preparation, not proof of loading. Otherwise agents are skipped unless `--prepare-pi-agents` or `--bootstrap` is explicit. `hs --target pi --bootstrap` can install `npm:pi-subagents@0.65.0`, backs up settings first and checks the package and offline doctor. Normal sync never installs anything.
 
+### When names clash
+
+Every harness comes with agents or skills of its own. If yours has the same name, `hs` keeps both: yours becomes `NAME-custom`, only in that harness. If that name is taken, it uses `-custom-2` and so on. Your source and other destinations keep the original name. The preview lists every rename, and `--json` has them in `agent_renames` and `skill_renames`.
+
+| Harness       | Checked version       | Its own agents, for example               | Its own skills, for example      |
+| ------------- | --------------------- | ----------------------------------------- | -------------------------------- |
+| `opencode`    | 2.6.7                 | `build`, `plan`, `general`, `explore`     | `opencode`, `report`             |
+| `claude-code` | 2.1.358               | `general-purpose`, `statusline-setup`     | `code-review`, `run`, `simplify` |
+| `codex`       | 0.180.0               | `default`, `worker`, `explorer`           | `imagegen`, `skill-creator`      |
+| `pi`          | `pi-subagents` 0.65.0 | `reviewer`, `scout`, `worker`, `oracle`   | `council-mode`, `pi-subagents`   |
+| `grok`        | 2.0.25                | `explore`, `plan`, `general-purpose`      | `code-review`, `pdf`, `loop`     |
+| `antigravity` | 1.6.5                 | `research`, `browser`, `image-generator`  | `memory`, `theme`                |
+| `muse`        | 1.5.5                 | Agents are not synced yet                 | `doctor`, `plan`, `git`          |
+| `copilot`     | 1.0.129               | `explore`, `task`, `code-review`          | `pr-stack`, `github-pr-media`    |
+| `devin-local` | 3000.18               | None that can clash                       | `devin-cli`, `upload-secrets`    |
+| `omp`         | See [below](#oh-my-pi) | `scout`, `reviewer`, `task`, `sonic`     | None                             |
+
+- **Old files are replaced automatically.** If an earlier `hs` wrote your item under the harness's name, the next sync removes that file and writes the `-custom` one. The preview shows both steps, the old file is backed up, and `hs rollback` undoes them. A file that changed since `hs` wrote it stays, with a warning. Verified links from the older Python tool are replaced too. Any other link into your source stays, with a warning, because `hs` cannot tell who made it.
+- A renamed skill is always a copy, even where other skills are links. Rerun sync to refresh it. If its `name:` line cannot be rewritten safely, the error names the file. A skill that `hs` already synced keeps its old name instead, with a warning.
+- `hs` warns when your text mentions a renamed skill. It does not change that text.
+- Some harnesses also read the folders of others. OpenCode, for example, reads `~/.claude/skills` and `~/.agents/skills`, so it can list both `run` and `run-custom`.
+- Names of plain commands do not count. A `plan` skill keeps its name in Claude Code. So do `explore` and `plan` agents, because Claude Code loads them beside its own `Explore` and `Plan`.
+- Later versions of a harness may add names that `hs` does not know yet.
+
 ### Oh My Pi
 
-**omp keeps its own agents.** omp includes agents named `scout`, `reviewer`, `security-reviewer`, `task` and `sonic`, and reserves `main` and `sub`. If you have an agent with one of these names, `hs` writes yours as `<name>-custom`, only in omp. If that name is taken, it uses `-custom-2` and so on. Your source and other destinations keep the original name. The preview lists every rename, and `--json` has them in `agent_renames`.
+**omp keeps its own agents.** Yours get a `-custom` name there [when names clash](#when-names-clash).
 
 - `hs` updates recognized agent references in OpenCode sources and warns about mentions it leaves alone. It does not rewrite text from other sources or scan skills, so check skills that mention a renamed agent.
-- omp ships no skills of its own, so skills are never renamed. omp also reads shared folders such as `~/.agents/skills`. A skill there with the same name but different content appears under a prefixed name.
+- omp ships no skills of its own, so skills are never renamed there. omp also reads shared folders such as `~/.agents/skills`. A skill there with the same name but different content appears under a prefixed name.
 
 **Recognized limits are kept or narrowed.** For omp, `hs` reads these fields:
 
@@ -290,13 +314,10 @@ An `omp` launcher on `PATH` makes omp an automatic destination. After upgrading 
 
 `hs` was checked against Grok Build 2.0.25. An installed `grok` becomes an automatic destination, so run `hs --dry-run` first after upgrading.
 
-**Grok keeps its own agents and skills.** If you have an agent such as `explore` or a skill such as `code-review`, `hs` writes yours as `explore-custom` or `code-review-custom`, only in Grok. Your source and other destinations keep the original name. The preview lists every rename, and `--json` has them in `agent_renames` and `skill_renames`.
+**Grok keeps its own agents and skills.** Yours get a `-custom` name there [when names clash](#when-names-clash).
 
-- A renamed skill is always a copy, even where other skills are links. Rerun sync to refresh it. A skill that contains symbolic links cannot be renamed this way, and the error names the file.
-- `hs` warns when your text mentions a renamed skill. It does not change that text.
 - Grok also reads skills from `~/.agents`, `~/.claude` and `~/.cursor`. An original there still replaces Grok's own skill. `hs` warns with the path. Set `GROK_CLAUDE_SKILLS_ENABLED=false` or `GROK_CURSOR_SKILLS_ENABLED=false` to stop this. No setting is known for `~/.agents`.
 - Grok also reads agents from `~/.claude/agents`. A synced agent in Grok's own folder comes first. If `hs` ever has to leave an agent out of Grok, it warns when Grok can still load the original. No setting is known that stops this.
-- The built-in names are those of 2.0.25. A later version may add others.
 
 **Limits are kept or narrowed.** `hs` reads the same fields as for [Oh My Pi](#oh-my-pi). Each restricted agent gets a list of allowed tools and a list of denied ones. Where Grok has no matching tool, the agent loses it:
 
@@ -314,7 +335,7 @@ An `omp` launcher on `PATH` makes omp an automatic destination. After upgrading 
 
 `hs` was checked against Antigravity 1.6.5. Its folder is `~/.gemini/config`. An `agy` launcher on `PATH` makes it an automatic destination, so run `hs --dry-run` first after upgrading. The folder alone is not enough. If you only use the Antigravity app, select it with `--target antigravity`.
 
-**Antigravity keeps its own agents and skills.** An agent named `research`, `browser`, `image-generator` or `self` gets a `-custom` name there. So does a skill with the name of one that ships with Antigravity, such as `memory` or `theme`. The rules for renamed skills are the same as for [Grok Build](#grok-build).
+**Antigravity keeps its own agents and skills.** Yours get a `-custom` name there [when names clash](#when-names-clash).
 
 **Files in `~/.gemini` can hide the synced ones.** Antigravity also reads skills and agents from `~/.gemini` and `~/.gemini/antigravity-cli`, and skills from `~/.agents`. Skills in the first two come before the ones `hs` writes. For agents, the order is not known. `hs` warns with the path.
 
@@ -335,7 +356,7 @@ An `omp` launcher on `PATH` makes omp an automatic destination. After upgrading 
 
 `hs` was checked against Muse Code 1.5.5, which updates itself. An installed `muse` becomes an automatic destination, so run `hs --dry-run` first after upgrading. On Windows, the folder is `%USERPROFILE%\.config\muse` unless `XDG_CONFIG_HOME` is set. A relative `XDG_CONFIG_HOME` is an error.
 
-**Muse Code keeps its own skills.** It ships with 28, such as `doctor`, `plan` and `git`. If yours has the same name, it becomes `doctor-custom` there and nowhere else. The rules for renamed skills are the same as for [Grok Build](#grok-build). Muse Code also reads skills from `~/.agents/skills`, `~/.claude/skills` and `$CODEX_HOME/skills`. If your original is there too, `hs` warns with the path. A Muse Code setting can turn these folders off; see its documentation.
+**Muse Code keeps its own skills.** Yours get a `-custom` name there [when names clash](#when-names-clash). Muse Code also reads skills from `~/.agents/skills`, `~/.claude/skills` and `$CODEX_HOME/skills`. If your original is there too, `hs` warns with the path. A Muse Code setting can turn these folders off; see its documentation.
 
 **With Muse Code as your source,** its skills sync and `hs watch` works, but:
 
@@ -354,7 +375,7 @@ Gemini CLI itself still works with an enterprise licence or a paid API key. If y
 
 - If you use one of these folders for another harness, repeat that option in the prune command. `hs` skips folders in use, but it cannot recognize a folder that holds only skill links.
 - If `hs` would refuse to clean up, for example because it skipped a source file, the warning says what to change first.
-- If your source also holds copies that `hs` wrote earlier, `hs --prune` cleans only these old folders. It removes nothing in your other harnesses, lists what it kept there, and reports the paths as `kept` in `--json`.
+- If your source also holds copies that `hs` wrote earlier, `hs --prune` cleans only these old folders. In your other harnesses it removes nothing except old files that get [a new name](#when-names-clash), lists what it kept there, and reports the paths as `kept` in `--json`.
 - If `hs` finds no launcher for any harness, for example because you only use the Antigravity app, plain `--prune` cleans nothing. The warning then gives a complete command to copy. For Antigravity it looks like this:
 
   ```sh
@@ -484,7 +505,7 @@ just sync
 just status
 ```
 
-Matching skill links, identical files and matching copies are left alone, not claimed for pruning. For Python-generated agent links, `hs` checks the Python v2 manifest, actual link target and generated file. If the current rendering matches, nothing is rewritten. If only your source has changed, `hs` backs up the verified link and replaces it with the updated native agent file. A tampered file, unexpected link or changed ownership still blocks writes.
+Matching skill links, identical files and matching copies are left alone, not claimed for pruning. For Python-generated agent links, `hs` checks the Python v2 manifest, actual link target and generated file. If the current rendering matches, nothing is rewritten. If only your source has changed, `hs` backs up the verified link and replaces it with the updated native agent file. A tampered file, unexpected link or changed ownership still blocks writes. The exception is a link under [a name that the harness uses itself](#when-names-clash): `hs` keeps it, warns, and writes yours under the `-custom` name.
 
 New destinations still need real work. For example, Codex's shared `~/.agents/skills` is distinct from Python's `~/.codex/skills`. Old Python caches, stale links, settings and records are not automatically deleted. Never run both writers together.
 
@@ -494,7 +515,7 @@ New destinations still need real work. For example, Codex's shared `~/.agents/sk
 
 Use one state directory for a set of destinations. `hs source show --json` reports it. `--state-dir DIR` must be used consistently. Cooperating writers lock that state directory. A differing unowned file, changed ownership, unsafe parent, source overlap or pending run stops sync. `--workers N` controls simultaneous targets, from 1 to 8, default 4. Operations within a target run in order.
 
-Stale managed outputs remain in place. Review `hs --dry-run --prune` before `hs --prune`. Without `--target`, this also cleans up [old Cursor and Gemini CLI folders](#cursor-and-gemini-cli-are-no-longer-supported). Prune is limited to matching ownership in selected scopes. It is refused if source files were skipped, and cleans only those old folders if the source also holds copies that `hs` wrote. Status never prunes. `--status` exits 3 on drift. Other exits: 0 success, 2 usage, 3 conflict or error, 4 failed Pi bootstrap. `no_targets` is not proof of synchronization.
+Stale managed outputs remain in place, except for old files that a sync [replaces under a new name](#when-names-clash). Review `hs --dry-run --prune` before `hs --prune`. Without `--target`, this also cleans up [old Cursor and Gemini CLI folders](#cursor-and-gemini-cli-are-no-longer-supported). Prune is limited to matching ownership in selected scopes. It is refused if source files were skipped, and cleans only those old folders if the source also holds copies that `hs` wrote. Status never prunes. `--status` exits 3 on drift. Other exits: 0 success, 2 usage, 3 conflict or error, 4 failed Pi bootstrap. `no_targets` is not proof of synchronization.
 
 Before target changes, `hs` saves a private `backups/<run>/changes.json`, previous manifest when present and replaced or removed content. `item-000000` corresponds to the first operation, and so on. Link backups contain the literal target, not a copy of the source. Keep a separate source backup. Backups are retained until you review them.
 

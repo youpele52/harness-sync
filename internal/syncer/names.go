@@ -31,7 +31,7 @@ func (b *batch) skillOutputs(t inspection.Target, dir string) ([]plan.DesiredOut
 	naming := b.Input.SkillNames[inspection.Renderer(t.Name)]
 	for i, d := range links {
 		source, name := skillcopy.Source{Path: d.Value}, filepath.Base(d.Value)
-		if next := naming.Names[name]; next != "" {
+		if next := naming.Names[name]; next != "" && !b.keepsOldSkill(t, d, next) {
 			source.Name, d.Destination = next, filepath.Join(dir, next)
 			b.report.SkillRenames = append(b.report.SkillRenames, b.rename(t, agentname.Skill, name, next, d.Destination))
 		}
