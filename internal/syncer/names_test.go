@@ -133,11 +133,24 @@ func TestFailedRunRestoresARenamedSkill(t *testing.T) {
 		}
 		return nil
 	}
-	if r := Run(o); r.Status != "rolled_back" {
-		t.Fatalf("%+v", r)
+	failed := Run(o)
+	if failed.Status != "rolled_back" {
+		t.Fatalf("%+v", failed)
 	}
 	expectSkill(t, copied, "First")
 	o.Revalidate = nil
+	// Retrying must still verify the link back to the original writer.
+	parent := filepath.Join(failed.Backup, "manifest.json")
+	if err := os.Rename(parent, parent+".saved"); err != nil {
+		t.Fatal(err)
+	}
+	if r := Run(o); r.Status != "conflict" || r.Backup != "" || len(r.Conflicts) != 1 || r.Conflicts[0].Destination != filepath.Dir(copied) {
+		t.Fatalf("accepted a broken ownership chain: %+v", r)
+	}
+	expectSkill(t, copied, "First")
+	if err := os.Rename(parent+".saved", parent); err != nil {
+		t.Fatal(err)
+	}
 	if r := Run(o); r.Status != "synced" {
 		t.Fatalf("%+v", r)
 	}

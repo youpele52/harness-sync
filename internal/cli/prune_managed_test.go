@@ -39,7 +39,7 @@ func newItem(t *testing.T, base, harness string) {
 
 // upgraded leaves what v0.1.2 did with old as the default source: files in the
 // other retired folder and in seven harnesses that hs still supports.
-func upgraded(t *testing.T, old retiredCase) (base, left, other string) {
+func upgraded(t *testing.T, old retiredCase, args ...string) (base, left, other string) {
 	t.Helper()
 	base = syntheticHome(t)
 	for _, name := range []string{"agents/review.md", "skills/example"} {
@@ -56,7 +56,7 @@ func upgraded(t *testing.T, old retiredCase) (base, left, other string) {
 	writeFile(t, filepath.Join(root, "agents", "lead.md"), "---\nname: lead\ndescription: Mine\n---\nText\n")
 	writeFile(t, filepath.Join(root, "skills", "notes", "SKILL.md"), "---\nname: notes\ndescription: Mine\n---\nText\n")
 	writeFile(t, filepath.Join(base, ".pi/agent/settings.json"), `{"packages":["npm:pi-subagents"]}`)
-	from := []string{"--source", reader, "--source-root", root}
+	from := with(args, "--source", reader, "--source-root", root)
 	runSync(t, 0, with(from, "--target-root-for", "omp="+left)...)
 	markOwner(t, left, "omp", other)
 	for _, name := range []string{"opencode", "claude-code", "codex", "pi", "copilot", "devin-local", "omp"} {
@@ -165,9 +165,9 @@ func TestSyncPruneRetiredThereAndBack(t *testing.T) {
 }
 
 // managedSource is a default that also holds copies hs wrote, and old files.
-func managedSource(t *testing.T) (base, cursor string) {
+func managedSource(t *testing.T, args ...string) (base, cursor string) {
 	t.Helper()
-	base, cursor, _ = upgraded(t, retiredCase{name: "gemini", dir: ".gemini"})
+	base, cursor, _ = upgraded(t, retiredCase{name: "gemini", dir: ".gemini"}, args...)
 	newItem(t, base, "claude-code")
 	setSource(t, "claude-code")
 	runSync(t, 0, "--switch-source")
@@ -249,7 +249,16 @@ func TestSyncPruneManagedSourceBreaksAfterThePreview(t *testing.T) {
 
 // A run that fails after the files are gone puts them back.
 func TestSyncPruneManagedSourceFailsBeforeTheEnd(t *testing.T) {
-	base, cursor := managedSource(t)
+	t.Run("default", func(t *testing.T) { checkFailedPrune(t) })
+	// Copies are the Windows default. On other systems also exercise the
+	// receipt chain needed to prove ownership of a restored copy.
+	if runtime.GOOS != "windows" {
+		t.Run("copies", func(t *testing.T) { checkFailedPrune(t, "--copy-skills") })
+	}
+}
+
+func checkFailedPrune(t *testing.T, args ...string) {
+	base, cursor := managedSource(t, args...)
 	before, all, removed := activeFiles(t, base, cursor), cursorFiles(t, cursor), false
 	f := syncFlags{prune: true, machine: true, workers: 1}
 	f.guard = func(inspection.Request) error {
@@ -262,7 +271,7 @@ func TestSyncPruneManagedSourceFailsBeforeTheEnd(t *testing.T) {
 	if err != nil || !removed || got.Status != "rolled_back" || got.Exit != 3 || !slices.Equal(all, cursorFiles(t, cursor)) || !maps.Equal(before, activeFiles(t, base, cursor)) {
 		t.Fatalf("%v %+v", err, got)
 	}
-	if got := runSync(t, 0, "--prune"); len(got.Completed) != 2 {
+	if got := runSync(t, 0, "--prune"); len(got.Completed) != 2 || len(cursorFiles(t, cursor)) != 0 || ownedUnder(t, cursor) != 0 {
 		t.Fatalf("%+v", got)
 	}
 }

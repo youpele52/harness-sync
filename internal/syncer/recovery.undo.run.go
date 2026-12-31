@@ -152,7 +152,10 @@ func recordManualReceipt(prior RecoveryRun, actions []inverseAction, id, backupD
 }
 
 func recoverPendingRun(stateDir string, root *os.Root, lock *state.MutationLock, run RecoveryRun) error {
-	return finishRecovery(stateDir, root, lock, run, run.Receipt.ID)
+	if err := restorePending(stateDir, root, lock, run); err != nil {
+		return err
+	}
+	return finishRestored(stateDir, run.Receipt.ID)
 }
 
 func clearPendingForRun(stateDir string, run *RecoveryRun) error {
@@ -183,7 +186,7 @@ func clearPending(stateDir, marker string, data []byte, id string) error {
 	return syncDir(filepath.Dir(archive))
 }
 
-func finishRecovery(stateDir string, root *os.Root, lock *state.MutationLock, run RecoveryRun, receiptID string) error {
+func restorePending(stateDir string, root *os.Root, lock *state.MutationLock, run RecoveryRun) error {
 	run.pending = true
 	if err := manifestAtPrior(stateDir, run); err != nil {
 		return err
@@ -205,10 +208,9 @@ func finishRecovery(stateDir string, root *os.Root, lock *state.MutationLock, ru
 	if err = lock.Revalidate(root); err != nil {
 		return err
 	}
-	if err = restorePriorManifest(stateDir, run, actions, receiptID); err != nil {
-		return err
-	}
-	return finishRestored(stateDir, receiptID)
+	// Both immediate and interrupted recovery need a receipt-backed
+	// generation so copied skills can be traced to their prior writer.
+	return restorePriorManifest(stateDir, run, actions, run.Receipt.ID)
 }
 
 func finishRestored(stateDir, id string) error {
@@ -230,29 +232,7 @@ func (b *batch) compensateApplyFailure(id, marker string, markerData []byte, roo
 	if err = run.prepareInverse(); err != nil {
 		return err
 	}
-	run.pending = true
-	if err := manifestAtPrior(stateDir, run); err != nil {
-		return err
-	}
-	actions, err := inversePlan(stateDir, run)
-	if err != nil {
-		return err
-	}
-	for i := len(actions) - 1; i >= 0; i-- {
-		if !actions[i].Active {
-			continue
-		}
-		if err = lock.Revalidate(root); err != nil {
-			return err
-		}
-		if err = applyInverseAction(run, &actions[i]); err != nil {
-			return err
-		}
-	}
-	if err = lock.Revalidate(root); err != nil {
-		return err
-	}
-	if err = restorePriorManifest(stateDir, run, actions, token()); err != nil {
+	if err = restorePending(stateDir, root, lock, run); err != nil {
 		return err
 	}
 	if err = recordReceiptEvent(stateDir, id, ReceiptEvent{State: "outcome", Detail: "rolled_back"}); err != nil {

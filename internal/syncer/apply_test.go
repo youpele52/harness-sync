@@ -50,8 +50,18 @@ func TestFailureAfterPublishRestoresVerifiedPriorState(t *testing.T) {
 			t.Fatal(file, err)
 		}
 	}
-	if _, err := os.Lstat(filepath.Join(o.Input.State, "sync-pending.json")); !os.IsNotExist(err) {
+	marker := filepath.Join(o.Input.State, "sync-pending.json")
+	if _, err := os.Lstat(marker); !os.IsNotExist(err) {
 		t.Fatal("rollback left marker", err)
+	}
+	// Replay a stop after the restored manifest was published but before
+	// marker cleanup. The failed run's ID must not imply a successful sync.
+	if err := os.Rename(filepath.Join(r.Backup, "pending-complete.json"), marker); err != nil {
+		t.Fatal(err)
+	}
+	recoverCleanupMarker(t, o.Input.State)
+	if run, err := PreviewRollback(o.Input.State, filepath.Base(r.Backup)); err != nil || run.Outcome != "rolled_back" {
+		t.Fatalf("recovered outcome %q: %v", run.Outcome, err)
 	}
 	o.Revalidate = nil
 	o.DryRun = true
