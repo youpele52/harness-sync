@@ -25,6 +25,20 @@ func (l permissionLayer) limits() []string {
 	return names
 }
 
+func (r *resolver) warn(t *mdsource.PolicyTarget, p *mdsource.Policy) {
+	if len(r.unclear) > 0 {
+		message := t.Name + " cannot express the ask, pattern or unrecognised rules for " + quoteSet(r.unclear)
+		if t.AdvisoryDelegation {
+			p.Warn(message + "; these rules grant no direct tools and cannot block delegation")
+		} else {
+			p.Reduce(message + ", so they are denied there")
+		}
+	}
+	if len(r.ignored) > 0 {
+		p.Reduce("a global denial overrides what `tools` allows for " + quoteSet(r.ignored))
+	}
+}
+
 // extraTools grants to-do lists and questions only where the source names them.
 // A target without such a tool gets a warning instead.
 func extraTools(t *mdsource.PolicyTarget, p *mdsource.Policy, r *resolver, tools map[string]bool) {

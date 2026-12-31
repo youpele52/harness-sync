@@ -224,6 +224,30 @@ func TestSyncImportsOldGeminiFilesThroughAntigravity(t *testing.T) {
 	}
 }
 
+func TestSyncAntigravityRemovesDelegationWhenMCPIsDenied(t *testing.T) {
+	base := syntheticHome(t)
+	source := claudeAgent(t, base, "lead", "Review")
+	dest := filepath.Join(base, ".gemini", "config", "agents", "lead.md")
+	args := []string{"--source", "claude-code", "--target", "antigravity"}
+	runSync(t, 0, args...)
+	before := readFile(t, dest)
+	if !strings.Contains(before, "invoke_subagent") {
+		t.Fatal(before)
+	}
+	writeFile(t, source, "---\nname: lead\ndescription: Review\ntools: Read, Agent\n---\nReview\n")
+	preview := runSync(t, 0, with(args, "--dry-run")...)
+	if !mentions(preview.Warnings, "agent `lead`", "delegation disabled") || readFile(t, dest) != before {
+		t.Fatal(preview.Warnings)
+	}
+	runSync(t, 0, args...)
+	if got := readFile(t, dest); !strings.Contains(got, "tools: [read_file, send_message]\nexcludeDefaultComponents: true\ninheritMcp: false\n") || strings.Contains(got, "invoke_subagent") {
+		t.Fatal(got)
+	}
+	if got := runSync(t, 0, args...); got.Status != "clean" {
+		t.Fatal(got.Status)
+	}
+}
+
 func TestSyncGroupsAntigravityLimitNotes(t *testing.T) {
 	base := syntheticHome(t)
 	writeFile(t, filepath.Join(base, ".claude", "agents", "a.md"), "---\nname: a\ndescription: Text\ntools: Read, Grep\n---\nText\n")

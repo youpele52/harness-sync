@@ -79,7 +79,7 @@ func TestAllRestrictedInspectionDirections(t *testing.T) {
 				if !found["state"] || dst == "pi" && !found["pi_settings"] || dst != "pi" && !found["link"] {
 					t.Fatal(found)
 				}
-				if found["file"] != (src != "pi" && dst != "pi" && src != "muse" && dst != "muse") {
+				if found["file"] != (src != "pi" && dst != "pi" && !(src == "antigravity" && dst == "grok")) {
 					t.Fatal("wrong agent publication blocker", found)
 				}
 			})

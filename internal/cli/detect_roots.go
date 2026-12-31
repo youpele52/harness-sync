@@ -21,7 +21,7 @@ func candidateRoots(name, configRoot, home string) (skills, agents, note string)
 	case "antigravity":
 		note = "Antigravity also reads ~/.gemini and shared skill folders, which can take priority"
 	case "muse":
-		note = "Muse Code agents are not synced yet; it also reads skills from other harnesses' folders"
+		note = "Muse Code agent files cannot enforce delegation limits; settings control shared skill folders"
 	case "omp":
 		note = "omp settings and project folders can change which items load"
 	default:

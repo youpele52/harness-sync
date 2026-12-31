@@ -44,7 +44,9 @@ func piPolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) Polic
 	}
 	if hasNested && nested != true && tools["task"] {
 		delete(tools, "task")
-		p.Reduce("`allowNestedSubagents` is off, so the agent has no `task` there")
+		if !t.AdvisoryDelegation {
+			p.Reduce("`allowNestedSubagents` is off, so the agent has no `task` there")
+		}
 	}
 	webDenied, listDenied := false, false
 	var maybeMCP []string
@@ -68,7 +70,7 @@ func piPolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) Polic
 	if hasDepth {
 		if !positiveNumber(depth) {
 			// Without other fields, the agent could have started others.
-			if tools["task"] || !hasTools && !hasNested {
+			if !t.AdvisoryDelegation && (tools["task"] || !hasTools && !hasNested) {
 				p.Reduce("`maxSubagentDepth` allows no further agents, so the agent has no `task` there")
 			}
 			delete(tools, "task")
@@ -82,13 +84,7 @@ func piPolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) Polic
 		if !ok {
 			assigned, unknown = nil, []string{"allowedAgents"}
 		}
-		if len(unknown) > 0 {
-			p.Reduce("cannot start " + QuoteNames(unknown) + " in " + t.Name + " because no synced agent has that name")
-		}
-		p.Spawns = assigned
-		if len(assigned) == 0 {
-			delete(tools, "task")
-		}
+		p.setSpawns(t, tools, assigned, unknown)
 	}
 	if len(dropped) > 0 {
 		p.Reduce(t.Name + " cannot match " + QuoteNames(dropped) + ", so they were left out")

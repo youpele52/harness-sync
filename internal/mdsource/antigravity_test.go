@@ -25,8 +25,9 @@ func antigravityFields(t *testing.T, p *Policy) (tools string, metadata map[stri
 }
 
 func TestAntigravityRows(t *testing.T) {
-	const every = "read_file run_command manage_task edit_file write_file search_web invoke_subagent"
-	const mcp, noSearch = "one user report", "Antigravity has no search tool for agents without command access."
+	const direct = "read_file run_command manage_task edit_file write_file search_web"
+	const every = direct + " invoke_subagent"
+	const mcp, noSearch = AntigravityMCPWarning, "Antigravity has no search tool for agents without command access."
 	for _, test := range []struct {
 		name, source string
 		metadata     map[string]any
@@ -37,17 +38,17 @@ func TestAntigravityRows(t *testing.T) {
 		{"no limits", "claude-code", nil, every, true, ""},
 		{"tools", "claude-code", map[string]any{"tools": "Read, Bash"}, "read_file run_command manage_task send_message", false, mcp},
 		{"MCP kept", "claude-code", map[string]any{"disallowedTools": "Bash"}, "read_file edit_file write_file search_web invoke_subagent send_message", true, noSearch},
-		{"only MCP denied", "claude-code", map[string]any{"disallowedTools": "mcp__x"}, every + " send_message", false, mcp},
-		{"MCP hook", "claude-code", claudeHook("mcp__x"), every + " send_message", false, mcp},
+		{"only MCP denied", "claude-code", map[string]any{"disallowedTools": "mcp__x"}, direct + " send_message", false, "delegation disabled"},
+		{"MCP hook", "claude-code", claudeHook("mcp__x"), direct + " send_message", false, "delegation disabled"},
 		{"only fetching denied", "claude-code", claudeHook("WebFetch"), every + " send_message", true, "cannot fetch pages"},
 		{"search without commands", "claude-code", map[string]any{"tools": "Read, Grep"}, "read_file send_message", false, noSearch},
 		{"no tools", "claude-code", map[string]any{"tools": "mcp__x"}, "send_message", false, mcp},
 		{"closed", "devin-local", map[string]any{"tools": "x"}, "send_message", false, mcp},
-		{"any agent", "claude-code", map[string]any{"tools": "Read, Agent"}, "read_file invoke_subagent send_message", false, mcp},
+		{"any agent", "claude-code", map[string]any{"tools": "Read, Agent"}, "read_file send_message", false, "delegation disabled"},
 		{"named agents", "claude-code", map[string]any{"tools": "Read, Agent(helper)"}, "read_file send_message", false, "cannot start `helper`"},
 		{"named agents in Pi", "pi", map[string]any{"tools": "read, subagent", "allowedAgents": "helper"}, "read_file send_message", false, "cannot start `helper`"},
 		{"named agents in omp", "omp", map[string]any{"spawns": "helper"}, "read_file run_command manage_task edit_file write_file search_web send_message", true, "cannot start `helper`"},
-		{"depth", "pi", map[string]any{"tools": "read, subagent", "maxSubagentDepth": int64(2)}, "read_file invoke_subagent send_message", false, "`maxSubagentDepth` limit is not carried over to Antigravity"},
+		{"depth", "pi", map[string]any{"tools": "read, subagent", "maxSubagentDepth": int64(2)}, "read_file send_message", false, "delegation disabled"},
 	} {
 		p := sourcePolicy(&antigravityTarget, test.source, test.metadata, testSpawns)
 		tools, metadata := antigravityFields(t, &p)
@@ -86,7 +87,8 @@ func TestAntigravityWritesOnlyKnownTools(t *testing.T) {
 				}
 			}
 			for name, tool := range map[string]string{"run_command": "bash", "manage_task": "bash", "invoke_subagent": "task", "write_file": "write", "edit_file": "edit", "search_web": "web_search", "read_file": "read"} {
-				if slices.Contains(names, name) != slices.Contains(allowed, tool) {
+				want := slices.Contains(allowed, tool) && !(noMCP && tool == "task")
+				if slices.Contains(names, name) != want {
 					t.Fatalf("%v gives %v", allowed, names)
 				}
 			}
@@ -148,7 +150,7 @@ func TestAntigravityRoundTrip(t *testing.T) {
 	} {
 		var want []string
 		for _, tool := range p.Allowed() {
-			if antigravityTools[tool] != nil {
+			if antigravityTools[tool] != nil && !(p.NoMCP && tool == "task") {
 				want = append(want, tool)
 			}
 		}

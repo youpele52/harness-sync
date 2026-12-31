@@ -82,7 +82,6 @@ type batch struct {
 	legacyEntries  []legacy.Entry
 	observed       map[string]plan.ObservedOutput
 	piRoot         string
-	keptAgents     int             // from an earlier source
 	leftovers      map[string]bool // old files that already have a warning
 	left           []leftFile      // old files in this run's own destinations
 	skills         *plan.SkillSnapshot
@@ -156,7 +155,6 @@ func prepare(o Options, r *Report) (*batch, error) {
 	if err := b.checkPrune(); err != nil {
 		return nil, err
 	}
-	b.warnUnsynced()
 	for _, issue := range q.Issues {
 		r.Warnings = append(r.Warnings, issue.Path+": "+issue.Reason)
 	}
@@ -181,7 +179,6 @@ func prepare(o Options, r *Report) (*batch, error) {
 			return nil, fmt.Errorf("%s: %w", t.Name, err)
 		}
 	}
-	b.warnKept()
 	b.warnUnclear()
 	if err := b.retired(); err != nil {
 		return nil, err

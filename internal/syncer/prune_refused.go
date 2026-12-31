@@ -23,8 +23,6 @@ func sourceRefusal(q inspection.Request) (reason, first string) {
 	switch {
 	case q.Source == "pi" && pi.InspectExtension(q.Roots[0]).Status != "unverified":
 		return "cannot prune while Pi source agents are unverified", "Add pi-subagents to Pi's settings, or choose another source, first."
-	case len(q.Unsynced) > 0:
-		return "cannot prune while Muse Code agents are not synced", "Muse Code agents are not synced yet, so choose a source that has your agents first."
 	case len(q.Issues) > 0:
 		return "cannot prune with skipped source definitions", "Fix the skipped source files first; the warnings name them."
 	case len(q.Linked) > 0:

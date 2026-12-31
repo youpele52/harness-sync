@@ -135,14 +135,8 @@ func (b *batch) target(t inspection.Target) error {
 		wanted = append(wanted, f.Desired)
 		b.payload[f.Desired.Destination] = f.Content
 	}
-	if notSynced := mdsource.AgentsNotSynced(t.Name); notSynced != "" {
-		if len(skipped) > 0 {
-			b.report.Warnings = append(b.report.Warnings, notSynced)
-		}
-		if !b.ownsFilesIn(agents) {
-			_, err = b.warnSkipped(t, agents, suffix, skipped)
-			return err // so nothing in that folder can stop the sync of skills
-		}
+	if t.Name == "grok" && len(skipped) > 0 {
+		b.report.Warnings = append(b.report.Warnings, mdsource.GrokMCPWarning)
 	}
 	before := len(b.report.Stale)
 	if err := b.group(t.Name, agents, suffix, wanted); err != nil {
@@ -198,10 +192,6 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 				continue
 			}
 		}
-		if suffix != "" && mdsource.SkillsOnly(b.Input.Source) {
-			b.keptAgents++
-			continue
-		}
 		if _, requested := paths[path]; !requested && replaced[path] != "" {
 			old = append(old, e)
 		} else {
@@ -240,6 +230,26 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 	if err != nil {
 		return err
 	}
+	if target == "muse" && suffix != "" && b.incompleteAgents() {
+		// BuildIntents already verified ownership. With a partial source an
+		// alias can be reassigned to a new agent while its old author is
+		// unreadable. A header can veto that update, never authorize one.
+		projection := Projection{Observed: actual}
+		preview.Operations = slices.DeleteFunc(preview.Operations, func(op plan.Intent) bool {
+			if op.Action != "update" {
+				return false
+			}
+			data, err := projection.ReadBefore(op.Destination)
+			if err == nil && mdsource.MuseSourceName(data) == b.sources[op.Destination] {
+				return false
+			}
+			preview.Conflicts = append(preview.Conflicts, plan.IntentConflict{
+				Destination: op.Destination,
+				Reason:      "Muse agent name may belong to a skipped source; resolve skipped definitions before reusing it",
+			})
+			return true
+		})
+	}
 	b.appendIntents(target, preview)
 	for _, p := range preview.Stale {
 		if b.Input.Prune && !actual[p].Exists {
@@ -252,6 +262,24 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 		return err
 	}
 	return b.replaceOld(target, old, replaced, actual, preview.Conflicts)
+}
+
+// A skipped skill cannot own an agent alias. Other issues include inline
+// OpenCode agents, which don't have a path under the agents directory.
+func (b *batch) incompleteAgents() bool {
+	for _, issue := range b.Input.Issues {
+		if !strings.HasPrefix(issue.Path, "skills/") {
+			return true
+		}
+	}
+	for _, paths := range [][]string{b.Input.Managed, b.Input.Linked} {
+		for _, path := range paths {
+			if rel, err := filepath.Rel(b.Input.Skills, path); err != nil || !filepath.IsLocal(rel) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (b *batch) appendIntents(target string, preview plan.IntentPreview) {

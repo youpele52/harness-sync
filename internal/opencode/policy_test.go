@@ -19,6 +19,50 @@ func jsonLayer(t *testing.T, text string) permissionLayer {
 	return layer
 }
 
+func TestMalformedToolsOverrideSiblingGrants(t *testing.T) {
+	for _, raw := range []string{`null`, `false`, `["read"]`, `{"*":null}`, `{"*":"deny"}`} {
+		own := jsonLayer(t, `{"tools":`+raw+`,"permission":{"bash":"allow","task":"allow"}}`)
+		for _, target := range []string{"antigravity", "muse"} {
+			dst := mdsource.PolicyTargetFor(target)
+			p := agentPolicy(dst, permissionLayer{}, own, []string{"helper"})
+			front := dst.Render("lead", "Lead", &p)
+			warnings := strings.Join(p.Warnings, "\n")
+			if len(p.Allowed()) != 0 || !p.NoMCP || len(p.Spawns) != 0 || !strings.Contains(warnings, "unrecognised") {
+				t.Errorf("%s tools=%s: %s\n%+v", target, raw, front, p)
+			}
+			if target == "muse" && (!strings.Contains(front, "tools: []\n") || !strings.Contains(warnings, "cannot disable delegation") || strings.Contains(warnings, "cannot start")) {
+				t.Error(front, warnings)
+			}
+			if target == "antigravity" && (!strings.Contains(front, "tools: [send_message]\n") || !strings.Contains(front, "inheritMcp: false")) {
+				t.Error(front, warnings)
+			}
+		}
+	}
+}
+
+func TestScopedAllowsKeepUnmatchedOpenCodePermissions(t *testing.T) {
+	delegates := []string{"reviewer", "writer"}
+	for _, own := range []string{
+		`{"permission":{"bash":{"git *":"allow"},"task":{"reviewer":"allow"}}}`,
+		`{"permissions":[{"action":"shell","resource":"git *","effect":"allow"},{"action":"subagent","resource":"reviewer","effect":"allow"}]}`,
+	} {
+		for _, tc := range []struct {
+			base    string
+			allowed bool
+		}{
+			{`{}`, true},
+			{`{"permission":{"bash":"ask","task":"deny"}}`, false},
+			{`{"permissions":[{"action":"*","resource":"*","effect":"deny"}]}`, false},
+		} {
+			p := agentPolicy(mdsource.PolicyTargetFor("omp"), jsonLayer(t, tc.base), jsonLayer(t, own), delegates)
+			if slices.Contains(p.Tools, "bash") != tc.allowed || slices.Contains(p.Tools, "task") != tc.allowed ||
+				tc.allowed && !slices.Equal(p.Spawns, delegates) || !tc.allowed && len(p.Spawns) != 0 {
+				t.Errorf("base %s, agent %s: %+v", tc.base, own, p)
+			}
+		}
+	}
+}
+
 func TestWebFetchLimitsReachEveryTarget(t *testing.T) {
 	target := &mdsource.PolicyTarget{Name: "Test"}
 	const files = "read grep glob bash edit write"

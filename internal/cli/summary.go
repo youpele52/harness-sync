@@ -172,7 +172,9 @@ func (o *output) notes(warnings []string, verbose bool, more ...string) {
 					translations++
 					continue
 				}
-				w = id + ": " + detail
+				if id != "muse" {
+					w = id + ": " + detail
+				}
 			}
 			if agent, ending, ok := unsyncedAgent(msg); ok {
 				group := id + ": agents" + strings.Replace(ending, " is", "", 1)
@@ -246,7 +248,7 @@ func (o *output) notes(warnings []string, verbose bool, more ...string) {
 
 // unsyncedAgent reads a warning that names one agent as left out.
 func unsyncedAgent(text string) (agent, ending string, ok bool) {
-	for _, ending := range []string{syncer.NotSyncedThere, syncer.NotSyncedFromThere, syncer.NotImportedThere, syncer.NotImportedFrom} {
+	for _, ending := range []string{syncer.NotSyncedThere, syncer.NotImportedThere} {
 		if name, ok := strings.CutSuffix(strings.TrimPrefix(text, "agent "), ending); ok && strings.HasPrefix(text, "agent `") {
 			return name, ending, true
 		}

@@ -20,6 +20,8 @@ func sourcePolicy(t *PolicyTarget, sourceID string, metadata map[string]any, spa
 		return grokPolicy(t, metadata, spawns)
 	case "antigravity":
 		return antigravityPolicy(t, metadata)
+	case "muse":
+		return musePolicy(t, metadata)
 	}
 	return fixedPolicy(t, sourceID, metadata, spawns)
 }
@@ -106,7 +108,7 @@ func (l *limiter) ompSpawns(value any, spawns spawnNames) bool {
 	// Without this, a list with no usable names would leave every tool.
 	l.Restricted = true
 	l.limitSpawns(names, spawns)
-	if len(l.Spawns) == 0 {
+	if len(l.Spawns) == 0 && !l.target.AdvisoryDelegation {
 		l.Reduce("`spawns` names no agent that can be started, so the agent has no `task` there")
 	}
 	return true

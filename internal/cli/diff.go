@@ -11,6 +11,7 @@ import (
 
 	"harness-sync/internal/agentname"
 	"harness-sync/internal/inspection"
+	"harness-sync/internal/mdsource"
 	"harness-sync/internal/plan"
 	"harness-sync/internal/skillcopy"
 	"harness-sync/internal/syncer"
@@ -40,7 +41,7 @@ func (d *diagnostic) filterDiff(f diagnosticFlags) {
 		if kind != "file" {
 			return f.skill != "" && (sources[path] == f.skill || staleSource(*p, path) == f.skill || name == f.skill)
 		}
-		return f.agent != "" && (sources[path] == f.agent || staleSource(*p, path) == f.agent || name == f.agent+".md" || name == f.agent+".agent.md" || name == f.agent+".toml")
+		return f.agent != "" && (sources[path] == f.agent || name == f.agent+".md" || name == f.agent+".agent.md" || name == f.agent+".toml" || staleSource(*p, path) == f.agent)
 	}
 	d.Operations = slices.DeleteFunc(d.Operations, func(op plan.Intent) bool { return !match(op.Destination) })
 	d.Stale = slices.DeleteFunc(d.Stale, func(path string) bool { return !match(path) })
@@ -92,6 +93,10 @@ func staleSource(p syncer.Projection, path string) string {
 		renderer, name := inspection.Renderer(target.Name), filepath.Base(path)
 		switch filepath.Dir(path) {
 		case agents:
+			if renderer == "muse" {
+				data, _ := p.ReadBefore(path)
+				return mdsource.MuseSourceName(data)
+			}
 			source, _ := p.Input.Names.Source(renderer, agentname.Agent, strings.TrimSuffix(name, suffix))
 			return source
 		case skills:

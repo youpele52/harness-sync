@@ -30,9 +30,6 @@ func TestAdviceForOldFilesInActiveHarnesses(t *testing.T) {
 			o.Input.Agents = []string{"review", "lead"}
 			o.Input.Rendered[0].Agents = []model.RenderedAgent{{Name: "lead", Content: "x"}}
 		}, code: 3, end: ". hs cannot clean up yet. Resolve the conflicts first."},
-		"agents not synced": {change: func(_ *testing.T, o *Options) {
-			o.Input.Unsynced = []model.Issue{{Path: "agents/a.md", Reason: "Not yet.", Names: []string{"a"}}}
-		}, end: ". hs cannot clean up yet. Muse Code agents are not synced yet, so choose a source that has your agents first."},
 		"skipped file": {change: func(_ *testing.T, o *Options) {
 			o.Input.Issues = []model.Issue{{Path: "agents/bad.md", Reason: "bad"}}
 		}, end: ". hs cannot clean up yet. Fix the skipped source files first; the warnings name them.", noLoad: true},

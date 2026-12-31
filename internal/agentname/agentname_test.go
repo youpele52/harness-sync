@@ -22,6 +22,17 @@ func TestAssign(t *testing.T) {
 	}{
 		{"all native and reserved", "omp", append(slices.Clone(seven), "writer"), Hints{}, all},
 		{"other targets", "claude", seven, Hints{}, nil},
+		{"Muse digits", "muse", []string{"python3-expert", "3d", "v10beta-2", "0-9", "one"}, Hints{}, map[string]string{
+			"python3-expert": "python-three-expert", "3d": "three-d", "v10beta-2": "v-one-zero-beta-two", "0-9": "zero-nine",
+		}},
+		{"Muse collisions", "muse", []string{"a2", "a-2", "a-two", "a-two-custom", "general-purpose", "general-purpose-custom", "workflow-subagent"},
+			Hints{Occupied: []string{"a-two-custom-two"}}, map[string]string{
+				"a-2": "a-two-custom-three", "a2": "a-two-custom-four", "general-purpose": "general-purpose-custom-two", "workflow-subagent": "workflow-subagent-custom",
+			}},
+		{"Muse receipt", "muse", []string{"writer-custom-2", "runner"}, Hints{Original: map[string]string{"writer-custom-2": "writer", "runner": "run3"}},
+			map[string]string{"writer-custom-2": "writer", "runner": "run-three"}},
+		{"restore Muse import elsewhere", "codex", []string{"python-three-expert", "three-d"}, Hints{Original: map[string]string{"python-three-expert": "python3-expert"}},
+			map[string]string{"python-three-expert": "python3-expert"}},
 		{"unknown target", "nope", seven, Hints{}, nil},
 		{"existing custom", "omp", []string{"reviewer", "reviewer-custom"}, Hints{}, map[string]string{"reviewer": "reviewer-custom-2"}},
 		{"existing custom two", "omp", []string{"reviewer", "reviewer-custom", "reviewer-custom-2"}, Hints{}, map[string]string{"reviewer": "reviewer-custom-3"}},
@@ -60,6 +71,26 @@ func TestReasonAndSource(t *testing.T) {
 	}
 	if _, ok := names.Source("claude", Agent, "reviewer-custom"); ok {
 		t.Fatal("renamed for a target without native names")
+	}
+}
+
+func TestMuseNames(t *testing.T) {
+	var names Table
+	if names.Reason("muse", Agent, "v2") != UnsupportedName || names.Reason("muse", Agent, "general-purpose") != NativeAgent ||
+		names.Reason("muse", Skill, "v2") != "" || names.Reason("omp", Agent, "v2") != "" {
+		t.Fatal("wrong reason for rename")
+	}
+	if got := names.Assign("muse", Skill, []string{"v2", "web3d", "web3d-custom"}, Hints{}); !maps.Equal(got, map[string]string{"web3d": "web3d-custom-2"}) {
+		t.Fatal(got)
+	}
+	for output, want := range map[string]string{
+		"general-purpose-custom": "general-purpose", "workflow-subagent-custom-two": "workflow-subagent",
+		"general-purpose-custom-one-zero": "general-purpose", "general-purpose-custom-one": "", "general-purpose-custom-zero-two": "",
+		"python-three-expert": "", "python-three-expert-custom-two": "",
+	} {
+		if got, ok := names.Source("muse", Agent, output); got != want || ok != (want != "") {
+			t.Errorf("%s: %q %v", output, got, ok)
+		}
 	}
 }
 

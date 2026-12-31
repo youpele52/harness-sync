@@ -7,15 +7,15 @@ import (
 	"strings"
 )
 
-// AntigravityMCPWarning covers `inheritMcp: false`, which is documented only
-// by one user's test.
-const AntigravityMCPWarning = "Antigravity may not enforce this agent's MCP limit; the only evidence that it does is one user report."
+// AntigravityMCPWarning distinguishes the tested API route from account sign-in.
+const AntigravityMCPWarning = "Antigravity blocked direct MCP calls in Linux API tests. MCP limits have not been verified with account sign-in."
 
 const antigravityNoSearch = "Antigravity has no search tool for agents without command access."
 
 var antigravityTarget = PolicyTarget{
 	Name: "Antigravity", LimitWarning: AntigravityMCPWarning, LimitSummary: "Antigravity may not enforce the MCP limits of ", LimitMCPOnly: true,
-	AnyAgentOnly: true, Lacks: []string{"todo", "ask"}, NoSearchWarning: antigravityNoSearch, Frontmatter: antigravityFrontmatter,
+	AnyAgentOnly: true, DelegationNeedsMCP: true, Lacks: []string{"todo", "ask"},
+	NoSearchWarning: antigravityNoSearch, Frontmatter: antigravityFrontmatter,
 }
 
 // antigravityTools has every tool that hs may write. A misspelled name can

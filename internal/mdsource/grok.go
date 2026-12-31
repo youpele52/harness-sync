@@ -1,13 +1,37 @@
 package mdsource
 
 import (
+	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
+
+	"harness-sync/internal/markdown"
 )
+
+// ParseGrokAgent keeps Grok's literal ID when a bare name such as "on" or
+// "123" would otherwise be rejected or typed as a non-string by YAML.
+func ParseGrokAgent(data []byte) (markdown.Document, error) {
+	doc, err := markdown.Parse(data)
+	if _, ok := doc.Metadata["name"].(string); ok {
+		return doc, err
+	}
+	rest, ok := bytes.CutPrefix(data, []byte("---\nname: "))
+	if !ok {
+		rest, ok = bytes.CutPrefix(data, []byte("---\r\nname: "))
+	}
+	name, tail, found := bytes.Cut(rest, []byte("\n"))
+	name = bytes.TrimSuffix(name, []byte("\r"))
+	if !ok || !found || !ValidName(string(name)) {
+		return doc, err
+	}
+	return markdown.Parse(append([]byte("---\nname: \""+string(name)+"\"\n"), tail...))
+}
 
 // GrokLimitWarning covers a run mode whose handling of limits is not known.
 const GrokLimitWarning = "Grok may not enforce this agent's tool limits in one of its run modes."
+
+const GrokMCPWarning = "Grok Build can still call MCP servers, so hs skips agents that restrict MCP."
 
 var grokTarget = PolicyTarget{
 	Name: "Grok Build", GlobLists: true, Lacks: []string{"ask"}, LimitWarning: GrokLimitWarning,
@@ -56,7 +80,9 @@ var (
 func grokFrontmatter(name, description string, p Policy) string {
 	quote := func(value string) string { data, _ := json.Marshal(value); return string(data) }
 	var out strings.Builder
-	out.WriteString("---\nname: " + quote(name) + "\ndescription: " + quote(description) + "\n")
+	// The daemon treats quotes around a name as part of the tool's agent ID.
+	// Both source readers require lowercase alphanumeric, hyphenated names.
+	out.WriteString("---\nname: " + name + "\ndescription: " + quote(description) + "\n")
 	if p.Limited() {
 		allow, deny := grokTools(p)
 		for i, tool := range allow {
@@ -65,13 +91,6 @@ func grokFrontmatter(name, description string, p Policy) string {
 			}
 		}
 		out.WriteString("tools: [" + strings.Join(allow, ", ") + "]\ndisallowedTools: [" + strings.Join(deny, ", ") + "]\n")
-	}
-	// Every capability mode also removes MCP, so none fits an agent that has it.
-	if p.NoMCP {
-		out.WriteString("mcpInheritance: none\n")
-		if mode := grokCapability(p); mode != "" {
-			out.WriteString("capabilityMode: " + mode + "\n")
-		}
 	}
 	out.WriteString("---\n")
 	return out.String()
@@ -98,24 +117,5 @@ func grokTools(p Policy) (allow, deny []string) {
 	if !slices.Contains(allowed, "bash") && !slices.Contains(allowed, "task") {
 		deny = append(deny, grokWaiting...)
 	}
-	if p.NoMCP {
-		deny = append(deny, grokMCP...)
-	}
 	return allow, append(deny, grokUnmapped...)
-}
-
-// grokCapability uses exact values, because Grok ignores a file with another.
-func grokCapability(p Policy) string {
-	allowed := p.Allowed()
-	shell := slices.Contains(allowed, "bash")
-	edits := slices.Contains(allowed, "edit") || slices.Contains(allowed, "write")
-	switch {
-	case shell && edits:
-		return ""
-	case shell:
-		return "execute"
-	case edits:
-		return "read-write"
-	}
-	return "read-only"
 }

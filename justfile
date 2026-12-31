@@ -45,7 +45,7 @@ cross-vet os arch +packages:
 cross-test-build os arch package output:
     GOOS="$1" GOARCH="$2" go test -c -o "$4" "$3"
 
-# Run the checkout. Sync can write files; preview with `just dry-run` first.
+# Preview with `just dry-run`: Grok skips MCP-restricted agents; Muse agent files cannot restrict delegation.
 sync *args:
     @go run ./cmd/hs "$@"
 

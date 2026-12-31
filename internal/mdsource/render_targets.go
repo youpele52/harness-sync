@@ -13,7 +13,8 @@ func RenderTarget(inventory Inventory, source, target string) ([]RenderedAgent, 
 	if target == "opencode" {
 		return RenderOpenCode(inventory, source)
 	}
-	return RenderNamedTarget(inventory, RenderOptions{Label: source, Target: target})
+	result, err := RenderNamedTarget(inventory, RenderOptions{Label: source, Target: target})
+	return result.Agents, err
 }
 
 func renderTargetAgent(agent AgentDocument, name, description, source, target string) (string, []string) {

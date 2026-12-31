@@ -95,9 +95,7 @@ func claudePolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) P
 			dropped = append(dropped, lacking[tool]...)
 		}
 	}
-	if len(dropped) > 0 {
-		l.Reduce(t.Name + " cannot match " + QuoteNames(dropped) + ", so they were left out")
-	}
+	l.warnDropped(dropped, denied)
 	if len(mcp) > 0 {
 		l.Reduce(QuoteNames(mcp) + " left out; the agent has no MCP servers in " + t.Name)
 	}
@@ -124,12 +122,13 @@ func (l *limiter) denyClaudeTools(denied []string, fetches bool) bool {
 		if !wildcardTool.MatchString(key) {
 			return false
 		}
-		found := false
+		found, direct := false, false
 		for name, tool := range claudeGuarded {
 			if ok, _ := path.Match(key, name); !ok {
 				continue
 			}
 			found = true
+			direct = direct || tool != "task"
 			delete(l.allowed, tool)
 			l.fetchDenied = l.fetchDenied || name == "webfetch" || name == "websearch" && !fetches
 		}
@@ -138,7 +137,7 @@ func (l *limiter) denyClaudeTools(denied []string, fetches bool) bool {
 		}
 		if !found && !mcp {
 			inseparable = append(inseparable, entry)
-		} else if scoped {
+		} else if scoped && (direct || !l.target.AdvisoryDelegation) {
 			scopedDenials = append(scopedDenials, entry)
 		}
 	}

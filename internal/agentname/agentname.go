@@ -52,6 +52,7 @@ type Hints struct {
 // sources, never on their order.
 func (t Table) Assign(target string, kind Kind, sources []string, h Hints) map[string]string {
 	native := t.names(target, kind)
+	museAgent := target == "muse" && kind == Agent
 	used := map[string]bool{}
 	for _, names := range [][]string{sources, h.Occupied} {
 		for _, name := range names {
@@ -62,6 +63,11 @@ func (t Table) Assign(target string, kind Kind, sources []string, h Hints) map[s
 		used[name] = true
 	}
 	ordered := slices.Clone(sources)
+	// A temporarily invalid Muse source still claims its spelled-out name.
+	// Otherwise a second valid agent can overwrite its last good copy.
+	if museAgent {
+		ordered = append(ordered, h.Occupied...)
+	}
 	slices.Sort(ordered)
 	changed := map[string]string{}
 	// Preserved originals claim their old name before another import can.
@@ -71,10 +77,17 @@ func (t Table) Assign(target string, kind Kind, sources []string, h Hints) map[s
 				continue
 			}
 			next := h.Original[name]
-			if native[name] != "" && !kept {
-				next = name + "-custom"
-				for n := 2; used[next]; n++ {
-					next = fmt.Sprintf("%s-custom-%d", name, n)
+			switch {
+			case native[name] != "" && !kept:
+				next = custom(name, used, museAgent)
+			case museAgent:
+				// Neither an imported name nor a restored original may contain digits.
+				next = spellDigits(next)
+				if spelled := spellDigits(name); spelled != name && (next == "" || used[next]) {
+					next = spelled
+					if used[next] {
+						next = custom(next, used, true)
+					}
 				}
 			}
 			if next != "" && !used[next] {
@@ -83,19 +96,76 @@ func (t Table) Assign(target string, kind Kind, sources []string, h Hints) map[s
 			}
 		}
 	}
+	if museAgent {
+		for _, name := range h.Occupied {
+			if !slices.Contains(sources, name) {
+				delete(changed, name)
+			}
+		}
+	}
 	return changed
+}
+
+func custom(name string, used map[string]bool, spell bool) string {
+	base := name + "-custom"
+	next := base
+	for n := 2; used[next]; n++ {
+		suffix := fmt.Sprint(n)
+		if spell {
+			suffix = spellDigits(suffix)
+		}
+		next = base + "-" + suffix
+	}
+	return next
+}
+
+var digits = [...]string{"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}
+
+func spellDigits(name string) string {
+	first := strings.IndexAny(name, "0123456789")
+	if first < 0 {
+		return name
+	}
+	var out strings.Builder
+	out.WriteString(name[:first])
+	for i := first; i < len(name); i++ {
+		c := name[i]
+		if c < '0' || c > '9' {
+			out.WriteByte(c)
+			continue
+		}
+		if i > 0 && name[i-1] != '-' && (name[i-1] < '0' || name[i-1] > '9') {
+			out.WriteByte('-')
+		}
+		out.WriteString(digits[c-'0'])
+		if i+1 < len(name) && name[i+1] != '-' {
+			out.WriteByte('-')
+		}
+	}
+	return out.String()
 }
 
 // Reason explains why a source name cannot be used in the target.
 func (t Table) Reason(target string, kind Kind, name string) string {
+	if target == "muse" && kind == Agent && strings.ContainsAny(name, "0123456789") {
+		return UnsupportedName
+	}
 	return t.names(target, kind)[name]
 }
 
 var customName = regexp.MustCompile(`^(.+)-custom(?:-(?:[2-9]|[1-9][0-9]+))?$`)
 
+// Recognize Muse's collision suffixes, but never infer digits in a source name.
+var museCustomName = regexp.MustCompile(`^(.+)-custom(?:-(?:` + strings.Join(digits[2:], "|") + `|(?:` +
+	strings.Join(digits[1:], "|") + `)(?:-(?:` + strings.Join(digits[:], "|") + `))+))?$`)
+
 // Source maps a renamed output back to the target's own name.
 func (t Table) Source(target string, kind Kind, output string) (string, bool) {
-	match := customName.FindStringSubmatch(output)
+	pattern := customName
+	if target == "muse" && kind == Agent {
+		pattern = museCustomName
+	}
+	match := pattern.FindStringSubmatch(output)
 	if match == nil || t.names(target, kind)[match[1]] == "" {
 		return "", false
 	}

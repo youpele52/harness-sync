@@ -73,6 +73,39 @@ func TestGrokDelegationNamesOnlySyncedAgents(t *testing.T) {
 	t.Fatal("no lead agent")
 }
 
+func TestGrokSkipsMCPRestrictedHelpersBeforeDelegation(t *testing.T) {
+	root := fixture(t, map[string]string{
+		"opencode.json":    `{"permission":{"server_*":"deny"}}`,
+		"agents/lead.md":   "---\ndescription: Lead\npermission: allow\n---\nAsk @agent::review and @agent::safe.\n",
+		"agents/review.md": "---\ndescription: Review\n---\nReview.\n",
+		"agents/safe.md":   "---\ndescription: Safe\npermission: allow\n---\nHelp.\n",
+	})
+	_, _, rendered, err := InspectRenderedMany(root, func(string) bool { return false }, []string{"grok", "omp"})
+	if err != nil || len(rendered) != 2 || !slices.Equal(rendered[0].Skipped, []string{"review"}) || len(rendered[0].Agents) != 2 || len(rendered[1].Agents) != 3 {
+		t.Fatalf("%+v %v", rendered, err)
+	}
+	if lead := rendered[0].Agents[0].Content; !strings.Contains(lead, `"Agent(safe)"`) {
+		t.Fatal(lead)
+	}
+}
+
+func TestGrokOnlyDelegateSkipped(t *testing.T) {
+	root := fixture(t, map[string]string{
+		"opencode.json":    `{}`,
+		"agents/lead.md":   "---\ndescription: Lead\ndelegates: [review]\npermission: {task: allow}\n---\nLead.\n",
+		"agents/review.md": "---\ndescription: Review\npermission: {server_read: deny}\n---\nReview.\n",
+	})
+	_, _, agents, err := InspectRendered(root, func(string) bool { return false }, "grok")
+	if err != nil || len(agents) != 1 || agents[0].Name != "lead" {
+		t.Fatalf("%+v %v", agents, err)
+	}
+	lead := agents[0]
+	warnings := strings.Join(lead.Warnings, "\n")
+	if !strings.Contains(lead.Content, "Agent, task, spawn_subagent") || !strings.Contains(warnings, "no synced delegation targets") || strings.Contains(warnings, "source names no agents") {
+		t.Fatal(lead)
+	}
+}
+
 func TestListedToDoAndQuestionTools(t *testing.T) {
 	const lacks = "cannot match `todowrite`, `todoread`, `question`, so they were left out"
 	for _, text := range []string{

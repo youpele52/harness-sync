@@ -22,6 +22,7 @@ func InspectFiltered(harness, root string, skip mdsource.SkipManaged) (Inventory
 	var warning string
 	switch harness {
 	case "grok":
+		options.GrokAgentNames = true
 		warning = "Grok native recognition and skills or agents from its other folders are not verified"
 	case "antigravity":
 		options.RequireAgentName = true
@@ -29,8 +30,8 @@ func InspectFiltered(harness, root string, skip mdsource.SkipManaged) (Inventory
 		options.RejectNonlocalAgent = true // older Gemini CLI files
 		warning = "Antigravity native recognition and definitions in its other folders are not verified"
 	case "muse":
-		options.IncludeAgents, options.UnsyncedAgents = false, mdsource.AgentsNotSynced(harness)
-		warning = "Muse Code native recognition and skills from its other folders are not verified"
+		options.RequireAgentName = true
+		warning = "Muse Code native recognition and definitions in its other folders are not verified"
 	case "copilot":
 		options.CopilotAgentSuffix = true
 		warning = "standalone Copilot CLI identity, native recognition and nested agent profiles are not verified"

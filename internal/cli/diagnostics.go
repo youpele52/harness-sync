@@ -10,6 +10,7 @@ import (
 	"harness-sync/internal/agentname"
 	"harness-sync/internal/handoff"
 	"harness-sync/internal/inspection"
+	"harness-sync/internal/mdsource"
 	"harness-sync/internal/plan"
 	"harness-sync/internal/prompt"
 	"harness-sync/internal/state"
@@ -302,11 +303,6 @@ func (d *diagnostic) validate(q inspection.Request, strict bool) {
 			d.Exit = 3
 		}
 	}
-	for _, agent := range q.Unsynced {
-		for _, name := range agent.Names {
-			warn(q.Source, name, agent.Reason)
-		}
-	}
 	for _, ex := range q.Portability.Excluded {
 		warn(q.Source, ex.Name, ex.Reason)
 	}
@@ -328,7 +324,11 @@ func (d *diagnostic) validate(q inspection.Request, strict bool) {
 			}
 		}
 		for _, name := range render.Skipped {
-			warn(render.Target, name, "This agent is not synced there.")
+			reason := "This agent is not synced there."
+			if render.Target == "grok" {
+				reason = mdsource.GrokMCPWarning
+			}
+			warn(render.Target, name, reason)
 		}
 	}
 	d.validateSkillNames(q, warn)

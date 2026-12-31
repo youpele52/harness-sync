@@ -19,6 +19,14 @@ var nameTable agentname.Table
 // itemHints are keyed by render target.
 type itemHints struct{ agents, skills map[string]agentname.Hints }
 
+func (h itemHints) reserveMuseAgents(names []string) {
+	if len(names) != 0 {
+		hint := h.agents["muse"]
+		hint.Occupied = names
+		h.agents["muse"] = hint
+	}
+}
+
 // nameHints reads import receipts so an import rename stays in the harness
 // that needed it, and an item's original is never renamed next to itself.
 func nameHints(stateRoot, source, root, skills string, targets []targetSpec, renderers []string) (itemHints, error) {
@@ -35,12 +43,13 @@ func nameHints(stateRoot, source, root, skills string, targets []targetSpec, ren
 		return hints, err
 	}
 	agents, copies := map[string]string{}, map[string]string{}
+	agentDir := filepath.Join(root, "agents")
 	for _, record := range m.Imports {
 		if record.Into != source || record.OriginalName == "" {
 			continue
 		}
 		dir := pathKey(filepath.Dir(record.Output.Destination))
-		if record.Output.Kind == "file" && dir == pathKey(filepath.Join(root, "agents")) {
+		if record.Output.Kind == "file" && dir == pathKey(agentDir) {
 			agents[record.Name] = record.OriginalName
 		} else if record.Output.Kind == "copy" && dir == pathKey(skills) {
 			copies[record.Name] = record.OriginalName
@@ -62,8 +71,8 @@ func nameHints(stateRoot, source, root, skills string, targets []targetSpec, ren
 			}
 		}
 		renderer := inspection.Renderer(target.Name)
-		hints.agents[renderer] = agentname.Hints{Original: agents, Keep: syncer.PreservedOrigins(m.Imports, source, target, "file")}
-		hints.skills[renderer] = agentname.Hints{Original: copies, Keep: syncer.PreservedOrigins(m.Imports, source, target, "copy"), Occupied: links}
+		hints.agents[renderer] = agentname.Hints{Original: agents, Keep: syncer.PreservedOrigins(m.Imports, source, agentDir, target, "file")}
+		hints.skills[renderer] = agentname.Hints{Original: copies, Keep: syncer.PreservedOrigins(m.Imports, source, skills, target, "copy"), Occupied: links}
 	}
 	return hints, nil
 }
@@ -107,9 +116,6 @@ func skillNames(q inspection.Request, hints map[string]agentname.Hints, skills, 
 			}
 		}
 		for _, name := range q.Agents {
-			if mdsource.SkillsOnly(target.Name) {
-				break
-			}
 			warn(agentname.SkillMentionWarning(agentname.Agent, name, changed, agents[name]))
 		}
 		if result == nil {

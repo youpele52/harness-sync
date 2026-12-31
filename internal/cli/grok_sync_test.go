@@ -15,7 +15,7 @@ func TestSyncGrokRenamesAndSettles(t *testing.T) {
 	claudeSkill(t, base, "code-review", "Text")
 	claudeSkill(t, base, "notes", "Run /code-review.")
 	claudeAgent(t, base, "explore", "Text")
-	writeFile(t, filepath.Join(base, ".claude", "agents", "lead.md"), "---\nname: lead\ndescription: Lead\ntools: Read, Task(explore)\n---\nAsk @explore.\n")
+	writeFile(t, filepath.Join(base, ".claude", "agents", "lead.md"), "---\nname: lead\ndescription: Lead\ndisallowedTools: Bash\n---\nAsk @explore.\n")
 	args := []string{"--source", "claude-code", "--target", "grok"}
 	got := runSync(t, 0, args...)
 	if len(got.AgentRenames) != 1 || got.AgentRenames[0].Name != "explore-custom" || got.AgentRenames[0].Reason != "native_agent" || len(got.SkillRenames) != 1 || got.SkillRenames[0].Name != "code-review-custom" || got.SkillRenames[0].Reason != "native_skill" {
@@ -23,10 +23,10 @@ func TestSyncGrokRenamesAndSettles(t *testing.T) {
 	}
 	root := filepath.Join(base, ".grok")
 	lead := readFile(t, filepath.Join(root, "agents", "lead.md"))
-	if !strings.Contains(lead, "tools: [read_file, \"Agent(explore-custom)\"]\n") || !strings.Contains(lead, "\ncapabilityMode: read-only\n") || !strings.Contains(lead, "target=grok ") {
+	if !strings.Contains(lead, "\nname: lead\n") || !strings.Contains(lead, "disallowedTools: [run_terminal_cmd") || !strings.Contains(lead, "target=grok ") {
 		t.Fatal(lead)
 	}
-	if text := readFile(t, filepath.Join(root, "agents", "explore-custom.md")); strings.Contains(text, "tools:") || strings.Contains(text, "capabilityMode") {
+	if text := readFile(t, filepath.Join(root, "agents", "explore-custom.md")); !strings.Contains(text, "\nname: explore-custom\n") || strings.Contains(text, "tools:") || strings.Contains(text, "capabilityMode") {
 		t.Fatal(text)
 	}
 	if text := readFile(t, filepath.Join(root, "skills", "code-review-custom", "SKILL.md")); !strings.Contains(text, "name: 'code-review-custom'") {
@@ -45,6 +45,149 @@ func TestSyncGrokRenamesAndSettles(t *testing.T) {
 	}
 	if again := runSync(t, 0, args...); again.Status != "clean" || len(again.SkillRenames)+len(again.AgentRenames) != 2 {
 		t.Fatalf("%+v", again)
+	}
+}
+
+func TestSyncGrokSkipsMCPRestrictionsAndReportsOlderCopies(t *testing.T) {
+	base := syntheticHome(t)
+	source := claudeAgent(t, base, "explore", "Original")
+	args := []string{"--source", "claude-code", "--target", "grok"}
+	runSync(t, 0, args...)
+	old := filepath.Join(base, ".grok", "agents", "explore-custom.md")
+	before := readFile(t, old)
+	writeFile(t, source, "---\nname: explore\ndescription: Restricted\ntools: Read\n---\nRestricted\n")
+	claudeSkill(t, base, "notes", "Text")
+	for _, extra := range [][]string{{"--dry-run"}, {}} {
+		got := runSync(t, 0, with(args, extra...)...)
+		if !mentions(got.Warnings, "can still call MCP servers") || !mentions(got.Warnings, "agent `explore` is not synced there", old) || !mentions(got.Warnings, "can still load explore from", source) || readFile(t, old) != before {
+			t.Fatal(got.Warnings)
+		}
+	}
+	readFile(t, filepath.Join(base, ".grok", "skills", "notes", "SKILL.md"))
+	if got := runSync(t, 0, with(args, "--prune")...); mentions(got.Warnings, old) {
+		t.Fatal(got.Warnings)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) || !strings.Contains(readFile(t, source), "Restricted") {
+		t.Fatal("prune should remove only the old copy", err)
+	}
+}
+
+func TestSyncGrokPruneReportsSkippedAgentKeptForManagedSource(t *testing.T) {
+	base := syntheticHome(t)
+	mockLauncher(t, base, "grok")
+	runSync(t, 0, "--source", "opencode", "--target", "claude-code")
+	source := claudeAgent(t, base, "explore", "Original")
+	setSource(t, "claude-code")
+	runSync(t, 0, "--switch-source")
+	old := filepath.Join(base, ".grok", "agents", "explore-custom.md")
+	before := readFile(t, old)
+	writeFile(t, source, "---\nname: explore\ndescription: Restricted\ntools: Read\n---\nRestricted\n")
+	got := runSync(t, 0, "--prune")
+	if !slices.Contains(got.Kept, old) || !mentions(got.Warnings, "agent `explore` is not synced there", old, "--prune does not cover it") || readFile(t, old) != before {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestSyncGrokReportsEditableImportOfSkippedAgent(t *testing.T) {
+	base := syntheticHome(t)
+	writeFile(t, filepath.Join(base, ".grok", "agents", "local.md"), "---\nname: local\ndescription: Local\n---\nLocal\n")
+	setSource(t, "grok")
+	source := claudeAgent(t, base, "explore", "Original")
+	args := []string{"--import-from", "claude-code"}
+	runSync(t, 0, args...)
+	old := filepath.Join(base, ".grok", "agents", "explore-custom.md")
+	edited := readFile(t, old) + "Local edits\n"
+	writeFile(t, old, edited)
+	writeFile(t, source, "---\nname: explore\ndescription: Restricted\ntools: Read\n---\nRestricted\n")
+	const skipped = "agent `explore` is not imported there"
+	if got := runSync(t, 3, args...); !mentions(got.Errors, "explore", "restrict MCP") || !mentions(got.Warnings, skipped, old) {
+		t.Fatalf("%+v", got)
+	}
+	claudeSkill(t, base, "pdf", "Text")
+	for _, extra := range [][]string{{"--dry-run"}, {}} {
+		got := runSync(t, 0, with(args, extra...)...)
+		if !mentions(got.Warnings, skipped, old, "editable import") || mentions(got.Warnings, old, "--prune") || mentions(got.Warnings, "also loads your original `pdf`") || readFile(t, old) != edited {
+			t.Fatalf("%+v", got)
+		}
+	}
+	other := filepath.Join(base, "other")
+	writeFile(t, filepath.Join(other, "agents", "explore.md"), readFile(t, source))
+	if got := runSync(t, 3, with(args, "--source-root", other)...); mentions(got.Warnings, old) {
+		t.Fatal(got.Warnings)
+	}
+	setSource(t, "claude-code")
+	got := runSync(t, 0, "--switch-source", "--target", "grok", "--copy-skills", "--prune")
+	if !mentions(got.Warnings, "agent `explore` is not synced there", old) || mentions(got.Warnings, old, "--prune") || readFile(t, old) != edited {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestSyncGrokReportsSharedClaudeNameOfSkippedMuseImport(t *testing.T) {
+	base := syntheticHome(t)
+	museAgent(t, base, "mine")
+	setSource(t, "muse")
+	source := filepath.Join(base, ".claude", "agents", "a2.md")
+	writeFile(t, source, "---\nname: a2\ndescription: Restricted\ntools: Read\n---\nRestricted\n")
+	runSync(t, 0, "--import-from", "claude-code")
+	got := runSync(t, 0, "--target", "grok")
+	if !mentions(got.Warnings, "agent `a-two` is not synced there") || !mentions(got.Warnings, "Grok can still load a2 from", source) {
+		t.Fatal(got.Warnings)
+	}
+	other := filepath.Join(base, "other")
+	writeFile(t, filepath.Join(other, "agents", "a-two.md"), readFile(t, filepath.Join(museRoot(base), "agents", "a-two.md")))
+	got = runSync(t, 0, "--target", "grok", "--source-root", other, "--switch-source", "--dry-run")
+	if !mentions(got.Warnings, "agent `a-two` is not synced there") || mentions(got.Warnings, source) {
+		t.Fatal(got.Warnings)
+	}
+}
+
+func TestSyncGrokReportsSkippedOriginalInActiveRoot(t *testing.T) {
+	base := syntheticHome(t)
+	museAgent(t, base, "mine")
+	setSource(t, "muse")
+	source := filepath.Join(base, ".grok", "agents", "a2.md")
+	const original = "---\nname: a2\ndescription: Check\n---\nOriginal\n"
+	writeFile(t, source, original)
+	runSync(t, 0, "--import-from", "grok")
+	edited := filepath.Join(museRoot(base), "agents", "a-two.md")
+	writeFile(t, edited, strings.Replace(readFile(t, edited), "\n---\n", "\ntools: [read_file]\n---\n", 1))
+	for _, extra := range [][]string{{"--dry-run"}, {"--prune"}} {
+		got := runSync(t, 0, with([]string{"--target", "grok"}, extra...)...)
+		if !mentions(got.Warnings, "agent `a-two` is not synced there") || !mentions(got.Warnings, "Grok can still load a2 from", source) ||
+			mentions(got.Warnings, source, "--prune") || readFile(t, source) != original {
+			t.Fatalf("%+v", got)
+		}
+	}
+	other := filepath.Join(base, "other")
+	writeFile(t, filepath.Join(other, "agents", "a-two.md"), readFile(t, edited))
+	got := runSync(t, 0, "--target", "grok", "--source-root", other, "--switch-source", "--dry-run")
+	if !mentions(got.Warnings, "agent `a-two` is not synced there") || mentions(got.Warnings, source) {
+		t.Fatal(got.Warnings)
+	}
+}
+
+func TestSyncGrokImportMCPAndLiteralNames(t *testing.T) {
+	base := syntheticHome(t)
+	writeFile(t, filepath.Join(base, ".grok", "agents", "local.md"), "---\nname: local\ndescription: Local\n---\nLocal\n")
+	setSource(t, "grok")
+	source := filepath.Join(base, ".claude", "agents", "blocked.md")
+	writeFile(t, source, "---\nname: blocked\ndescription: Test\ntools: Read\n---\nText\n")
+	args := []string{"--import-from", "claude-code"}
+	if got := runSync(t, 3, args...); !mentions(got.Errors, "blocked", "restrict MCP") || !mentions(got.Warnings, "Grok can still load blocked from", source) {
+		t.Fatalf("%+v", got)
+	}
+	for _, name := range []string{"on", "123", "true", "probe-agent"} {
+		writeFile(t, filepath.Join(base, ".claude", "agents", name+".md"), "---\nname: \""+name+"\"\ndescription: Test\n---\nText\n")
+	}
+	got := runSync(t, 0, args...)
+	if !mentions(got.Warnings, "agent `blocked` is not imported there") || !mentions(got.Warnings, "Grok can still load blocked from", source) || len(got.Completed) != 4 {
+		t.Fatalf("%+v", got)
+	}
+	path := filepath.Join(base, ".grok", "agents", "on.md")
+	writeFile(t, path, strings.ReplaceAll(readFile(t, path), "\n", "\r\n"))
+	runSync(t, 0, "--target", "codex")
+	for _, name := range []string{"on", "123", "true", "probe-agent"} {
+		readFile(t, filepath.Join(base, ".codex", "agents", name+".toml"))
 	}
 }
 

@@ -104,33 +104,52 @@ func (b *batch) importGroup(target, suffix string, wanted []plan.DesiredOutput) 
 	return nil
 }
 
-// Do not send imported definitions straight back to their original author.
-// name is the source name, never a name the target required.
-func (b *batch) fromOrigin(target inspection.Target, name, kind string) bool {
-	records := make([]state.ImportRecord, 0, len(b.imports))
-	for _, record := range b.imports {
-		records = append(records, record)
+func (b *batch) sourceDir(kind string) string {
+	if kind == "copy" {
+		return b.Input.Skills
 	}
-	if !PreservedOrigins(records, b.Input.Source, target, kind)[name] {
-		return false
-	}
-	b.report.Warnings = append(b.report.Warnings, "preserved original "+target.Name+" item: "+name)
-	return true
+	return filepath.Join(b.Input.Roots[0], "agents")
 }
 
-// PreservedOrigins lists source items whose original still belongs to target.
-func PreservedOrigins(records []state.ImportRecord, source string, target inspection.Target, kind string) map[string]bool {
+// Do not send imported definitions straight back to their original author.
+// Both ends of the receipt must match the selected folders.
+func (b *batch) fromOrigin(target inspection.Target, name, kind string) bool {
+	if len(b.imports) == 0 {
+		return false
+	}
+	dir := b.sourceDir(kind)
+	for _, record := range b.imports {
+		if record.Name == name && matchesOrigin(record, b.Input.Source, dir, target, kind) {
+			b.report.Warnings = append(b.report.Warnings, "preserved original "+target.Name+" item: "+name)
+			return true
+		}
+	}
+	return false
+}
+
+func matchesOrigin(record state.ImportRecord, source, dir string, target inspection.Target, kind string) bool {
+	if record.Into != source || record.From != target.Name || record.Output.Kind != kind || key(filepath.Dir(record.Output.Destination)) != key(dir) {
+		return false
+	}
 	root := target.Root
 	if kind == "copy" {
 		skills, _, _, err := inspection.OutputPaths(target)
 		if err != nil {
-			return nil
+			return false
 		}
 		root = skills
 	}
-	names := map[string]bool{}
+	return key(record.Root) == key(root)
+}
+
+// PreservedOrigins lists items in dir whose original still belongs to target.
+func PreservedOrigins(records []state.ImportRecord, source, dir string, target inspection.Target, kind string) map[string]bool {
+	var names map[string]bool
 	for _, record := range records {
-		if record.Into == source && record.From == target.Name && record.Output.Kind == kind && key(record.Root) == key(root) {
+		if matchesOrigin(record, source, dir, target, kind) {
+			if names == nil {
+				names = map[string]bool{}
+			}
 			names[record.Name] = true
 		}
 	}

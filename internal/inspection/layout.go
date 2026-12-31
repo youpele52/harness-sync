@@ -46,7 +46,7 @@ func targetLayout(spec Target) (layout, error) {
 	case "antigravity":
 		l.warnings = append(l.warnings, "Antigravity also reads ~/.gemini and shared skill folders; their precedence is not checked")
 	case "muse":
-		l.warnings = append(l.warnings, "Muse Code agents are not synced yet", "Muse Code also reads shared skill folders; their precedence is not checked")
+		l.warnings = append(l.warnings, "Muse Code also reads shared skill folders; their precedence is not checked")
 	case "devin-local":
 		if err := pathcheck.RejectLegacyDevinRoot(root); err != nil {
 			return layout{}, err

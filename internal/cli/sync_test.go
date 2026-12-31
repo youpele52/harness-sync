@@ -127,7 +127,7 @@ func TestSyncParallelAndForeign(t *testing.T) {
 	if err := os.Rename(foreign, foreign+".saved"); err != nil {
 		t.Fatal(err)
 	}
-	if got := runSync(t, 0, args...); len(got.Completed) != 17 {
+	if got := runSync(t, 0, args...); len(got.Completed) != 18 {
 		t.Fatal(got)
 	}
 	if got := runSync(t, 0, append(args, "--status")...); got.Status != "clean" {

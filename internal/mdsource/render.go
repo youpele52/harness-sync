@@ -1,6 +1,7 @@
 package mdsource
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -22,7 +23,8 @@ func RenderOpenCode(inventory Inventory, source string) ([]RenderedAgent, error)
 	if source == "" {
 		return nil, fmt.Errorf("source label is required")
 	}
-	return RenderNamedTarget(inventory, RenderOptions{Label: source, Target: "opencode"})
+	result, err := RenderNamedTarget(inventory, RenderOptions{Label: source, Target: "opencode"})
+	return result.Agents, err
 }
 
 func renderOpenCodeAgent(agent AgentDocument, description, source string) (string, []string) {
@@ -45,9 +47,10 @@ type RenderOptions struct {
 }
 
 // RenderNamedTarget renders every agent under the name the target allows.
-func RenderNamedTarget(inventory Inventory, o RenderOptions) ([]RenderedAgent, error) {
+func RenderNamedTarget(inventory Inventory, o RenderOptions) (model.RenderedTarget, error) {
+	result := model.RenderedTarget{Target: o.Target, Agents: []RenderedAgent{}}
 	if o.Label == "" || !SupportedRenderTarget(o.Target) {
-		return nil, fmt.Errorf("unsupported source or target rendering")
+		return result, fmt.Errorf("unsupported source or target rendering")
 	}
 	names := make([]string, 0, len(inventory.AgentDocuments))
 	for _, agent := range inventory.AgentDocuments {
@@ -81,14 +84,25 @@ func RenderNamedTarget(inventory Inventory, o RenderOptions) ([]RenderedAgent, e
 		sort.Strings(assigned)
 		return assigned, unknown
 	}
-	result := make([]RenderedAgent, 0, len(inventory.AgentDocuments))
-	for _, agent := range inventory.AgentDocuments {
-		if SkillsOnly(o.Target) || slices.Contains(o.Hints.Skipped, agent.Name) {
+	// Resolve exclusions before delegation, including a helper listed after its caller.
+	var policies []Policy
+	if o.Target == "grok" {
+		policies = make([]Policy, len(names))
+		for i, agent := range inventory.AgentDocuments {
+			policies[i] = sourcePolicy(&grokTarget, o.SourceID, agent.Metadata, spawns)
+			if policies[i].NoMCP {
+				o.Hints.Skipped = append(o.Hints.Skipped, agent.Name)
+			}
+		}
+	}
+	for i, agent := range inventory.AgentDocuments {
+		if slices.Contains(o.Hints.Skipped, agent.Name) {
+			result.Skipped = append(result.Skipped, agent.Name)
 			continue
 		}
 		description, ok := agent.Metadata["description"].(string)
 		if !ok || strings.TrimSpace(description) == "" || !ValidName(agent.Name) {
-			return nil, fmt.Errorf("invalid agent identity or description")
+			return model.RenderedTarget{}, fmt.Errorf("invalid agent identity or description")
 		}
 		rendered := RenderedAgent{Name: agent.Name}
 		if next := changed[agent.Name]; next != "" {
@@ -99,7 +113,13 @@ func RenderNamedTarget(inventory Inventory, o RenderOptions) ([]RenderedAgent, e
 			rendered.Content, rendered.Warnings = renderOpenCodeAgent(agent, description, o.Label)
 		default:
 			if target := PolicyTargetFor(o.Target); target != nil {
-				rendered.Content, rendered.Warnings = renderPolicyAgent(agent, rendered.Name, description, o, target, spawns)
+				var policy Policy
+				if policies == nil || len(policies[i].Spawns) > 0 && len(o.Hints.Skipped) > 0 {
+					policy = sourcePolicy(target, o.SourceID, agent.Metadata, spawns)
+				} else {
+					policy = policies[i]
+				}
+				rendered.Content, rendered.Warnings = renderPolicyAgent(agent, rendered.Name, description, o, target, policy)
 				break
 			}
 			rendered.Content, rendered.Warnings = renderTargetAgent(agent, rendered.Name, description, o.Label, o.Target)
@@ -108,13 +128,12 @@ func RenderNamedTarget(inventory Inventory, o RenderOptions) ([]RenderedAgent, e
 			rendered.Warnings = append(rendered.Warnings, warning)
 		}
 		sort.Strings(rendered.Warnings)
-		result = append(result, rendered)
+		result.Agents = append(result.Agents, rendered)
 	}
 	return result, nil
 }
 
-func renderPolicyAgent(agent AgentDocument, name, description string, o RenderOptions, target *PolicyTarget, spawns spawnNames) (string, []string) {
-	policy := sourcePolicy(target, o.SourceID, agent.Metadata, spawns)
+func renderPolicyAgent(agent AgentDocument, name, description string, o RenderOptions, target *PolicyTarget, policy Policy) (string, []string) {
 	translated := map[string]bool{"name": true, "description": true}
 	for _, field := range policy.Translated {
 		translated[field] = true
@@ -127,9 +146,40 @@ func renderPolicyAgent(agent AgentDocument, name, description string, o RenderOp
 			warnings[1] = o.Label + " delegation semantics in the prompt are not translated"
 		}
 	}
-	marker := "<!-- harness-sync:managed version=2 target=" + o.Target + " source=" + url.PathEscape(agent.Path) + " -->"
+	marker := AgentMarker(o.Target, url.PathEscape(agent.Path), agent.Name)
 	content := target.Render(name, description, &policy) + "\n" + marker + "\n\n" + strings.TrimRight(agent.Body, "\r\n") + "\n"
+	if o.Target == "muse" && len(policy.Spawns) > 0 {
+		content += "\n## Delegation guidance\n\n" + target.Delegation + QuoteNames(policy.Spawns) + ".\n"
+	}
 	return content, append(warnings, policy.AgentWarnings(agent.Name)...)
+}
+
+// AgentMarker retains Muse's source name because digit spelling and collision
+// suffixes cannot be reversed. It is never proof of ownership.
+func AgentMarker(target, source, name string) string {
+	if target == "muse" {
+		source += "#agent=" + name
+	}
+	return "<!-- harness-sync:managed version=2 target=" + target + " source=" + source + " -->"
+}
+
+// MuseSourceName reads only the generated header, not markers in a prompt.
+func MuseSourceName(data []byte) string {
+	_, rest, found := bytes.Cut(data, []byte("\n---\n\n"))
+	if !found {
+		return ""
+	}
+	header, _, _ := bytes.Cut(rest, []byte("\n"))
+	if !bytes.HasPrefix(header, []byte("<!-- harness-sync:managed version=2 target=muse source=")) {
+		return ""
+	}
+	source, ok := strings.CutSuffix(string(header), " -->")
+	if i := strings.LastIndex(source, "#agent="); ok && i >= 0 {
+		if name := source[i+len("#agent="):]; ValidName(name) {
+			return name
+		}
+	}
+	return ""
 }
 
 // skippedAgents keeps names stable while a definition is temporarily invalid.

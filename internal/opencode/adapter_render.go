@@ -125,7 +125,7 @@ func renderAssigned(doc document, names []string, target string, changed map[str
 	}
 	if access != nil {
 		front := access.Render(name, description, &policy)
-		return front + "\n<!-- harness-sync:managed version=2 target=" + target + " source=" + source + " -->\n\n" + body, policy, nil
+		return front + "\n" + mdsource.AgentMarker(target, source, doc.name) + "\n\n" + body, policy, nil
 	}
 	flags, err := toolFlags(doc.metadata)
 	if err != nil {

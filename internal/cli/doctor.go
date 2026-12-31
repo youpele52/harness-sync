@@ -10,6 +10,7 @@ import (
 	"harness-sync/internal/codex"
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/markdown"
+	"harness-sync/internal/mdsource"
 	"harness-sync/internal/securefs"
 	"harness-sync/internal/state"
 	"harness-sync/internal/syncer"
@@ -19,7 +20,11 @@ func validateRendered(target string, data []byte) error {
 	if target == "codex" {
 		return codex.ValidateAgent(data)
 	}
-	doc, err := markdown.Parse(data)
+	parse := markdown.Parse
+	if target == "grok" {
+		parse = mdsource.ParseGrokAgent
+	}
+	doc, err := parse(data)
 	if err != nil {
 		return err
 	}
@@ -114,7 +119,7 @@ func (d *diagnostic) health(dir string, f diagnosticFlags) {
 			} else {
 				h.Files = "inspected"
 				h.Independent = len(q.Agents) + len(q.Portability.Shared)
-				h.Skipped = len(q.Issues) + len(q.Unsynced) + len(q.Portability.Excluded)
+				h.Skipped = len(q.Issues) + len(q.Portability.Excluded)
 				if m != nil {
 					skills, agents, _, _ := inspection.OutputPaths(inspection.Target{Name: item.Name, Root: item.Root, SkillsRoot: f.skillRoot})
 					for _, e := range m.Entries {
@@ -160,6 +165,6 @@ func (d *diagnostic) health(dir string, f diagnosticFlags) {
 }
 
 func nativeEvidence(item detection) string {
-	step := map[string]string{"opencode": "Check the agent list and skill picker in OpenCode.", "claude-code": "Check /agents and the skill menu in Claude Code.", "codex": "Check /skills and the custom agent list in Codex.", "pi": "Check pi-subagents and the Pi skill picker.", "grok": "Check the agents and skills lists in Grok Build.", "copilot": "Check the agent picker and skill list in Copilot CLI.", "antigravity": "Check the agents and skills lists in Antigravity.", "muse": "Check the skills list in Muse Code. Its agents are not synced yet.", "devin-local": "Check the agent and skill selectors in Devin Local.", "omp": "Check the skill list and task agents in Oh My Pi."}[item.Name]
+	step := map[string]string{"opencode": "Check the agent list and skill picker in OpenCode.", "claude-code": "Check /agents and the skill menu in Claude Code.", "codex": "Check /skills and the custom agent list in Codex.", "pi": "Check pi-subagents and the Pi skill picker.", "grok": "Check the agents and skills lists in Grok Build.", "copilot": "Check the agent picker and skill list in Copilot CLI.", "antigravity": "Check the agents and skills lists in Antigravity.", "muse": "Check the skills list and ask Muse Code to run a named agent.", "devin-local": "Check the agent and skill selectors in Devin Local.", "omp": "Check the skill list and task agents in Oh My Pi."}[item.Name]
 	return "Unverified. " + step
 }

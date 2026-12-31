@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// Policy is what an agent may do in a target, in neutral tool names. It may be
-// narrower than the source, never wider. Use Allowed to read the tools: a
+// Policy describes the source limits in neutral tool names. A target that
+// cannot enforce them must warn when rendering. Use Allowed to read the tools: a
 // policy can deny only MCP or web fetching and leave Tools empty.
 type Policy struct {
 	Tools       []string
@@ -31,13 +31,16 @@ type PolicyTarget struct {
 	LimitSummary string // the same for a list of agent names that follows
 	LimitMCPOnly bool   // LimitWarning is only about MCP
 	// AnyAgentOnly means that delegation cannot be limited to named agents.
-	AnyAgentOnly    bool
-	NoSearchWarning string // set if only shell commands can search
+	AnyAgentOnly       bool
+	AdvisoryDelegation bool   // the target cannot disable delegation or enforce a list
+	DelegationNeedsMCP bool   // helpers can use MCP even when the caller cannot
+	NoSearchWarning    string // set if only shell commands can search
 	// Lacks holds neutral tools without an equivalent. An agent that lists one
 	// by name gets a warning.
 	Lacks        []string
 	DepthSetting string // the setting that replaces a nesting limit, if any
 	Delegation   string // introduces the agents that a prompt may delegate to
+	prepare      func(description string, p *Policy) string
 	Frontmatter  func(name, description string, p Policy) string
 }
 
@@ -50,6 +53,8 @@ func PolicyTargetFor(target string) *PolicyTarget {
 		return &grokTarget
 	case "antigravity":
 		return &antigravityTarget
+	case "muse":
+		return &museTarget
 	}
 	return nil
 }
@@ -78,7 +83,9 @@ func (p Policy) Allowed() []string {
 }
 
 // Limited reports whether the source limits tools, fetching, delegation or MCP.
-func (p Policy) Limited() bool { return p.Restricted || p.NoMCP || len(p.Spawns) > 0 }
+func (p Policy) Limited() bool {
+	return p.Restricted || p.NoMCP || p.FetchDenied || len(p.Spawns) > 0
+}
 
 // DenyListing removes glob where it would list folders that the source keeps
 // from the agent.
@@ -91,11 +98,19 @@ func (p *Policy) DenyListing(t *PolicyTarget) {
 
 // Render writes the frontmatter and adds what the target cannot promise.
 func (t *PolicyTarget) Render(name, description string, p *Policy) string {
-	if allowed := p.Allowed(); t.NoSearchWarning != "" && !slices.Contains(allowed, "bash") && (slices.Contains(allowed, "grep") || slices.Contains(allowed, "glob")) {
+	allowed := p.Allowed()
+	if t.DelegationNeedsMCP && p.NoMCP && slices.Contains(allowed, "task") {
+		p.Reduce("delegation disabled because " + t.Name + " helpers can use their own MCP servers")
+		p.dropDelegation(allowed)
+	}
+	if t.NoSearchWarning != "" && !slices.Contains(allowed, "bash") && (slices.Contains(allowed, "grep") || slices.Contains(allowed, "glob")) {
 		p.Reduce(t.NoSearchWarning)
 	}
 	if t.LimitWarning != "" && (p.NoMCP || p.Limited() && !t.LimitMCPOnly) {
 		p.Warn(t.LimitWarning)
+	}
+	if t.prepare != nil {
+		description = t.prepare(description, p)
 	}
 	return t.Frontmatter(name, description, *p)
 }
@@ -106,7 +121,14 @@ func (p *Policy) DropNamedAgents(t *PolicyTarget) {
 		return
 	}
 	p.Reduce(t.Name + " cannot limit which agents an agent starts, so it cannot start " + QuoteNames(p.Spawns) + " there")
-	p.Tools, p.Restricted = slices.DeleteFunc(slices.Clone(p.Allowed()), func(tool string) bool { return tool == "task" }), true
+	p.dropDelegation(p.Allowed())
+}
+
+func (p *Policy) dropDelegation(allowed []string) {
+	if p.Restricted {
+		allowed = slices.Clone(allowed)
+	}
+	p.Tools, p.Restricted = slices.DeleteFunc(allowed, func(tool string) bool { return tool == "task" }), true
 	p.Spawns = nil
 }
 
@@ -163,7 +185,9 @@ func (l *limiter) limit(cause string, mcp bool, tools ...string) {
 	var lost []string
 	for _, tool := range policyTools {
 		if l.allowed[tool] && slices.Contains(tools, tool) {
-			lost = append(lost, "`"+tool+"`")
+			if tool != "task" || !l.target.AdvisoryDelegation {
+				lost = append(lost, "`"+tool+"`")
+			}
 			delete(l.allowed, tool)
 			l.Restricted = true
 		}
@@ -174,6 +198,20 @@ func (l *limiter) limit(cause string, mcp bool, tools ...string) {
 	}
 	if len(lost) > 0 {
 		l.Reduce(cause + ", so the agent has no " + strings.Join(lost, ", ") + " there")
+	}
+}
+
+// A tool listed in both tools and disallowedTools isn't lost in translation.
+func (l *limiter) warnDropped(dropped, denied []string) {
+	if len(dropped) > 0 && len(denied) > 0 {
+		excluded := make(map[string]bool, len(denied))
+		for _, name := range denied {
+			excluded[strings.ToLower(name)] = true
+		}
+		dropped = slices.DeleteFunc(dropped, func(name string) bool { return excluded[strings.ToLower(name)] })
+	}
+	if len(dropped) > 0 {
+		l.Reduce(l.target.Name + " cannot match " + QuoteNames(dropped) + ", so they were left out")
 	}
 }
 
@@ -219,16 +257,25 @@ func (l *limiter) guardAnyHook(hooks any) {
 	}
 }
 
-// limitSpawns keeps only the named agents that the target has.
+// setSpawns records the matched helpers. A target with advisory delegation
+// can still have native helpers under the unmatched names.
+func (p *Policy) setSpawns(t *PolicyTarget, allowed map[string]bool, assigned, unknown []string) {
+	if len(unknown) > 0 {
+		if t.AdvisoryDelegation {
+			p.Warn("no synced agent matches " + QuoteNames(unknown) + " in " + t.Name)
+		} else {
+			p.Reduce("cannot start " + QuoteNames(unknown) + " in " + t.Name + " because no synced agent has that name")
+		}
+	}
+	p.Spawns = assigned
+	if len(assigned) == 0 {
+		delete(allowed, "task")
+	}
+}
+
 func (l *limiter) limitSpawns(agents []string, spawns spawnNames) {
 	assigned, unknown := spawns(agents)
-	if len(unknown) > 0 {
-		l.Reduce("cannot start " + QuoteNames(unknown) + " in " + l.target.Name + " because no synced agent has that name")
-	}
-	l.Spawns = assigned
-	if len(assigned) == 0 {
-		delete(l.allowed, "task")
-	}
+	l.setSpawns(l.target, l.allowed, assigned, unknown)
 }
 
 // writeTools can change files, run commands or start another agent.

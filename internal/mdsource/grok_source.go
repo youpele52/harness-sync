@@ -24,8 +24,9 @@ func grokPolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) Pol
 	l.Translated = []string{"tools", "disallowedTools", "capabilityMode", "mcpInheritance", "readonly", "permissionMode", "hooks"}
 	var unmapped []string
 	closed := func(field string) { unmapped = append(unmapped, field) }
+	denied, denyOK := toolNames(metadata["disallowedTools"])
 	// `tools` starts the list, so it comes first. Every other field only removes.
-	if value, exists := metadata["tools"]; exists && !l.allowGrokTools(value, spawns) {
+	if value, exists := metadata["tools"]; exists && !l.allowGrokTools(value, denied, spawns) {
 		closed("tools")
 	}
 	if value, exists := metadata["readonly"]; exists && value == true {
@@ -33,8 +34,10 @@ func grokPolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) Pol
 	} else if exists && value != false {
 		closed("readonly")
 	}
-	if value, exists := metadata["disallowedTools"]; exists && !l.denyGrokTools(value) {
+	if !denyOK {
 		closed("disallowedTools")
+	} else {
+		l.denyGrokTools(denied)
 	}
 	if value, exists := metadata["capabilityMode"]; exists {
 		cause := fmt.Sprintf("`capabilityMode` `%v` is limited", value)
@@ -77,7 +80,7 @@ func grokPolicy(t *PolicyTarget, metadata map[string]any, spawns spawnNames) Pol
 
 // allowGrokTools reports false when no entry names a Grok tool. Grok itself
 // would then allow everything, which is unlikely to be what the author wants.
-func (l *limiter) allowGrokTools(value any, spawns spawnNames) bool {
+func (l *limiter) allowGrokTools(value any, denied []string, spawns spawnNames) bool {
 	entries, ok := toolNames(value)
 	if !ok {
 		return false
@@ -120,26 +123,20 @@ func (l *limiter) allowGrokTools(value any, spawns spawnNames) bool {
 	if fetch && !l.allowed["read"] {
 		l.Reduce("`web_fetch` needs `read` in " + l.target.Name + ", which the source does not allow")
 	}
-	if len(dropped) > 0 {
-		l.Reduce(l.target.Name + " cannot match " + QuoteNames(dropped) + ", so they were left out")
-	}
+	l.warnDropped(dropped, denied)
 	return true
 }
 
-func (l *limiter) denyGrokTools(value any) bool {
-	entries, ok := toolNames(value)
-	if !ok {
-		return false
-	}
+func (l *limiter) denyGrokTools(entries []string) {
 	var unknown, scopedDenials []string
 	for _, entry := range entries {
 		head, _, scoped := strings.Cut(entry, "(")
 		head = strings.TrimSpace(head)
 		same := func(name string) bool { return strings.EqualFold(name, head) }
-		found := false
+		found, delegation := false, false
 		for name, tool := range grokNames {
 			if same(name) {
-				found = true
+				found, delegation = true, tool == "task"
 				delete(l.allowed, tool)
 				l.Restricted = true
 			}
@@ -154,7 +151,7 @@ func (l *limiter) denyGrokTools(value any) bool {
 			unknown = append(unknown, entry)
 			continue
 		}
-		if scoped {
+		if scoped && !(delegation && l.target.AdvisoryDelegation) {
 			scopedDenials = append(scopedDenials, entry)
 		}
 	}
@@ -165,5 +162,4 @@ func (l *limiter) denyGrokTools(value any) bool {
 		l.NoMCP = true
 		l.Reduce(QuoteNames(unknown) + " may be MCP tools, so the agent has no MCP servers in " + l.target.Name)
 	}
-	return true
 }

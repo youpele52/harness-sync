@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,8 +12,6 @@ import (
 
 	"harness-sync/internal/syncer"
 )
-
-const museNote = "Muse Code agents are not synced yet."
 
 func museRoot(base string) string { return filepath.Join(base, ".config", "muse") }
 
@@ -30,52 +27,60 @@ func museAgent(t *testing.T, base, name string) {
 	writeFile(t, filepath.Join(museRoot(base), "agents", name+".md"), "---\nname: "+name+"\ndescription: x\n---\nBody\n")
 }
 
-func count(warnings []string, want string) (n int) {
-	for _, text := range warnings {
-		if text == want {
-			n++
-		}
-	}
-	return n
-}
-
-func TestSyncMuseTakesSkillsAndNamesEveryAgent(t *testing.T) {
+func TestSyncMuseAgentsAndSkills(t *testing.T) {
 	base := syntheticHome(t)
-	for i := range 12 {
-		claudeAgent(t, base, fmt.Sprintf("agent-%02d", i), "Use /doctor")
-	}
+	claudeAgent(t, base, "general-purpose", "Use /doctor")
+	claudeAgent(t, base, "workflow-subagent", "Work")
+	path := claudeAgent(t, base, "python3-expert", "Inspect")
+	writeFile(t, path, "---\nname: python3-expert\ndescription: Check\ntools: [Read]\n---\nInspect\n")
 	claudeSkill(t, base, "doctor", "Text")
-	claudeSkill(t, base, "notes", "Use /doctor")
 	setSource(t, "claude-code")
 	mockLauncher(t, base, "muse")
 	text := plainText(t, "--dry-run")
-	if !strings.Contains(text, museNote) || !strings.Contains(text, "muse: agents not synced there: `agent-00`, `agent-01`, `agent-02`, `agent-03` and 8 more agents. See --verbose.") || strings.Contains(text, "agent-04") {
+	if !strings.Contains(text, "agent `python3-expert`: Muse Code cannot disable delegation") || !strings.Contains(text, "doctor-custom") {
 		t.Fatal(text)
 	}
-	for i, args := range [][]string{nil, nil, {"--status"}, {"--prune"}} {
-		got := runSync(t, 0, args...)
-		if want := []string{"synced", "clean"}[min(i, 1)]; got.Status != want || got.Exit != 0 || !slices.Equal(got.Targets, []string{"muse"}) || len(got.Stale) != 0 {
-			t.Fatalf("%v %+v", args, got)
+	got := runSync(t, 0)
+	if len(got.Completed) != 4 || len(got.AgentRenames) != 3 || len(got.SkillRenames) != 1 {
+		t.Fatal(got)
+	}
+	for name, body := range map[string]string{"general-purpose-custom": "Use /doctor", "workflow-subagent-custom": "Work", "python-three-expert": "Inspect"} {
+		text := readFile(t, filepath.Join(museRoot(base), "agents", name+".md"))
+		if !strings.Contains(text, `name: "`+name+`"`) || !strings.Contains(text, body) || strings.Contains(text, "subagent_spawn") {
+			t.Fatal(text)
 		}
-		if count(got.Warnings, museNote) != 1 || mentions(got.Warnings, "agent `agent-00` still mentions") {
-			t.Fatal(got.Warnings)
-		}
-		for i := range 12 {
-			if count(got.Warnings, fmt.Sprintf("muse: agent `agent-%02d` is not synced there", i)) != 1 {
-				t.Fatal(i, got.Warnings)
-			}
-		}
-		if len(got.SkillRenames) != 1 || got.SkillRenames[0].Name != "doctor-custom" || len(got.AgentRenames) != 0 {
-			t.Fatalf("%+v", got)
+		if body == "Inspect" && !strings.Contains(text, "tools: [read_file]") {
+			t.Fatal(text)
 		}
 	}
-	readFile(t, filepath.Join(museRoot(base), "skills", "doctor-custom", "SKILL.md"))
-	if _, err := os.Lstat(filepath.Join(museRoot(base), "agents")); !os.IsNotExist(err) {
-		t.Fatal("hs wrote to the agents folder", err)
+	if got := runSync(t, 0, "--status"); got.Status != "clean" {
+		t.Fatal(got)
 	}
 }
 
-func TestSyncMuseIgnoresItsOwnAgentsFolderAsATarget(t *testing.T) {
+func TestSyncMusePreservesOverrides(t *testing.T) {
+	base := syntheticHome(t)
+	settings := filepath.Join(museRoot(base), "settings.json")
+	const config = `{"schema_version":1,"agents":{"execution_capacity":1},"tools":{"web_fetch":{"enabled":false}}}`
+	writeFile(t, settings, config)
+	claudeAgent(t, base, "lead", "Original")
+	args := []string{"--source", "claude-code", "--target", "muse"}
+	runSync(t, 0, args...)
+	path := filepath.Join(museRoot(base), "agents", "lead.md")
+	body := readFile(t, path)
+	if strings.Contains(body, "model:") || strings.Contains(body, "effort:") || strings.Contains(body, "tools:") {
+		t.Fatal(body)
+	}
+	override := strings.Replace(body, "\n---\n", "\neffort: high\ntools: [read_file]\n---\n", 1)
+	writeFile(t, path, override)
+	claudeAgent(t, base, "lead", "Changed")
+	got := runSync(t, 3, with(args, "--prune")...)
+	if len(got.Conflicts) != 1 || got.Conflicts[0].Destination != path || readFile(t, path) != override || readFile(t, settings) != config {
+		t.Fatal("sync did not protect local Muse overrides", got)
+	}
+}
+
+func TestSyncMuseRefusesLinkedAgentsFolder(t *testing.T) {
 	base := syntheticHome(t)
 	claudeAgent(t, base, "lead", "Text")
 	claudeSkill(t, base, "notes", "Text")
@@ -88,7 +93,7 @@ func TestSyncMuseIgnoresItsOwnAgentsFolderAsATarget(t *testing.T) {
 		t.Skip(err)
 	}
 	before := tree(t, filepath.Join(base, "mine"))
-	if got := runSync(t, 0, "--source", "claude-code", "--target", "muse"); got.Status != "synced" || len(got.Completed) != 1 {
+	if got := runSync(t, 3, "--source", "claude-code", "--target", "muse"); len(got.Completed) != 0 {
 		t.Fatalf("%+v", got)
 	}
 	if after := tree(t, filepath.Join(base, "mine")); len(after) != 1 || after[filepath.Join(base, "mine", "lead.md")] != before[filepath.Join(base, "mine", "lead.md")] {
@@ -111,7 +116,7 @@ func TestSyncMuseNamesSharedOriginals(t *testing.T) {
 		}
 		got := runSync(t, 0, "--source", "claude-code", "--target", "muse", "--dry-run")
 		for _, dir := range dirs {
-			if !mentions(got.Warnings, "muse: Muse Code also loads your original `plan` from "+dir+"; a Muse Code setting can stop this") {
+			if !mentions(got.Warnings, "muse: Muse Code may also load your original `plan` from "+dir+"; a Muse Code setting can stop this") {
 				t.Fatal(dir, got.Warnings)
 			}
 		}
@@ -158,181 +163,173 @@ func TestSyncMuseRootAndDetection(t *testing.T) {
 	}
 }
 
-// Muse Code says nothing about the agents that hs wrote from another source.
-func TestSyncMuseSourceNeverRemovesOtherAgents(t *testing.T) {
-	for _, own := range []bool{true, false} {
-		base := syntheticHome(t)
-		claudeAgent(t, base, "lead", "Text")
-		claudeAgent(t, base, "writer", "Text")
-		claudeSkill(t, base, "notes", "Text")
-		others := []string{"opencode", "codex", "pi", "grok", "antigravity", "copilot", "devin-local", "omp"}
-		var all []string
-		for _, name := range others {
-			all = append(all, "--target", name)
-		}
-		runSync(t, 0, with(all, "--source", "claude-code", "--prepare-pi-agents")...)
-		agents := func() map[string]string {
-			files := map[string]string{}
-			for path, text := range tree(t, base) {
-				if filepath.Base(filepath.Dir(path)) == "agents" && !strings.HasPrefix(path, museRoot(base)) {
-					files[path] = text
-				}
-			}
-			return files
-		}
-		before := agents()
-		if len(before) != 2*len(others)+2+1 { // Claude Code's originals and one that OpenCode has
-			t.Fatal(len(before), before)
-		}
-		museSkill(t, base, "fresh")
-		if own {
-			museAgent(t, base, "mine")
-		}
-		runSync(t, 3, with(all, "--source", "muse", "--prepare-pi-agents")...) // needs confirmation
-		if own {
-			// A linked skill is skipped too, but the agents are the reason to name.
-			linked := filepath.Join(museRoot(base), "skills", "linked")
-			if err := os.Symlink(filepath.Join(base, "elsewhere"), linked); err != nil {
-				t.Fatal(err)
-			}
-			for _, name := range others {
-				for _, extra := range [][]string{{"--switch-source"}, {"--switch-source", "--dry-run"}} {
-					got := runSync(t, 3, with(extra, "--source", "muse", "--target", name, "--prune")...)
-					if len(got.Errors) != 1 || got.Errors[0] != "cannot prune while Muse Code agents are not synced" || len(got.Operations) != 0 {
-						t.Fatalf("%s %+v", name, got)
-					}
-				}
-			}
-			if err := os.Remove(linked); err != nil {
-				t.Fatal(err)
-			}
-		}
-		got := runSync(t, 0, with(all, "--source", "muse", "--switch-source", "--prepare-pi-agents")...)
-		if got.Status != "synced" || count(got.Warnings, "hs keeps 16 agents from an earlier source, but does not update or remove them. "+museNote) != 1 {
-			t.Fatalf("%+v", got)
-		}
-		if own != mentions(got.Warnings, "muse: agent `mine` is not synced from there") || own != (count(got.Warnings, museNote) == 1) {
-			t.Fatal(got.Warnings)
-		}
-		readFile(t, filepath.Join(base, ".grok", "skills", "fresh", "SKILL.md"))
-		code := 3
-		if !own {
-			code = 0
-		}
-		runSync(t, code, with(all, "--source", "muse", "--prune", "--prepare-pi-agents")...)
-		if after := agents(); fmt.Sprint(after) != fmt.Sprint(before) {
-			t.Fatal(own, after)
-		}
-		if ownedUnder(t, filepath.Join(base, ".grok", "agents")) != 2 {
-			t.Fatal("ownership was dropped")
-		}
-		if _, err := os.Lstat(filepath.Join(base, ".grok", "skills", "notes")); os.IsNotExist(err) == own {
-			t.Fatal("old skills are pruned only without unsynced agents", own, err)
-		}
-		// Skills from the earlier source are drift, but agents never are.
-		stale := map[bool]int{true: len(others)}[own]
-		status := runSync(t, code, with(all, "--source", "muse", "--status", "--prepare-pi-agents")...)
-		if len(status.Operations) != 0 || len(status.Stale) != stale || slices.ContainsFunc(status.Stale, func(path string) bool { return filepath.Base(path) != "notes" }) {
-			t.Fatalf("%+v", status)
-		}
-		// The earlier source takes over again, without conflicts.
-		if got := runSync(t, 0, with(all, "--source", "claude-code", "--switch-source", "--prepare-pi-agents")...); len(got.Conflicts) != 0 || mentions(got.Warnings, "earlier source") {
-			t.Fatalf("%+v", got)
-		}
-	}
-}
-
-func TestSyncMuseSourceDoesNotReadItsAgents(t *testing.T) {
+func TestSyncMusePruneAndUndo(t *testing.T) {
 	base := syntheticHome(t)
-	museSkill(t, base, "notes")
-	dir := filepath.Join(museRoot(base), "agents")
-	for name, text := range map[string]string{"broken.md": "---\nmalformed", "python3-expert.md": "\x00\xff", "plain.md": "no frontmatter", "notes.txt": "x"} {
-		writeFile(t, filepath.Join(dir, name), text)
-	}
-	want := []string{"broken", "plain", "python3-expert"}
-	if os.Symlink(filepath.Join(base, "missing"), filepath.Join(dir, "linked.md")) == nil {
-		want = append(want, "linked")
-	}
-	got := runSync(t, 0, "--source", "muse", "--target", "grok")
-	if got.Status != "synced" || len(got.Completed) != 1 || count(got.Warnings, museNote) != 1 || mentions(got.Warnings, "`notes`") {
-		t.Fatalf("%+v", got)
-	}
-	for _, name := range want {
-		if count(got.Warnings, "muse: agent `"+name+"` is not synced from there") != 1 {
-			t.Fatal(name, got.Warnings)
-		}
-	}
-	if d := readDiagnostic(t, 0, "validate", "--source", "muse"); d.Status != "review" || !slices.ContainsFunc(d.Issues, func(f finding) bool { return f.Item == "plain" && f.Message == museNote }) {
-		t.Fatalf("%+v", d)
-	}
-	readDiagnostic(t, 3, "validate", "--source", "muse", "--strict")
-	if text := plainText(t, "inventory", "--source", "muse", "--verbose"); !strings.Contains(text, "agents/plain.md: "+museNote) {
-		t.Fatal(text)
-	}
-	if text := runText(t, 0, "inventory", "--source", "muse", "--report"); !strings.Contains(text, `"unsynced_agents"`) || !strings.Contains(text, "agents/broken.md") {
-		t.Fatal(text)
-	}
-	if text := runText(t, 2, "inventory", "--source", "claude-code", "--render-target", "muse"); !strings.Contains(text, museNote) {
-		t.Fatal(text)
-	}
-	// A linked folder is not followed, and still counts as agents.
-	if err := os.RemoveAll(dir); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(base, dir); err != nil {
-		t.Skip(err)
-	}
-	if got := runSync(t, 0, "--source", "muse", "--target", "grok"); got.Status != "clean" || count(got.Warnings, museNote) != 1 {
-		t.Fatalf("%+v", got)
-	}
-	runSync(t, 3, "--source", "muse", "--target", "grok", "--prune")
-}
-
-func TestSyncImportsWithMuseNameEveryAgent(t *testing.T) {
-	base := syntheticHome(t)
-	claudeAgent(t, base, "lead", "Text")
-	museSkill(t, base, "own")
-	setSource(t, "muse")
-	const only = "Claude Code has no skills to import, only agents (lead). " + museNote
-	if got := runSync(t, 3, "--import-from", "claude-code"); len(got.Errors) != 1 || got.Errors[0] != only {
-		t.Fatalf("%+v", got)
-	}
-	claudeSkill(t, base, "doctor", "Text")
-	for _, args := range [][]string{{"--dry-run"}, nil, nil} {
-		got := runSync(t, 0, with(args, "--import-from", "claude-code")...)
-		if count(got.Warnings, "muse: agent `lead` is not imported there") != 1 || count(got.Warnings, museNote) != 1 {
-			t.Fatalf("%+v", got)
-		}
-	}
-	readFile(t, filepath.Join(museRoot(base), "skills", "doctor-custom", "SKILL.md"))
-	if text := plainText(t, "--import-from", "claude-code"); !strings.Contains(text, "muse: agents not imported there: `lead`") {
-		t.Fatal(text)
-	}
-	if _, err := os.Lstat(filepath.Join(museRoot(base), "agents")); !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
-	// The original name comes back in every other harness.
-	runSync(t, 0, "--target", "grok")
-	readFile(t, filepath.Join(base, ".grok", "skills", "doctor", "SKILL.md"))
-
 	museAgent(t, base, "mine")
-	setSource(t, "claude-code")
-	got := runSync(t, 0, "--import-from", "muse")
-	if count(got.Warnings, "muse: agent `mine` is not imported from there") != 1 || count(got.Warnings, museNote) != 1 {
-		t.Fatalf("%+v", got)
+	museAgent(t, base, "keep")
+	claudeAgent(t, base, "local", "Local")
+	args := []string{"--source", "muse", "--target", "claude-code"}
+	runSync(t, 0, args...)
+	dir := filepath.Join(base, ".claude", "agents")
+	out := filepath.Join(dir, "mine.md")
+	before := readFile(t, out)
+	source := filepath.Join(museRoot(base), "agents", "mine.md")
+	writeFile(t, source, "---\nname: [bad]\n---\n")
+	runSync(t, 3, with(args, "--prune")...)
+	if readFile(t, out) != before {
+		t.Fatal("invalid source caused removal")
 	}
-	readFile(t, filepath.Join(base, ".claude", "skills", "own", "SKILL.md"))
-	empty := filepath.Join(base, "empty")
-	writeFile(t, filepath.Join(empty, "agents", "mine.md"), "x")
-	if got := runSync(t, 3, "--import-from", "muse", "--source-root", empty); len(got.Errors) != 1 || got.Errors[0] != "Muse Code has no skills to import, only agents (mine). "+museNote {
-		t.Fatalf("%+v", got)
+	if err := os.Remove(source); err != nil {
+		t.Fatal(err)
+	}
+	runSync(t, 0, with(args, "--prune")...)
+	if _, err := os.Stat(out); !os.IsNotExist(err) || !strings.Contains(readFile(t, filepath.Join(dir, "local.md")), "Local") {
+		t.Fatal("prune did not respect ownership", err)
+	}
+	a := answers{t: t}
+	a.run(0, "rollback", "--json", "--yes")
+	if readFile(t, out) != before {
+		t.Fatal("rollback did not restore the synced agent")
+	}
+}
+
+func TestSyncImportsFromMuseAgentsOnly(t *testing.T) {
+	base := syntheticHome(t)
+	museAgent(t, base, "mine")
+	claudeAgent(t, base, "lead", "Lead")
+	setSource(t, "claude-code")
+	runSync(t, 0, "--import-from", "muse")
+	if !strings.Contains(readFile(t, filepath.Join(base, ".claude", "agents", "mine.md")), "Body") {
+		t.Fatal("missing imported prompt")
+	}
+}
+
+func TestSyncMuseNamedDelegationIsGuidance(t *testing.T) {
+	base := syntheticHome(t)
+	dir := filepath.Join(base, ".config", "opencode", "agents")
+	writeFile(t, filepath.Join(dir, "lead.md"), "---\ndescription: Lead\ndelegates: [general-purpose]\n---\nAsk @general-purpose.\n")
+	writeFile(t, filepath.Join(dir, "general-purpose.md"), "---\ndescription: Help\n---\nHelp\n")
+	got := runSync(t, 0, "--source", "opencode", "--target", "muse")
+	body := readFile(t, filepath.Join(museRoot(base), "agents", "lead.md"))
+	if !strings.Contains(body, "When delegating, use only these agents: `general-purpose-custom`") || !mentions(got.Warnings, "agent `lead`: Muse Code cannot limit delegation to `general-purpose-custom`") {
+		t.Fatal(body, got.Warnings)
+	}
+}
+
+func TestSyncMuseImportedDelegationGuidance(t *testing.T) {
+	base := syntheticHome(t)
+	museAgent(t, base, "mine")
+	setSource(t, "muse")
+	claudeAgent(t, base, "helper2", "Help")
+	writeFile(t, filepath.Join(base, ".claude", "agents", "lead.md"), "---\nname: lead\ndescription: Lead\ntools: Read, Agent(helper2)\n---\nLead\n")
+	got := runSync(t, 0, "--import-from", "claude-code")
+	body := readFile(t, filepath.Join(museRoot(base), "agents", "lead.md"))
+	if !strings.Contains(body, "When delegating, use only these agents: `helper-two`") || !mentions(got.Warnings, "cannot limit delegation to `helper-two`") {
+		t.Fatal(body, got.Warnings)
+	}
+}
+
+func TestDiffMuseStaleDigitName(t *testing.T) {
+	base := syntheticHome(t)
+	source := claudeAgent(t, base, "3d", "Numeric")
+	claudeAgent(t, base, "three-d", "Literal")
+	scope := []string{"--source", "claude-code", "--target", "muse"}
+	runSync(t, 0, scope...)
+	if err := os.Remove(source); err != nil {
+		t.Fatal(err)
+	}
+	got := readDiagnostic(t, 0, append([]string{"diff", "--agent", "3d", "--prune"}, scope...)...)
+	want := filepath.Join(museRoot(base), "agents", "three-d-custom.md")
+	if len(got.Operations) != 1 || got.Operations[0].Destination != want || len(got.Unchanged) != 0 {
+		t.Fatal(got)
+	}
+}
+
+func TestSyncMuseSkippedDigitCollisionKeepsLastGoodCopy(t *testing.T) {
+	base := syntheticHome(t)
+	first := claudeAgent(t, base, "a-2", "First")
+	claudeAgent(t, base, "a2", "Second")
+	args := []string{"--source", "claude-code", "--target", "muse"}
+	runSync(t, 0, args...)
+	dir := filepath.Join(museRoot(base), "agents")
+	path := filepath.Join(dir, "a-two.md")
+	before := readFile(t, path)
+	writeFile(t, first, "Missing frontmatter\n")
+	claudeAgent(t, base, "a2", "Updated")
+	runSync(t, 0, args...)
+	if readFile(t, path) != before || !strings.Contains(readFile(t, filepath.Join(dir, "a-two-custom.md")), "Updated") {
+		t.Fatal("the valid agent replaced its skipped sibling")
+	}
+}
+
+func TestSyncMuseNewLiteralNameCannotTakeSkippedCopy(t *testing.T) {
+	base := syntheticHome(t)
+	source := claudeAgent(t, base, "a2", "Keep this")
+	args := []string{"--source", "claude-code", "--target", "muse"}
+	runSync(t, 0, args...)
+	path := filepath.Join(museRoot(base), "agents", "a-two.md")
+	before := readFile(t, path)
+	writeFile(t, source, "Invalid\n")
+	claudeAgent(t, base, "a-two", "Different")
+	for _, flags := range [][]string{{"--dry-run"}, nil} {
+		got := runSync(t, 3, with(args, flags...)...)
+		if len(got.Conflicts) != 1 || got.Conflicts[0].Destination != path || len(got.Operations) > 0 || readFile(t, path) != before {
+			t.Fatal(got)
+		}
+	}
+	claudeAgent(t, base, "a2", "Restored")
+	runSync(t, 0, args...)
+	if !strings.Contains(readFile(t, path), "Different") || !strings.Contains(readFile(t, filepath.Join(filepath.Dir(path), "a-two-custom.md")), "Restored") {
+		t.Fatal("repair did not separate the two agents")
+	}
+}
+
+func TestSyncMuseLinkedDigitCollision(t *testing.T) {
+	for _, source := range []string{"opencode", "claude-code"} {
+		t.Run(source, func(t *testing.T) {
+			base := syntheticHome(t)
+			dir := filepath.Join(base, activeFolders[source], "agents")
+			for _, name := range []string{"a2", "a-2"} {
+				writeFile(t, filepath.Join(dir, name+".md"), "---\nname: "+name+"\ndescription: Check\n---\n"+name+"\n")
+			}
+			args := []string{"--source", source, "--target", "muse"}
+			runSync(t, 0, args...)
+			path := filepath.Join(dir, "a-2.md")
+			linked := filepath.Join(base, "original")
+			if err := os.Rename(path, linked); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(linked, path); err != nil {
+				t.Skip(err)
+			}
+			got := runSync(t, 0, with(args, "--dry-run")...)
+			if len(got.Operations) != 0 || len(got.AgentRenames) != 1 || got.AgentRenames[0].Name != "a-two-custom" {
+				t.Fatal(got)
+			}
+		})
+	}
+}
+
+func TestSyncMuseImportDoesNotHideAnotherSourceRoot(t *testing.T) {
+	base := syntheticHome(t)
+	claudeAgent(t, base, "python3", "Original")
+	claudeSkill(t, base, "notes", "Original")
+	museAgent(t, base, "mine")
+	setSource(t, "muse")
+	runSync(t, 0, "--import-from", "claude-code")
+	other := filepath.Join(base, "other")
+	museAgent(t, other, "python-three")
+	museSkill(t, other, "notes")
+	got := runSync(t, 3, "--source-root", museRoot(other), "--target", "claude-code", "--switch-source", "--dry-run")
+	if len(got.Conflicts) != 1 || len(got.Operations) != 1 || filepath.Base(got.Operations[0].Destination) != "python-three.md" {
+		t.Fatal(got)
 	}
 }
 
 func TestSyncMuseWatchKeepsRunningWithAgents(t *testing.T) {
 	base := syntheticHome(t)
 	museAgent(t, base, "mine")
-	skill := filepath.Join(museSkill(t, base, "notes"), "SKILL.md")
+	agent := filepath.Join(museRoot(base), "agents", "mine.md")
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	output, done := make(watchOutput, 16), make(chan error, 1)
@@ -347,12 +344,12 @@ func TestSyncMuseWatchKeepsRunningWithAgents(t *testing.T) {
 	})
 	for _, body := range []string{"Body", "Second"} {
 		if body == "Second" {
-			writeFile(t, skill, "---\nname: notes\ndescription: x\n---\nSecond\n")
+			writeFile(t, agent, "---\nname: mine\ndescription: x\n---\nSecond\n")
 		}
 		select {
 		case msg := <-output:
 			var r syncer.Report
-			if json.Unmarshal(msg, &r) != nil || r.Status != "synced" || count(r.Warnings, "muse: agent `mine` is not synced from there") != 1 {
+			if json.Unmarshal(msg, &r) != nil || r.Status != "synced" {
 				t.Fatal(string(msg))
 			}
 		case err := <-done:
@@ -361,27 +358,8 @@ func TestSyncMuseWatchKeepsRunningWithAgents(t *testing.T) {
 		case <-ctx.Done():
 			t.Fatal("watch timeout")
 		}
-		if text := readFile(t, filepath.Join(base, ".grok", "skills", "notes", "SKILL.md")); !strings.Contains(text, body) {
+		if text := readFile(t, filepath.Join(base, ".grok", "agents", "mine.md")); !strings.Contains(text, body) {
 			t.Fatal(text)
 		}
-	}
-}
-
-// With agents in Muse Code, --prune is refused, so no advice may suggest it.
-func TestSyncMuseSourcePruneAdvice(t *testing.T) {
-	const first = "hs cannot clean up yet. Muse Code agents are not synced yet, so choose a source that has your agents first."
-	base, root := oldFiles(t, retiredCase{name: "gemini", dir: ".gemini"})
-	museAgent(t, base, "mine")
-	setSource(t, "muse")
-	for _, args := range [][]string{{"--switch-source"}, {"--target", "antigravity"}} {
-		if got := runSync(t, 0, args...); !mentions(got.Warnings, "hs still owns 2 items in "+filepath.Join(root, "agents"), first) || mentions(got.Warnings, "hs --prune") {
-			t.Fatalf("%+v", got)
-		}
-	}
-	if err := os.Remove(filepath.Join(base, "bin", launcherFile("codex"))); err != nil {
-		t.Fatal(err)
-	}
-	if got := runSync(t, 0, "--prune"); !mentions(got.Warnings, "nothing was cleaned. "+first) || mentions(got.Warnings, "hs --prune") || len(cursorFiles(t, root)) != 4 {
-		t.Fatalf("%+v", got)
 	}
 }

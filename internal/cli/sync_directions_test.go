@@ -51,10 +51,9 @@ func TestSyncEverySourceAndDestination(t *testing.T) {
 					args = append(args, "--target-root-for", dst+"="+filepath.Join(base, "targets", dst))
 				}
 			}
-			// Every item except the agent for Muse Code. Its own agents go nowhere.
-			want := 2*(len(harnesses)-1) - 1
-			if src == "muse" {
-				want = len(harnesses) - 1
+			want := 2 * (len(harnesses) - 1)
+			if src == "antigravity" {
+				want-- // Without inheritMcp, Grok cannot enforce this agent's MCP limit.
 			}
 			before := snapshot(t, source)
 			d := readDiagnostic(t, 0, append([]string{"diff"}, args...)...)

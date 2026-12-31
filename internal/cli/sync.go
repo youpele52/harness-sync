@@ -83,7 +83,11 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
   hs inventory --help    Source and restricted destination diagnostics
   hs legacy-inspect --source-root DIR --home DIR [--json]
   hs update [--check]    Check or rebuild an installed hs
-  hs version [--json]`)
+  hs version [--json]
+
+For agents that block MCP, hs disables delegation in Antigravity and skips
+the agent in Grok Build. Muse Code syncs agents even when it cannot enforce
+delegation limits. Preview with --dry-run before syncing.`)
 	}
 	fs.StringVar(&f.importFrom, "import-from", "", "copy independent definitions into the saved default")
 	f.scopeFlags(fs)

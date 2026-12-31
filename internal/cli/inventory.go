@@ -6,13 +6,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strings"
 
 	"harness-sync/internal/claude"
 	"harness-sync/internal/codex"
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/mdsource"
-	"harness-sync/internal/model"
 	"harness-sync/internal/native"
 	"harness-sync/internal/opencode"
 	"harness-sync/internal/pi"
@@ -86,6 +87,26 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 	var docs mdsource.Inventory
 	var label string
 	var hints itemHints
+	// Linked and managed definitions are filtered before the readers can
+	// report issues. Reserve their filenames without following the links.
+	var occupied []string
+	if skip := options.Skip; skip != nil && slices.Contains(renderers, "muse") {
+		options.Skip = func(root, rel string, entry fs.DirEntry, data []byte) bool {
+			if !skip(root, rel, entry, data) {
+				return false
+			}
+			if file, ok := strings.CutPrefix(rel, "agents/"); ok {
+				name, _, _ := strings.Cut(file, "/")
+				name = strings.TrimSuffix(name, filepath.Ext(name))
+				occupied = append(occupied, strings.TrimSuffix(name, ".agent"))
+				// OpenCode renders inside its inventory pass.
+				if selected == "opencode" {
+					hints.reserveMuseAgents(occupied)
+				}
+			}
+			return true
+		}
+	}
 	var skillTexts, agentTexts map[string]string
 	var err error
 	switch selected {
@@ -197,7 +218,7 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 	if selected != "opencode" {
 		portability := classifyMarkdownSkills(docs)
 		r.Portability = &portability
-		request.Agents, request.Issues, request.Unsynced = docs.Agents, docs.Issues, docs.Unsynced
+		request.Agents, request.Issues = docs.Agents, docs.Issues
 		skills := request.Skills
 		if skills == "" {
 			skills = filepath.Join(r.Root, "skills")
@@ -207,16 +228,13 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 		if err != nil {
 			return err
 		}
+		hints.reserveMuseAgents(occupied)
 		for _, target := range renderers {
-			agents, err := mdsource.RenderNamedTarget(docs, mdsource.RenderOptions{SourceID: selected, Label: label, Target: target, Hints: hints.agents[target]})
+			render, err := mdsource.RenderNamedTarget(docs, mdsource.RenderOptions{SourceID: selected, Label: label, Target: target, Hints: hints.agents[target]})
 			if err != nil {
 				return err
 			}
-			skipped := hints.agents[target].Skipped
-			if mdsource.SkillsOnly(target) {
-				skipped = docs.Agents
-			}
-			request.Rendered = append(request.Rendered, model.RenderedTarget{Target: target, Agents: agents, Skipped: skipped})
+			request.Rendered = append(request.Rendered, render)
 		}
 	}
 	if len(targets) > 1 {
@@ -225,6 +243,9 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 	} else if len(request.Rendered) == 1 {
 		r.RenderTarget = request.Rendered[0].Target
 		r.RenderedAgents = request.Rendered[0].Agents
+		if render := request.Rendered[0]; options.RenderTarget == "grok" && len(render.Skipped) > 0 {
+			r.SourceWarnings = append(r.SourceWarnings, mdsource.GrokMCPWarning+" Skipped: "+strings.Join(render.Skipped, ", "))
+		}
 		r.Scope += "-and-render"
 	}
 	if len(targets) == 0 && options.SyncInput == nil {

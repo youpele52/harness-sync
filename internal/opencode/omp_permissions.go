@@ -21,15 +21,19 @@ type permissionLayer struct {
 }
 
 func (l permissionLayer) read() resolvedLayer {
-	var result resolvedLayer
-	for _, name := range permissionFields {
-		values, _ := l.fields[name].(map[string]any)
+	result := resolvedLayer{fields: make([]permissionField, len(permissionFields))}
+	for i, name := range permissionFields {
+		value, exists := l.fields[name]
+		if !exists {
+			continue
+		}
+		values, _ := value.(map[string]any)
 		var order []string
 		if values["*"] != nil {
 			order = markdown.KeyOrder(l.data, append(slices.Clone(l.path), name)...)
 		}
-		rules := permissionRules(name, l.fields[name], order)
-		result.fields = append(result.fields, applyRules(name, rules))
+		rules := permissionRules(name, value, order)
+		result.fields[i] = applyRules(name, rules)
 	}
 	return result
 }
@@ -148,8 +152,6 @@ func listRules(values []any) []permissionRule {
 
 func permissionRules(field string, value any, order []string) []permissionRule {
 	switch value := value.(type) {
-	case nil:
-		return nil
 	case map[string]any:
 		if field != "permissions" {
 			return mapRules(field, value, order)
@@ -171,6 +173,8 @@ func applyRules(field string, rules []permissionRule) permissionField {
 	for _, rule := range rules {
 		wildcard := strings.ContainsAny(rule.action, "*?[\\")
 		if rule.allow && (rule.narrow || wildcard && rule.action != "*") {
+			// A scoped allow isn't an allowlist. Unmatched resources keep
+			// the earlier rule, including OpenCode's default allow.
 			result.partial = append(result.partial, rule.action)
 			continue
 		}
@@ -228,7 +232,15 @@ func (l resolvedLayer) decide(tool string) (granted, denied, ignored bool) {
 	}
 	if granted && !denied {
 		for i, field := range l.fields {
-			if _, exists := field.specific[tool]; permissionFields[i] != "tools" && !exists && field.global != nil && !field.global.allow {
+			if _, exists := field.specific[tool]; exists || field.global == nil || field.global.allow {
+				continue
+			}
+			// Only a valid tools: {"*": false} can yield to a sibling
+			// grant. Null and malformed tool lists must stay closed.
+			if !field.global.plain {
+				return false, true, false
+			}
+			if permissionFields[i] != "tools" {
 				return false, true, true
 			}
 		}
@@ -284,9 +296,8 @@ func (r *resolver) outsideDenied() bool {
 	return false
 }
 
-// agentPolicy maps OpenCode permissions without widening them. An agent's
-// own rules apply on top of base. delegates are its
-// agents' names in the target.
+// agentPolicy applies an agent's own rules on top of base without widening them.
+// delegates are the agents' names in the target.
 func agentPolicy(t *mdsource.PolicyTarget, base, own permissionLayer, delegates []string) mdsource.Policy {
 	p := mdsource.Policy{Translated: slices.Clone(permissionFields)}
 	r := &resolver{layers: []resolvedLayer{own.read(), base.read()}}
@@ -316,10 +327,12 @@ func agentPolicy(t *mdsource.PolicyTarget, base, own permissionLayer, delegates 
 	if tools["task"] {
 		p.Spawns = delegates
 		p.Translated = append(p.Translated, "delegates")
-	} else if len(delegates) > 0 {
-		p.Reduce("the source denies delegation, so the agent cannot start " + mdsource.QuoteNames(delegates) + " in " + t.Name)
-	} else if granted, _, _ := r.layers[0].decide("task"); granted {
-		p.Reduce("the source names no agents to delegate to, so the agent cannot start any in " + t.Name)
+	} else if !t.AdvisoryDelegation {
+		if len(delegates) > 0 {
+			p.Reduce("the source denies delegation, so the agent cannot start " + mdsource.QuoteNames(delegates) + " in " + t.Name)
+		} else if granted, _, _ := r.layers[0].decide("task"); granted {
+			p.Reduce("this agent has no synced delegation targets in " + t.Name + ", so delegation is disabled")
+		}
 	}
 	var lost []string
 	fetchLimited := false
@@ -367,12 +380,7 @@ func agentPolicy(t *mdsource.PolicyTarget, base, own permissionLayer, delegates 
 	if p.NoMCP && len(lost) > 0 {
 		p.Reduce(t.Name + " cannot allow only " + quoteSet(lost) + ", so the agent has no MCP servers there")
 	}
-	if len(r.unclear) > 0 {
-		p.Reduce(t.Name + " cannot express the ask, pattern or unrecognised rules for " + quoteSet(r.unclear) + ", so they are denied there")
-	}
-	if len(r.ignored) > 0 {
-		p.Reduce("a global denial overrides what `tools` allows for " + quoteSet(r.ignored))
-	}
+	r.warn(t, &p)
 	p.SetTools(tools)
 	p.DropNamedAgents(t)
 	if listDenied {

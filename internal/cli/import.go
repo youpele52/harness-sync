@@ -90,12 +90,16 @@ func (f syncFlags) importItems(dir string, pref state.Preference, r syncer.Repor
 		return r, fmt.Errorf("configure pi-subagents before importing agents into Pi")
 	}
 	agents := len(input.Agents)
-	if mdsource.SkillsOnly(pref.Source) {
-		agents = 0
+	for _, render := range input.Rendered {
+		agents = len(render.Agents)
 	}
+	opts := syncer.Options{Input: input, DryRun: f.dry, Workers: f.workers, Copy: true, ImportInto: pref.Source, ImportRoots: roots}
 	if agents+len(input.Portability.Shared) == 0 {
-		if err := onlyUnsynced(pref.Source, input); err != nil {
-			return r, err
+		if pref.Source == "grok" && len(input.Agents) > 0 {
+			// Even a refused import may leave an older agent visible to Grok.
+			opts.DryRun = true
+			r.Warnings = syncer.Run(opts).Warnings
+			return r, fmt.Errorf("%s has no skills to import, only agents (%s). %s", harnessName(input.Source), strings.Join(input.Agents, ", "), mdsource.GrokMCPWarning)
 		}
 		return r, fmt.Errorf("no independent portable definitions to import from %s", f.importFrom)
 	}
@@ -123,7 +127,6 @@ func (f syncFlags) importItems(dir string, pref state.Preference, r syncer.Repor
 			return r, fmt.Errorf("agent %q already exists in %s; refusing to overwrite it", name, pref.Source)
 		}
 	}
-	opts := syncer.Options{Input: input, DryRun: f.dry, Workers: f.workers, Copy: true, ImportInto: pref.Source, ImportRoots: roots}
 	opts.Revalidate = func() error {
 		current, err := state.ReadPreference(dir)
 		if err != nil || current != pref {
@@ -159,16 +162,4 @@ func (f syncFlags) importItems(dir string, pref state.Preference, r syncer.Repor
 		r.Warnings = append(r.Warnings, fmt.Sprintf("Skipped %d managed or linked definitions", skipped))
 	}
 	return r, nil
-}
-
-// onlyUnsynced explains an import that has agents and nothing else.
-func onlyUnsynced(into string, input inspection.Request) error {
-	reason, names := mdsource.AgentsNotSynced(into), slices.Clone(input.Agents)
-	for _, agent := range input.Unsynced {
-		reason, names = agent.Reason, append(names, agent.Names...)
-	}
-	if len(names) == 0 {
-		return nil
-	}
-	return fmt.Errorf("%s has no skills to import, only agents (%s). %s", harnessName(input.Source), strings.Join(names, ", "), reason)
 }

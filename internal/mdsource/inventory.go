@@ -44,7 +44,6 @@ type Inventory struct {
 	Skills            []string        `json:"skills"`
 	Agents            []string        `json:"agents"`
 	Issues            []Issue         `json:"issues"`
-	Unsynced          []Issue         `json:"unsynced_agents,omitempty"`
 	Warnings          []string        `json:"warnings"`
 }
 
@@ -56,11 +55,11 @@ type Options struct {
 	Skip                SkipManaged
 	IncludeAgents       bool
 	RequireAgentName    bool
+	GrokAgentNames      bool
 	CopilotAgentSuffix  bool
 	DevinProfileDirs    bool
 	RejectNonlocalAgent bool
-	AgentFolders        bool   // also <name>/agent.md
-	UnsyncedAgents      string // lists agents with this reason, without reading them
+	AgentFolders        bool // also <name>/agent.md
 }
 
 // Inspect reads direct user-scope directory skills and Markdown agents. Its
@@ -131,7 +130,11 @@ func Inspect(rootPath string, options Options) (Inventory, error) {
 				result.Issues = append(result.Issues, Issue{Path: file, Reason: "frontmatter absent; portable description and identity cannot be established"})
 				continue
 			}
-			parsed, err := markdown.ParsePortable(data)
+			parse := markdown.ParsePortable
+			if dir == "agents" && options.GrokAgentNames {
+				parse = ParseGrokAgent
+			}
+			parsed, err := parse(data)
 			if err != nil {
 				return Inventory{}, fmt.Errorf("%s: unsupported or malformed frontmatter: %w", file, err)
 			}
@@ -164,11 +167,6 @@ func Inspect(rootPath string, options Options) (Inventory, error) {
 				result.Agents = append(result.Agents, name)
 				result.AgentDocuments = append(result.AgentDocuments, AgentDocument{Name: name, Path: file, Body: parsed.Body, Content: data, Metadata: parsed.Metadata})
 			}
-		}
-	}
-	if options.UnsyncedAgents != "" {
-		if result.Unsynced, err = unsyncedAgents(root, options.UnsyncedAgents); err != nil {
-			return Inventory{}, err
 		}
 	}
 	sort.Strings(result.Skills)

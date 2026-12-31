@@ -190,7 +190,7 @@ func TestSkippedAgentFindsTheFileOfItsOriginalName(t *testing.T) {
 	}
 	dir := filepath.Join(o.Input.Targets[0].Root, "agents")
 	path := filepath.Join(dir, "review.md")
-	record := state.ImportRecord{From: "claude-code", Into: "opencode", Name: "imported", OriginalName: "review", Output: state.OwnedEntry{Kind: "file"}}
+	record := state.ImportRecord{From: "claude-code", Into: "opencode", Name: "imported", OriginalName: "review", Output: state.OwnedEntry{Kind: "file", Destination: filepath.Join(o.Input.Roots[0], "agents", "imported.md")}}
 	for into, want := range map[string]bool{"opencode": true, "codex": false} {
 		record.Into = into
 		b := &batch{Options: o, report: &Report{}, owned: map[string]state.OwnedEntry{path: {Kind: "file"}}, imports: map[string]state.ImportRecord{"imported": record}}

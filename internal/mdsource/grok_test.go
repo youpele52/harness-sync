@@ -1,7 +1,6 @@
 package mdsource
 
 import (
-	"fmt"
 	"maps"
 	"reflect"
 	"slices"
@@ -53,7 +52,7 @@ func TestGrokOutputNeverRemovesItsOwnLimits(t *testing.T) {
 		for i, tool := range policyTools {
 			tools[tool] = bits&(1<<i) != 0
 		}
-		for _, p := range []Policy{{}, {NoMCP: true}, {Spawns: []string{"a", "b-custom"}}, {NoMCP: true, Spawns: []string{"a"}}} {
+		for _, p := range []Policy{{}, {Spawns: []string{"a", "b-custom"}}} {
 			p.SetTools(tools)
 			if !tools["task"] {
 				p.Spawns = nil
@@ -73,13 +72,8 @@ func TestGrokOutputNeverRemovesItsOwnLimits(t *testing.T) {
 					t.Fatalf("%s is not denied by %v / %v", tool, allow, deny)
 				}
 			}
-			mode, hasMode := metadata["capabilityMode"]
-			if p.NoMCP != (metadata["mcpInheritance"] == "none") || p.NoMCP != slices.Contains(deny, "use_tool") || hasMode && !p.NoMCP {
-				t.Fatalf("MCP: %+v %v", p, metadata)
-			}
-			want := map[[2]bool]any{{false, false}: "read-only", {false, true}: "read-write", {true, false}: "execute", {true, true}: nil}[[2]bool{tools["bash"], tools["edit"] || tools["write"]}]
-			if p.NoMCP && mode != want {
-				t.Fatalf("capabilityMode %v, want %v for %+v", mode, want, p)
+			if metadata["mcpInheritance"] != nil || metadata["capabilityMode"] != nil || slices.Contains(deny, "use_tool") {
+				t.Fatalf("unexpected MCP restriction: %+v %v", p, metadata)
 			}
 			if !slices.Contains(deny, "web_fetch") || slices.Contains(deny, "kill_task") == (tools["bash"] || tools["task"]) {
 				t.Fatalf("%+v denies %v", p, deny)
@@ -94,30 +88,23 @@ func TestGrokRows(t *testing.T) {
 		source   string
 		metadata map[string]any
 		tools    string
-		noMCP    bool
-		mode     any
+		skip     bool
 	}{
-		"no limit":            {"claude-code", nil, "", false, nil},
-		"tools":               {"claude-code", map[string]any{"tools": "Read, Grep, Glob, mcp__x"}, "read_file, grep, list_dir", true, "read-only"},
-		"tools, MCP kept":     {"claude-code", map[string]any{"disallowedTools": "Bash, Task"}, "read_file, grep, list_dir, search_replace, write, web_search, todo_write", false, nil},
-		"no tools":            {"claude-code", map[string]any{"tools": list()}, "todo_write", true, "read-only"},
-		"no tools, MCP kept":  {"claude-code", map[string]any{"disallowedTools": "Read, Grep, Glob, Bash, Edit, Write, WebSearch, TodoWrite, AskUserQuestion, Task"}, "todo_write", false, nil},
-		"only questions":      {"claude-code", map[string]any{"tools": "AskUserQuestion"}, "todo_write", true, "read-only"},
-		"only MCP denied":     {"claude-code", claudeHook("mcp__.*"), all, true, nil},
-		"only fetch denied":   {"claude-code", claudeHook("WebFetch"), all, false, nil},
-		"named agents":        {"claude-code", map[string]any{"tools": "Read, Task(helper, plan)"}, "read_file, Agent(helper, plan-custom)", true, "read-only"},
-		"any agent":           {"claude-code", map[string]any{"tools": "Read, Task"}, "read_file, Agent", true, "read-only"},
-		"unknown agent only":  {"claude-code", map[string]any{"tools": "Read, Task(missing)"}, "read_file", true, "read-only"},
-		"skipped agent":       {"claude-code", map[string]any{"tools": "Read, Task(helper, unsynced)"}, "read_file, Agent(helper)", true, "read-only"},
-		"skipped agent only":  {"claude-code", map[string]any{"tools": "Read, Task(unsynced)"}, "read_file", true, "read-only"},
-		"Pi names a skipped":  {"pi", map[string]any{"tools": "read, subagent", "allowedAgents": "unsynced, helper"}, "read_file, Agent(helper)", true, "read-only"},
-		"edits, no shell":     {"claude-code", map[string]any{"tools": "Read, Edit"}, "read_file, search_replace", true, "read-write"},
-		"shell, no edits":     {"claude-code", map[string]any{"tools": "Bash"}, "run_terminal_cmd", true, "execute"},
-		"shell and edits":     {"claude-code", map[string]any{"tools": "Bash, Write"}, "run_terminal_cmd, write", true, nil},
-		"Codex read-only":     {"codex", map[string]any{"sandbox_mode": "read-only"}, "read_file, grep, list_dir", true, "read-only"},
-		"Copilot closed":      {"copilot", map[string]any{"tools": list("read")}, "todo_write", true, "read-only"},
-		"unknown source":      {"something-new", map[string]any{"tools": "x"}, "todo_write", true, "read-only"},
-		"approval mode alone": {"claude-code", map[string]any{"permissionMode": "acceptEdits"}, "", false, nil},
+		"no limit":            {"claude-code", nil, "", false},
+		"named MCP":           {"claude-code", map[string]any{"tools": "Read, Grep, Glob, mcp__x"}, "", true},
+		"tools, MCP kept":     {"claude-code", map[string]any{"disallowedTools": "Bash, Task"}, "read_file, grep, list_dir, search_replace, write, web_search, todo_write", false},
+		"no tools":            {"claude-code", map[string]any{"tools": list()}, "", true},
+		"no tools, MCP kept":  {"claude-code", map[string]any{"disallowedTools": "Read, Grep, Glob, Bash, Edit, Write, WebSearch, TodoWrite, AskUserQuestion, Task"}, "todo_write", false},
+		"only MCP denied":     {"claude-code", claudeHook("mcp__.*"), "", true},
+		"only fetch denied":   {"claude-code", claudeHook("WebFetch"), all, false},
+		"named agents":        {"claude-code", map[string]any{"tools": "Read, Task(helper, plan)"}, "", true},
+		"Pi":                  {"pi", map[string]any{"tools": "read, subagent", "allowedAgents": "unsynced, helper"}, "", true},
+		"shell":               {"claude-code", map[string]any{"tools": "Bash"}, "", true},
+		"Codex read-only":     {"codex", map[string]any{"sandbox_mode": "read-only"}, "", true},
+		"Copilot closed":      {"copilot", map[string]any{"tools": list("read")}, "", true},
+		"unknown source":      {"something-new", map[string]any{"tools": "x"}, "", true},
+		"approval mode alone": {"claude-code", map[string]any{"permissionMode": "acceptEdits"}, "", false},
+		"omp MCP only":        {"omp", map[string]any{"mcp": "none"}, "", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			docs := Inventory{}
@@ -128,7 +115,14 @@ func TestGrokRows(t *testing.T) {
 				}
 				docs.AgentDocuments = append(docs.AgentDocuments, AgentDocument{Name: agent, Path: "agents/" + agent + ".md", Body: "Body\n", Metadata: metadata})
 			}
-			agents, err := RenderNamedTarget(docs, RenderOptions{SourceID: test.source, Label: test.source, Target: "grok", Hints: agentname.Hints{Skipped: []string{"unsynced"}}})
+			result, err := RenderNamedTarget(docs, RenderOptions{SourceID: test.source, Label: test.source, Target: "grok", Hints: agentname.Hints{Skipped: []string{"unsynced"}}})
+			agents := result.Agents
+			if test.skip {
+				if err != nil || !slices.Equal(result.Skipped, []string{"lead", "unsynced"}) || len(agents) != 2 || agents[0].Name != "helper" || agents[1].Name != "plan-custom" {
+					t.Fatalf("%+v %v", result, err)
+				}
+				return
+			}
 			if err != nil || len(agents) != 3 || agents[2].Name != "plan-custom" {
 				t.Fatalf("%+v %v", agents, err)
 			}
@@ -142,7 +136,7 @@ func TestGrokRows(t *testing.T) {
 			for _, item := range items {
 				tools = append(tools, item.(string))
 			}
-			if limited != (test.tools != "") || strings.Join(tools, ", ") != test.tools || doc.Metadata["capabilityMode"] != test.mode || (doc.Metadata["mcpInheritance"] == "none") != test.noMCP {
+			if limited != (test.tools != "") || strings.Join(tools, ", ") != test.tools {
 				t.Fatalf("%v\n%s", doc.Metadata, warnings)
 			}
 			if limited != strings.Contains(warnings, GrokLimitWarning) || strings.Contains(warnings, " omp") {
@@ -152,6 +146,21 @@ func TestGrokRows(t *testing.T) {
 				t.Fatal(doc.Metadata)
 			}
 		})
+	}
+}
+
+func TestGrokDropsSkippedSpawnWithoutAllowingAll(t *testing.T) {
+	docs := Inventory{AgentDocuments: []AgentDocument{
+		{Name: "lead", Metadata: map[string]any{"description": "Lead", "spawns": "helper"}},
+		{Name: "helper", Metadata: map[string]any{"description": "Helper", "mcp": "none"}},
+	}}
+	result, err := RenderNamedTarget(docs, RenderOptions{SourceID: "omp", Label: "omp", Target: "grok"})
+	if err != nil || len(result.Agents) != 1 || !slices.Equal(result.Skipped, []string{"helper"}) {
+		t.Fatalf("%+v %v", result, err)
+	}
+	lead := result.Agents[0]
+	if !strings.Contains(lead.Content, "Agent, task, spawn_subagent") || !strings.Contains(strings.Join(lead.Warnings, " "), "cannot start `helper`") {
+		t.Fatal(lead)
 	}
 }
 
@@ -246,12 +255,21 @@ func TestGrokAsSource(t *testing.T) {
 	}
 }
 
+func TestGrokLiteralNamesWithCRLF(t *testing.T) {
+	for _, name := range []string{"on", "123", "true"} {
+		text := grokFrontmatter(name, "Check", Policy{}) + "Body\n"
+		doc, err := ParseGrokAgent([]byte(strings.ReplaceAll(text, "\n", "\r\n")))
+		if err != nil || doc.Metadata["name"] != name || doc.Metadata["description"] != "Check" || doc.Body != "Body\n" {
+			t.Errorf("%s: %+v, %v", name, doc, err)
+		}
+	}
+}
+
 // What hs writes for Grok must mean the same when it is read back.
 func TestGrokRoundTrip(t *testing.T) {
 	for _, p := range []Policy{
 		{Restricted: true, Tools: []string{"read", "bash", "edit", "task"}, Spawns: []string{"helper"}},
-		{Restricted: true, Tools: []string{"read", "grep"}, NoMCP: true},
-		{NoMCP: true},
+		{Restricted: true, Tools: []string{"read", "grep"}},
 	} {
 		allowed := slices.DeleteFunc(p.Allowed(), func(tool string) bool { return tool == "ask" })
 		_, _, metadata := grokFields(t, p)
@@ -259,8 +277,5 @@ func TestGrokRoundTrip(t *testing.T) {
 		if !slices.Equal(back.Tools, allowed) || back.NoMCP != p.NoMCP || !reflect.DeepEqual(back.Spawns, p.Spawns) {
 			t.Errorf("%+v came back as %+v", p, back)
 		}
-	}
-	if text := fmt.Sprint(grokFields(t, closedPolicy(&grokTarget, "tools"))); !strings.Contains(text, "[todo_write]") {
-		t.Fatal(text)
 	}
 }

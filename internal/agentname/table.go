@@ -13,7 +13,7 @@ var Checked = map[string]string{
 	"devin-local": "Devin 3000.18: `devin skills list`. Its agents are subagent_explore and subagent_general, which no synced name can equal.",
 	"antigravity": "Antigravity 1.6.5: `agy agents` and the skills it unpacks.",
 	"grok":        "Grok Build 2.0.25: its user guide and `grok inspect`.",
-	"muse":        "Muse Code 1.5.5: `skills list --json`. Its agents are not synced yet, so they have no names here.",
+	"muse":        "Muse Code 1.5.5: its built-in agents and `muse skills list --json`. User agents override built-ins.",
 	"omp":         "omp: task/agents.ts and discovery/helpers.ts.",
 }
 
@@ -54,6 +54,7 @@ var builtin = Table{
 			"migrate-agent-settings", "migrate-workflows", "permissioned-github", "plugin", "run-workflow", "swarm", "theme", "ui-plugin-navigation"),
 	},
 	"muse": {
+		Agent: all(NativeAgent, "general-purpose", "workflow-subagent"),
 		Skill: all(NativeSkill, "3d-asset-generation", "blender", "browser-app-delivery", "browser-game", "create-plugin", "create-skill", "doctor",
 			"durable-test-collateral", "game-3d-visuals", "gamedev", "git", "greenfield-project-scaffolding", "grill", "import", "manage-settings",
 			"migrate", "plan", "python-env", "read-session", "requirements-clarification", "resume-claude", "resume-codex", "table-fit", "taste",

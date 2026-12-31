@@ -1,7 +1,9 @@
 package syncer
 
 import (
+	"cmp"
 	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -128,17 +130,45 @@ func sourceName(agent model.RenderedAgent) string {
 	return agent.Name
 }
 
-// warnSkipped names every agent that the target cannot take, and any older
-// file that hs still owns for it there. It returns those files.
+// A skipped agent imported into the source may still load under its original
+// name, either in the destination itself or in a folder it also reads.
+func (b *batch) skippedNames(name string, target inspection.Target) (names []string, original string) {
+	names = []string{name}
+	for _, record := range b.imports {
+		if record.Into != b.Input.Source || record.Output.Kind != "file" || record.Name != name ||
+			key(filepath.Dir(record.Output.Destination)) != key(b.sourceDir("file")) {
+			continue
+		}
+		if record.OriginalName != "" {
+			names = append(names, record.OriginalName)
+		}
+		if matchesOrigin(record, b.Input.Source, b.sourceDir("file"), target, "file") {
+			original = cmp.Or(record.OriginalName, name)
+		}
+	}
+	return names, original
+}
+
+// Earlier imports are editable. A receipt identifies possible copies, never
+// managed outputs or candidates for --prune.
+func (b *batch) olderImports(target, dir, suffix, name string) []string {
+	var paths []string
+	for path, record := range b.imports {
+		if record.Into == target && record.From == b.Input.Source && record.Output.Kind == "file" &&
+			cmp.Or(record.OriginalName, record.Name) == name && key(record.Root) == key(b.Input.Roots[0]) &&
+			key(filepath.Dir(path)) == key(dir) && filepath.Base(path) == record.Name+suffix {
+			paths = append(paths, path)
+		}
+	}
+	return paths
+}
+
+// warnSkipped names skipped agents and any older copies that remain. Only
+// managed files are returned for exclusion from the stale-file warnings.
 func (b *batch) warnSkipped(t inspection.Target, dir, suffix string, skipped []string) (map[string]bool, error) {
 	renderer, old := inspection.Renderer(t.Name), map[string]bool{}
 	for _, name := range skipped {
-		former := map[string]bool{name: true}
-		for _, record := range b.imports {
-			if record.Into == b.Input.Source && record.Output.Kind == "file" && record.Name == name && record.OriginalName != "" {
-				former[record.OriginalName] = true
-			}
-		}
+		former, _ := b.skippedNames(name, t)
 		var paths []string
 		for path, entry := range b.owned {
 			file, ok := strings.CutSuffix(filepath.Base(path), suffix)
@@ -146,19 +176,43 @@ func (b *batch) warnSkipped(t inspection.Target, dir, suffix string, skipped []s
 				continue
 			}
 			source, _ := b.Input.Names.Source(renderer, agentname.Agent, file)
-			if !former[file] && !former[source] {
+			if !slices.Contains(former, file) && !slices.Contains(former, source) {
 				continue
 			}
-			current, err := observe(path, false)
-			if err != nil {
-				return nil, err
+			if slices.ContainsFunc(b.report.Operations, func(op plan.Intent) bool {
+				return op.Action == "remove" && op.Destination == path
+			}) {
+				continue
+			}
+			current, observed := b.observed[path]
+			if !observed {
+				var err error
+				current, err = observe(path, false)
+				if err != nil {
+					return nil, err
+				}
 			}
 			if current.Exists {
 				paths, old[path] = append(paths, path), true
 			}
 		}
-		warning := b.notSynced(t.Name, name, NotSyncedThere)
-		if len(paths) > 0 && !b.Input.Prune {
+		ending := NotSyncedThere
+		if b.ImportInto != "" {
+			ending = NotImportedThere
+		}
+		warning := t.Name + ": agent `" + name + "`" + ending
+		imported := slices.DeleteFunc(b.olderImports(t.Name, dir, suffix, name), func(path string) bool {
+			info, err := os.Lstat(path)
+			return err != nil || !info.Mode().IsRegular()
+		})
+		if len(imported) > 0 {
+			sort.Strings(imported)
+			b.report.Warnings = append(b.report.Warnings, warning+"; an older copy stays at "+strings.Join(imported, ", ")+" (editable import)")
+			if len(paths) == 0 {
+				continue
+			}
+		}
+		if len(paths) > 0 {
 			sort.Strings(paths)
 			b.left = append(b.left, leftFile{warning + "; an older copy stays at " + strings.Join(paths, ", "), ""})
 			continue

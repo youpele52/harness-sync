@@ -16,7 +16,7 @@ func plainText(t *testing.T, args ...string) string {
 func TestSyncNamesAgentsWhoseLimitsMayNotHold(t *testing.T) {
 	base := syntheticHome(t)
 	add := func(name string) {
-		writeFile(t, filepath.Join(base, ".claude", "agents", name+".md"), "---\nname: "+name+"\ndescription: Text\ntools: Read\n---\nText\n")
+		writeFile(t, filepath.Join(base, ".claude", "agents", name+".md"), "---\nname: "+name+"\ndescription: Text\ndisallowedTools: Bash\n---\nText\n")
 	}
 	claudeAgent(t, base, "open", "No limits")
 	args := []string{"--source", "claude-code", "--target", "grok", "--dry-run"}

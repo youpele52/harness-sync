@@ -67,10 +67,18 @@ func InspectFiltered(root string, hasBinary func(string) bool, targets []string,
 		for i := range results {
 			target := results[i].Target
 			hint := hints[target]
+			if target == "grok" {
+				// MCP access depends on both layers, not on the delegation graph.
+				for _, agent := range agents {
+					if agentPolicy(mdsource.PolicyTargetFor(target), agent.base, agent.own, nil).NoMCP {
+						hint.Skipped = append(hint.Skipped, agent.name)
+					}
+				}
+			}
 			hint.Occupied = append(append([]string{}, hint.Occupied...), skipped...)
 			changed := agentname.Table(nil).Assign(target, agentname.Agent, names, hint)
 			for _, agent := range agents {
-				if mdsource.SkillsOnly(target) || slices.Contains(hint.Skipped, agent.name) {
+				if slices.Contains(hint.Skipped, agent.name) {
 					results[i].Skipped = append(results[i].Skipped, agent.name)
 					continue
 				}

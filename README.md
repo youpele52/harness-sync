@@ -6,7 +6,7 @@ When you use several coding tools, improving a skill in one place can leave an o
 
 `hs` lets you choose where you maintain the originals. It discovers local destinations, shares portable skills and translates compatible agents into the formats each tool expects. If you create something in another tool, you can import it into your default without switching your workflow.
 
-Supported harnesses: **OpenCode, Claude Code, Codex, Pi, Grok Build (`grok`), Antigravity, Muse Code (`muse`, skills only), GitHub Copilot CLI, Devin Local and Oh My Pi (`omp`)**. [Cursor and Gemini CLI are no longer supported](#cursor-and-gemini-cli-are-no-longer-supported). See [native formats and limitations](#select-destinations) for extension requirements and differences between tools.
+Supported harnesses: **OpenCode, Claude Code, Codex, Pi, Grok Build (`grok`), Antigravity, Muse Code (`muse`), GitHub Copilot CLI, Devin Local and Oh My Pi (`omp`)**. [Cursor and Gemini CLI are no longer supported](#cursor-and-gemini-cli-are-no-longer-supported). See [native formats and limitations](#select-destinations) for extension requirements and differences between tools.
 
 ## Install with curl (recommended)
 
@@ -256,7 +256,7 @@ Repeat the same selection for every command. With a single `--target`, `--target
 | `pi`          | `~/.pi/agent`                          | `agents/*.md` for pi-subagents                              |
 | `grok`        | `$GROK_HOME` or `~/.grok`              | `agents/*.md`                                               |
 | `antigravity` | `~/.gemini/config`                     | `agents/*.md`                                               |
-| `muse`        | `$XDG_CONFIG_HOME/muse` or `~/.config/muse` | None yet, [only skills](#muse-code) |
+| `muse`        | `$XDG_CONFIG_HOME/muse` or `~/.config/muse` | [Markdown agents](#muse-code) |
 | `copilot`     | `~/.copilot`                           | `agents/*.agent.md`                                         |
 | `devin-local` | `~/.config/devin` or `%APPDATA%\devin` | `agents/*.md`, Desktop recognition unverified               |
 | `omp`         | `~/.omp/agent`                         | `agents/*.md`                                               |
@@ -277,7 +277,7 @@ Every harness comes with agents or skills of its own. If yours has the same name
 | `pi`          | `pi-subagents` 0.65.0 | `reviewer`, `scout`, `worker`, `oracle`   | `council-mode`, `pi-subagents`   |
 | `grok`        | 2.0.25                | `explore`, `plan`, `general-purpose`      | `code-review`, `pdf`, `loop`     |
 | `antigravity` | 1.6.5                 | `research`, `browser`, `image-generator`  | `memory`, `theme`                |
-| `muse`        | 1.5.5                 | Agents are not synced yet                 | `doctor`, `plan`, `git`          |
+| `muse`        | 1.5.5                 | `general-purpose`, `workflow-subagent`    | `doctor`, `plan`, `git`          |
 | `copilot`     | 1.0.129               | `explore`, `task`, `code-review`          | `pr-stack`, `github-pr-media`    |
 | `devin-local` | 3000.18               | None that can clash                       | `devin-cli`, `upload-secrets`    |
 | `omp`         | See [below](#oh-my-pi) | `scout`, `reviewer`, `task`, `sonic`     | None                             |
@@ -307,6 +307,7 @@ Every harness comes with agents or skills of its own. If yours has the same name
 | Grok Build  | `tools`, `disallowedTools`, `capabilityMode`, `mcpInheritance`, `permissionMode` and hooks; `readonly` in old Cursor files                     |
 | Copilot CLI | `tools`, `agents`, `github`, `hooks` and tool limits in `mcp-servers`                                                                          |
 | Antigravity | `tools`, `inheritMcp` and `mcpServers`; `mcp_servers` in old Gemini CLI files                                                                  |
+| Muse Code   | `tools` and `disallowedTools`                                                                                                                  |
 | Devin Local | `allowed-tools`, `tools` and `max-nesting`                                                                                                     |
 
 Where omp cannot enforce a limit, `hs` removes the affected tools or MCP servers, or all of them if the field is unclear. `ask` and pattern rules count as denied. A `PreToolUse` hook removes the tools it matches, so one that covers every tool leaves the agent with none. For Copilot CLI, any such hook does this. The summary names the agents with reduced access, and `--verbose` gives the reasons.
@@ -340,15 +341,19 @@ An `omp` launcher on `PATH` makes omp an automatic destination. After upgrading 
 - Grok also reads skills from `~/.agents`, `~/.claude` and `~/.cursor`. An original there still replaces Grok's own skill. `hs` warns with the path. Set `GROK_CLAUDE_SKILLS_ENABLED=false` or `GROK_CURSOR_SKILLS_ENABLED=false` to stop this. No setting is known for `~/.agents`.
 - Grok also reads agents from `~/.claude/agents`. A synced agent in Grok's own folder comes first. If `hs` ever has to leave an agent out of Grok, it warns when Grok can still load the original. No setting is known that stops this.
 
-**Limits are kept or narrowed.** `hs` reads the same fields as for [Oh My Pi](#oh-my-pi). Each restricted agent gets a list of allowed tools and a list of denied ones. Where Grok has no matching tool, the agent loses it:
+**Agents with MCP restrictions are skipped.** In Grok Build 2.0.25's background service, a read-only subagent blocked shell commands and direct writes but could still call a local MCP server even with MCP explicitly disabled. `hs` skips agents whose translated policy would have to block MCP, including agents with a Claude Code tool allowlist. It still syncs skills and other agents.
+
+Check the warnings for older copies and shared originals. Preview `hs --dry-run --target grok --prune` before removing unchanged copies with `hs --target grok --prune`. This does not remove shared originals or disable MCP servers in Grok.
+
+For other agents, `hs` reads the same fields as for [Oh My Pi](#oh-my-pi). Each restricted agent gets a list of allowed tools and a list of denied ones:
 
 - A restricted agent never gets Grok's web fetch, even if the source allows it. No agent gets a tool for asking you questions.
 - An agent that may not list folders, such as one denied Claude Code's `LS`, also loses `glob`, because Grok uses one tool for both.
-- An agent without tools or MCP keeps only the to-do list, because Grok treats an empty list as every tool.
+- An agent with MCP access but no mapped tools keeps the to-do list, because Grok treats an empty list as every tool.
 - Limits on how deep agents can delegate are not carried over.
-- From an omp source, `mcp` removes all MCP servers, and `tools` leaves the agent without tools until you adjust it. A `spawns` list still limits which agents it can start. An empty or unclear list removes delegation.
+- A named delegation list can prevent delegation entirely. The background service rejected even an allowed helper in our test.
 
-**Limits have not been tested in a running Grok session.** Grok 2.0.25 lists the generated files, which shows only that it can read them. One of its run modes may ignore an agent's tool limits, so `hs` warns for every restricted agent. An extra barrier, `capabilityMode`, is written only for agents without MCP and only works when they run as subagents. Do not rely on a synced limit as a security boundary.
+`hs` warns for every restricted agent. The background service did not support selecting a main agent with `--agent`. Do not rely on synced limits as a security boundary.
 
 `GROK_HOME` selects another folder and must be an absolute path. As with omp, choose another default source and assistant and run a sync before you go back to an older `hs`.
 
@@ -358,33 +363,32 @@ An `omp` launcher on `PATH` makes omp an automatic destination. After upgrading 
 
 **Antigravity keeps its own agents and skills.** Yours get a `-custom` name there [when names clash](#when-names-clash).
 
-**Files in `~/.gemini` can hide the synced ones.** Antigravity also reads skills and agents from `~/.gemini` and `~/.gemini/antigravity-cli`, and skills from `~/.agents`. Skills in the first two come before the ones `hs` writes. For agents, the order is not known. `hs` warns with the path.
+**Other folders can hide synced skills.** Antigravity also reads skills and agents from `~/.gemini` and `~/.gemini/antigravity-cli`, and skills from `~/.agents`. Skills in the first two come before the ones `hs` writes. For same-name main agents, the synced folder won in Linux tests on 1.6.5 and 1.6.7. `hs` warns with the path.
 
 **Limits are kept or narrowed.** `hs` reads the same fields as for [Oh My Pi](#oh-my-pi) and always writes the full list of tools. Antigravity gives an agent without a list only a few. What an agent can lose there:
 
 - **Search:** Antigravity has no working search tools. An agent that may not run commands can read files but not search or list them. `hs` never adds command access to make up for it.
-- **Delegation:** Antigravity cannot limit an agent to named agents. An agent with such a list, including every OpenCode agent, cannot start others.
+- **Delegation:** `hs` disables delegation when an agent blocks MCP access or allows only named helpers. Agents with MCP access can still delegate if their source allows unrestricted delegation.
 - **Other tools:** No agent gets a tool for web fetch, to-do lists or questions from `hs`. If the source lists one by name, `hs` warns.
 - **Default instructions:** A restricted agent runs on its own text, without the sections that Antigravity adds to other agents.
 
-**Limits have not been tested in a running Antigravity session.** Antigravity 1.6.5 lists the generated files, which shows only that it can read them. That `inheritMcp: false` blocks MCP servers rests on one user's report, so `hs` warns for each agent with an MCP limit. Antigravity can always add `manage_task`, which lists and stops an agent's own background tasks. Do not rely on a synced limit as a security boundary.
+**MCP limits do not carry over to helpers.** In isolated Linux tests with Antigravity 1.6.5 and 1.6.7 and a local Gemini API substitute, `inheritMcp: false` blocked direct MCP calls. Resource tools remained visible but refused access. A helper could still use its own MCP servers, so `hs` also removes `invoke_subagent` from agents that block MCP. Run `hs --dry-run --target antigravity` to preview updates to existing copies. Subscription sign-in was not tested. Do not rely on a synced limit as a security boundary.
 
 **As a source,** Antigravity agents can be `agents/NAME.md` or `agents/NAME/agent.md`. If both exist, `hs` skips that agent and tells you. An agent without `tools` counts as read-only. If `inheritMcp` is missing, the agent gets no MCP servers, because the default is not documented.
 
 ### Muse Code
 
-**Only skills are synced.** Muse Code agents are not synced yet, in either direction. Muse Code ignores an agent file with a mistake without saying so, and no command lists the agents it loaded. `hs` will add them once a test shows that they load and that their limits hold. Until then it names every agent it leaves out, in the summary and in `--json`.
+Muse combines filename and content search in one tool. If your agent is allowed only one kind of search, `hs` leaves out both rather than grant the other. When a skipped source definition makes a renamed agent ambiguous, `hs` stops before replacing its last good copy. Fix the skipped definition and preview again.
+
+Sync, watch or import user-defined agents and skills in either direction. `hs` reads [Muse Code agent definitions](https://dev.meta.ai/docs/muse-code/agents/) from the user configuration, not project or command-line overrides. With `muse` as your source, `hs --prune` can now remove unchanged agent copies missing from Muse. Preview with `hs --dry-run --prune` before cleaning up.
+
+**Your Muse settings still apply.** `hs` leaves permissions, hooks and agent capacity alone. Muse resolves same-name definitions in this order: managed policy, `--agents`, trusted project, user (where `hs` syncs), plugins, built-ins. If you edit a synced agent, normal sync reports a conflict rather than overwriting your changes.
+
+**Agent files alone cannot enforce delegation limits.** By default, even an agent with `tools: []` can start helpers. `hs` syncs these agents and warns by name when a ban, named helper list or depth limit cannot be enforced through the file. If that limit is essential, check your Muse policy or select other destinations with `--target`. In isolated Muse Code 1.5.5 tests, helpers inherited the tested read, write, shell and MCP restrictions. An explicit tool list can also remove MCP access.
 
 `hs` was checked against Muse Code 1.5.5, which updates itself. An installed `muse` becomes an automatic destination, so run `hs --dry-run` first after upgrading. On Windows, the folder is `%USERPROFILE%\.config\muse` unless `XDG_CONFIG_HOME` is set. A relative `XDG_CONFIG_HOME` is an error.
 
-**Muse Code keeps its own skills.** Yours get a `-custom` name there [when names clash](#when-names-clash). Muse Code also reads skills from `~/.agents/skills`, `~/.claude/skills` and `$CODEX_HOME/skills`. If your original is there too, `hs` warns with the path. A Muse Code setting can turn these folders off; see its documentation.
-
-**With Muse Code as your source,** its skills sync and `hs watch` works, but:
-
-- Agents that `hs` wrote from an earlier source stay in your other harnesses. `hs` does not update or remove them.
-- `hs --prune` stops with an error if Muse Code has agents of its own. Skills left from an earlier source then stay too, and `hs --status` keeps listing them. To clean up, switch back to a source that has your agents.
-
-**Imports** into and from Muse Code copy skills only. The agents left out are named. If there are no skills to import, the import stops and says so.
+**Muse Code keeps its own agents and skills.** Yours get a `-custom` name there [when names clash](#when-names-clash). Muse accepts only lowercase letters and hyphens in agent names, so `python3-expert` becomes `python-three-expert` there. Muse Code also reads skills from `~/.agents/skills`, `~/.claude/skills` and `$CODEX_HOME/skills`. If your original is there too, `hs` warns with the path. A Muse Code setting can turn these folders off; see its documentation.
 
 ### Cursor and Gemini CLI are no longer supported
 
@@ -474,7 +478,7 @@ An Antigravity agent without `tools` counts as read-only, so add `tools` to agen
 4. Run `hs --dry-run --switch-source`, then `hs --switch-source`.
 5. Run `hs --dry-run --prune`, then `hs --prune`.
 
-Only omp, Grok and Antigravity keep tool limits from these files. For any other default, the import names the limit fields it did not carry over. Check those agents before you use them.
+Antigravity, Grok, Muse Code and omp translate tool limits from these files. Grok skips agents with MCP restrictions, and Muse agent files cannot enforce delegation limits. For any other default, the import names the limit fields it did not carry over. Check those agents before you use them.
 
 Old Gemini CLI files are read as Antigravity ones, which can narrow them. An agent without `tools` becomes read-only, and old names such as `replace` are left out. Only `tools: "*"` still means every tool.
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"harness-sync/internal/agentname"
+	"harness-sync/internal/mdsource"
 	"harness-sync/internal/model"
 	"harness-sync/internal/plan"
 	"harness-sync/internal/portability"
@@ -35,9 +36,8 @@ type Request struct {
 	State                    string
 	Agents                   []string
 	Issues                   []model.Issue
-	Unsynced                 []model.Issue // agents that hs cannot sync from this source yet
-	Managed                  []string      // paths in the source that hs recorded as its own output
-	Linked                   []string      // other links and generated files there, which hs skips too
+	Managed                  []string // paths in the source that hs recorded as its own output
+	Linked                   []string // other links and generated files there, which hs skips too
 	Portability              portability.Portability
 	Rendered                 []model.RenderedTarget
 	Targets                  []Target
@@ -91,12 +91,12 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 	if err != nil {
 		return nil, fmt.Errorf("inspect supporting skill assets: %w", err)
 	}
-	byRenderer := map[string][]model.RenderedAgent{}
+	byRenderer := map[string]model.RenderedTarget{}
 	for _, item := range rendered {
 		if _, exists := byRenderer[item.Target]; exists {
 			return nil, fmt.Errorf("duplicate rendered target %q", item.Target)
 		}
-		byRenderer[item.Target] = item.Agents
+		byRenderer[item.Target] = item
 	}
 	ordered := append([]Target{}, specs...)
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i].Name < ordered[j].Name })
@@ -126,7 +126,8 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 			return nil, fmt.Errorf("separate skill-root override is only supported for Codex")
 		}
 		renderer := Renderer(spec.Name)
-		profiles, ok := byRenderer[renderer]
+		render, ok := byRenderer[renderer]
+		profiles := render.Agents
 		if renderer == "" || (!ok && (spec.Name != "pi" || preparePi)) {
 			return nil, fmt.Errorf("target %q has no rendering", spec.Name)
 		}
@@ -226,6 +227,11 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 	}
 	inspection.Capabilities = append(capabilities, inspection.Capabilities...)
 	for _, spec := range ordered {
+		if spec.Name == "grok" {
+			for _, name := range byRenderer[spec.Name].Skipped {
+				inspection.Skipped = append(inspection.Skipped, plan.TargetSkipped{Target: spec.Name, Artifact: "agent", Name: name, Reason: mdsource.GrokMCPWarning})
+			}
+		}
 		for _, issue := range issues {
 			artifact := "source-definition"
 			if strings.HasPrefix(issue.Path, "skills/") {
@@ -235,9 +241,6 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 				artifact = "source-agent"
 			}
 			inspection.Skipped = append(inspection.Skipped, plan.TargetSkipped{Target: spec.Name, Artifact: artifact, Name: issue.Path, Reason: issue.Reason})
-		}
-		for _, agent := range req.Unsynced {
-			inspection.Skipped = append(inspection.Skipped, plan.TargetSkipped{Target: spec.Name, Artifact: "source-agent", Name: agent.Path, Reason: agent.Reason})
 		}
 	}
 	if req.Source == "opencode" && skipUnrequested {

@@ -18,7 +18,8 @@ func ompAgent(t *testing.T, source string, metadata map[string]any, others ...st
 	for _, name := range others {
 		docs.AgentDocuments = append(docs.AgentDocuments, AgentDocument{Name: name, Path: "agents/" + name + ".md", Body: "Body\n", Metadata: map[string]any{"description": name}})
 	}
-	agents, err := RenderNamedTarget(docs, RenderOptions{SourceID: source, Label: source, Target: "omp"})
+	result, err := RenderNamedTarget(docs, RenderOptions{SourceID: source, Label: source, Target: "omp"})
+	agents := result.Agents
 	if err != nil || agents[0].Name != "lead" {
 		t.Fatalf("%+v %v", agents, err)
 	}
@@ -185,7 +186,8 @@ func TestOmpNamesAndReferences(t *testing.T) {
 	}
 	render := func(target string, hints agentname.Hints) []RenderedAgent {
 		t.Helper()
-		agents, err := RenderNamedTarget(docs, RenderOptions{SourceID: "claude-code", Label: "Claude Code", Target: target, Hints: hints})
+		result, err := RenderNamedTarget(docs, RenderOptions{SourceID: "claude-code", Label: "Claude Code", Target: target, Hints: hints})
+		agents := result.Agents
 		if err != nil || len(agents) != 2 {
 			t.Fatalf("%+v %v", agents, err)
 		}

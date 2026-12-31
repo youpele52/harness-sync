@@ -5,13 +5,30 @@ See what changed in harness-sync, which features are available in the latest dow
 ## What's new?
 
 - **[Keep syncing after a restart](#keep-syncing-after-a-restart):** Restarting your computer no longer makes harness-sync refuse to sync, undo or update.
-- **[Use your skills and subagents in more tools](#sync-with-four-more-harnesses):** Sync with Antigravity, Grok Build, Muse Code (skills only) and Oh My Pi.
+- **[Use your skills and subagents in more tools](#sync-with-four-more-harnesses):** Sync with Antigravity, Grok Build, Muse Code and Oh My Pi. [Muse Code agent support](#sync-agents-with-muse-code) is available in the checkout.
 - **[Keep both when names clash](#keep-both-when-names-clash):** If a tool already has an agent or skill with the same name as yours, you keep both. This now works in every supported tool.
 - **[Move on from Gemini CLI and Cursor](#gemini-cli-and-cursor-are-no-longer-supported):** harness-sync no longer syncs with either one. See what to use instead and how to clean up old files.
 - **[Get help with a failed sync](#get-help-with-a-failed-sync):** Ask your preferred coding assistant what went wrong. Where supported, copy a diagnostic prompt and open your preferred CLI in one step.
 - **[Check changes before syncing](#check-changes-before-syncing):** Find invalid definitions and compare planned changes with the files already on your computer.
 - **[Resolve conflicts and undo changes](#resolve-conflicts-and-undo-changes):** Review local edits and preview what a rollback would restore.
 - **[Keep your tools in sync](#keep-your-tools-in-sync):** Watch your source for edits and update harness-sync without reinstalling it manually.
+
+## Unreleased
+
+### Sync Agents With Muse Code
+
+- **Take your agents with you:** Sync, watch and import agents as well as skills in either direction. Muse keeps its built-ins, and names like `python3-expert` become `python-three-expert` only in Muse.
+- **Check delegation before syncing:** Muse can start helpers even when your original agent cannot. The preview names affected agents. They still sync.
+- **Preview cleanup:** With Muse as your source, `hs --dry-run --prune` now shows which unchanged agent copies would be removed from other harnesses.
+
+### Disable Delegation for Antigravity Agents Without MCP Access
+
+- **Keep helpers from using blocked servers:** If an agent cannot use MCP, harness-sync now disables delegation in Antigravity. Otherwise a helper could use its own MCP access on the agent’s behalf. Sync again to update unchanged copies.
+
+### Safer Agent Syncs to Grok Build
+
+- **Call agents by their actual names:** Grok's background service treated quotation marks as part of synced agent names. Sync again to update unchanged copies.
+- **Keep MCP restrictions from being lost:** Grok Build 2.0.25 let a read-only subagent call an MCP server even when access was denied. Harness-sync now skips affected agents when syncing or importing into Grok. Skills and other agents still sync. Check the warnings for [older copies and shared originals](../README.md#grok-build) that Grok can still load.
 
 ## v0.1.4 (31 December, 2026)
 
