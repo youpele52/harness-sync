@@ -4,18 +4,25 @@ See what changed in harness-sync, which features are available in the latest dow
 
 ## What's new?
 
-- **[Keep syncing after a restart](#keep-syncing-after-a-restart):** Restarting your computer no longer makes harness-sync refuse to sync, undo or update.
-- **[Use your skills and subagents in more tools](#sync-with-four-more-harnesses):** Sync with Antigravity, Grok Build, Muse Code and Oh My Pi. [Muse Code agent support](#sync-agents-with-muse-code) is available in the checkout.
-- **[Keep both when names clash](#keep-both-when-names-clash):** If a tool already has an agent or skill with the same name as yours, you keep both. This now works in every supported tool.
-- **[Move on from Gemini CLI and Cursor](#gemini-cli-and-cursor-are-no-longer-supported):** harness-sync no longer syncs with either one. See what to use instead and how to clean up old files.
-- **[Get help with a failed sync](#get-help-with-a-failed-sync):** Ask your preferred coding assistant what went wrong. Where supported, copy a diagnostic prompt and open your preferred CLI in one step.
-- **[Check changes before syncing](#check-changes-before-syncing):** Find invalid definitions and compare planned changes with the files already on your computer.
-- **[Resolve conflicts and undo changes](#resolve-conflicts-and-undo-changes):** Review local edits and preview what a rollback would restore.
-- **[Keep your tools in sync](#keep-your-tools-in-sync):** Watch your source for edits and update harness-sync without reinstalling it manually.
+### More harnesses
 
-## Changes since v0.1.4 (31 December, 2026)
+- **[Try Factory Droid and Kiro CLI V3](#preview-factory-droid-and-kiro-cli-v3):** Choose either tool to preview, sync or import compatible skills and agents. Neither joins automatic sync.
+- **[Sync agents with Muse Code](#sync-agents-with-muse-code):** Bring your agents along with your skills. The preview flags delegation limits Muse can’t enforce.
+- **[Sync with four more harnesses](#sync-with-four-more-harnesses):** Use your skills in Antigravity, Grok Build, Muse Code and Oh My Pi. All but Muse Code also support agent sync in v0.1.4.
 
-These changes are available in the checkout, not in the published v0.1.4 download.
+### Better experience
+
+- **[Read terminal reports at a glance](#read-terminal-reports-at-a-glance):** See what changed, which warnings matter and what to do next.
+- **[Read the guide in your terminal](#read-terminal-reports-at-a-glance):** `hs skill` formats headings, lists and examples. Pipe the output for raw Markdown.
+- **[Get help with a failed sync](#get-help-with-a-failed-sync):** Copy a diagnostic prompt for your preferred coding assistant.
+
+### Safety and reliability
+
+- **[Keep MCP restrictions in Grok Build](#safer-agent-syncs-to-grok-build):** harness-sync skips agents whose MCP limits Grok can’t enforce.
+- **[Prevent helpers from bypassing MCP limits](#disable-delegation-for-antigravity-agents-without-mcp-access):** Antigravity agents without MCP access can no longer delegate after you sync them again.
+- **[Keep syncing after a restart](#keep-syncing-after-a-restart):** A changed disk number no longer blocks syncing, undoing changes or updating harness-sync.
+
+## v0.1.5 (31 December, 2026)
 
 ### Read Terminal Reports at a Glance
 
