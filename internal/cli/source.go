@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"harness-sync/internal/model"
 	"harness-sync/internal/prompt"
 	"harness-sync/internal/state"
 	"harness-sync/internal/syncer"
@@ -91,6 +92,13 @@ func sourceCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		}
 		if err == nil {
 			preference, err = state.NewPreference(selected)
+			if err == nil && model.OfflineAdapter(selected) {
+				q, _, inspectErr := syncInventory(&preview{}, selected, inventoryOptions{StateRoot: root})
+				err = inspectErr
+				if err == nil {
+					err = q.CheckRoutes()
+				}
+			}
 		}
 		if err == nil {
 			err = syncer.SetSourceIfCurrent(root, preference, previous)

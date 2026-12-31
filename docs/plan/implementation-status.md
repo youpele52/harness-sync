@@ -1,5 +1,9 @@
 # Practical sync status
 
+## Factory Droid and Kiro CLI V3 — offline checkout only
+
+Explicit adapters extend the filesystem matrix from 90 to 132 ordered pairs. The matrix checks copied skill assets, expected agent omissions and repeat status. It does not test native execution. Authenticated agent and permission checks are outstanding for both harnesses. Do not release or enable automatic selection on filesystem evidence alone.
+
 ## Muse Code skills — December 30, 2026
 
 - `muse` is a source and target for skills only. The filesystem fixtures now cover all 90 directed pairs across ten harnesses, including omp. They do not run the applications.

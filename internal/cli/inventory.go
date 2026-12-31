@@ -14,6 +14,7 @@ import (
 	"harness-sync/internal/codex"
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/mdsource"
+	"harness-sync/internal/model"
 	"harness-sync/internal/native"
 	"harness-sync/internal/opencode"
 	"harness-sync/internal/pi"
@@ -95,7 +96,7 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 			if !skip(root, rel, entry, data) {
 				return false
 			}
-			if file, ok := strings.CutPrefix(rel, "agents/"); ok {
+			if file, ok := strings.CutPrefix(rel, model.AgentDir(selected)+"/"); ok {
 				name, _, _ := strings.Cut(file, "/")
 				name = strings.TrimSuffix(name, filepath.Ext(name))
 				occupied = append(occupied, strings.TrimSuffix(name, ".agent"))
@@ -198,7 +199,7 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 		docs, label = inventory.Inventory, "Codex"
 		request.Roots = []string{root, inventory.SkillRoot}
 		request.Skills = inventory.SkillRoot
-	case "grok", "antigravity", "muse", "copilot", "devin-local", "omp":
+	case "grok", "antigravity", "muse", "copilot", "devin-local", "omp", "droid", "kiro":
 		r.Source, r.Scope = selected, "native-source-inventory"
 		root, err := resolveNativeRoot(selected, options.Root)
 		if err != nil {
@@ -243,7 +244,9 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 	} else if len(request.Rendered) == 1 {
 		r.RenderTarget = request.Rendered[0].Target
 		r.RenderedAgents = request.Rendered[0].Agents
-		if render := request.Rendered[0]; options.RenderTarget == "grok" && len(render.Skipped) > 0 {
+		if render := request.Rendered[0]; request.Offline(render.Target) && len(render.Skipped) > 0 {
+			r.SourceWarnings = append(r.SourceWarnings, "Offline agent restrictions could not be verified. Withheld: "+strings.Join(render.Skipped, ", "))
+		} else if options.RenderTarget == "grok" && len(render.Skipped) > 0 {
 			r.SourceWarnings = append(r.SourceWarnings, mdsource.GrokMCPWarning+" Skipped: "+strings.Join(render.Skipped, ", "))
 		}
 		r.Scope += "-and-render"
@@ -262,6 +265,13 @@ func inspectSelected(r *preview, selected string, options inventoryOptions) erro
 	}
 	request.Portability = *r.Portability
 	request.SkillNames = skillNames(request, hints.skills, skillTexts, agentTexts)
+	for _, target := range targets {
+		renderer := inspection.Renderer(target.Name)
+		request.SetOriginHints(target.Name, hints.agents[renderer], hints.skills[renderer])
+	}
+	if err := request.PlanRoutes(); err != nil {
+		return err
+	}
 	if options.SyncInput != nil {
 		*options.SyncInput = request
 		return nil

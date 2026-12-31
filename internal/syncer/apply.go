@@ -12,7 +12,6 @@ import (
 	"harness-sync/internal/bootstrap"
 	"harness-sync/internal/plan"
 	"harness-sync/internal/securefs"
-	"harness-sync/internal/skillcopy"
 	"harness-sync/internal/state"
 )
 
@@ -104,6 +103,9 @@ func run(o Options, r *Report) error {
 		if err = b.verifyLegacyReport(); err != nil {
 			return err
 		}
+		if err = b.verifyCopyEvidence(); err != nil {
+			return err
+		}
 		id := token()
 		backup := filepath.Join(o.Input.State, "backups", id)
 		if err = directory(filepath.Dir(backup), true); err != nil {
@@ -155,7 +157,7 @@ func run(o Options, r *Report) error {
 		}
 		if err = b.execute(root, lock); err != nil {
 			original := err
-			if recoveryErr := compensateApplyFailure(o.Input.State, id, marker, data, root, lock); recoveryErr == nil {
+			if recoveryErr := b.compensateApplyFailure(id, marker, data, root, lock); recoveryErr == nil {
 				r.Status = "rolled_back"
 				r.Exit = 3
 				return fmt.Errorf("apply failed and was rolled back; original error: %w", original)
@@ -167,6 +169,9 @@ func run(o Options, r *Report) error {
 		if err = b.commit(root, lock, id); err != nil {
 			committed, checkErr := manifestCommitted(root, id)
 			if checkErr == nil && committed {
+				if err = b.verifyKiro(); err != nil {
+					return err
+				}
 				if recordErr := recordManifestPostimage(o.Input.State, id); recordErr != nil {
 					return fmt.Errorf("manifest committed but identity evidence failed; recovery_required: %w", recordErr)
 				}
@@ -183,7 +188,7 @@ func run(o Options, r *Report) error {
 			if checkErr != nil {
 				original = errors.Join(original, checkErr)
 			}
-			if recoveryErr := compensateApplyFailure(o.Input.State, id, marker, data, root, lock); recoveryErr == nil {
+			if recoveryErr := b.compensateApplyFailure(id, marker, data, root, lock); recoveryErr == nil {
 				r.Status = "rolled_back"
 				r.Exit = 3
 				return fmt.Errorf("manifest publication failed and was rolled back; original error: %w", original)
@@ -197,6 +202,9 @@ func run(o Options, r *Report) error {
 		}
 		if err = recordReceiptEvent(o.Input.State, id, ReceiptEvent{State: "outcome", Detail: "committed"}); err != nil {
 			return fmt.Errorf("run committed but receipt finalization failed; recovery_required: %w", err)
+		}
+		if err = b.verifyKiro(); err != nil {
+			return err
 		}
 		pending, err := observe(marker, false)
 		if err != nil || pending.Object.ContentSHA256 != digest(data) {
@@ -214,6 +222,9 @@ func run(o Options, r *Report) error {
 }
 
 func (b *batch) verify(want map[string]plan.ObservedOutput) error {
+	if err := b.verifyKiro(); err != nil {
+		return err
+	}
 	if err := b.verifyLegacyEvidence(); err != nil {
 		return err
 	}
@@ -242,7 +253,7 @@ func (b *batch) verify(want map[string]plan.ObservedOutput) error {
 			return fmt.Errorf("destination changed: %s", path)
 		}
 	}
-	snapshot, err := plan.SnapshotSkills(b.Input.Skills, b.Input.Portability.Shared)
+	snapshot, err := plan.SnapshotSkills(b.Input.Skills, b.Input.SnapshotNames())
 	if err != nil {
 		return err
 	}
@@ -250,43 +261,6 @@ func (b *batch) verify(want map[string]plan.ObservedOutput) error {
 		return fmt.Errorf("source skills changed; retry")
 	}
 	return nil
-}
-
-func (b *batch) backup() error {
-	dir := b.report.Backup
-	if b.prior.Exists {
-		data, err := readFile(b.prior.Object.Destination)
-		if err != nil || digest(data) != b.prior.Object.ContentSHA256 {
-			return fmt.Errorf("manifest changed before backup")
-		}
-		if err = writeNew(filepath.Join(dir, "manifest.json"), data); err != nil {
-			return err
-		}
-	}
-	for i, op := range b.report.Operations {
-		out := filepath.Join(dir, fmt.Sprintf("item-%06d", i))
-		before := b.observed[op.Destination].Object
-		switch before.Kind {
-		case "file":
-			data, err := readFile(op.Destination)
-			if err != nil || digest(data) != before.ContentSHA256 {
-				return fmt.Errorf("file changed before backup: %s", op.Destination)
-			}
-			if err = writeNew(out, data); err != nil {
-				return err
-			}
-		case "copy":
-			hash, err := skillcopy.Stage(op.Destination, out)
-			if err != nil || hash != before.ContentSHA256 {
-				return fmt.Errorf("copy backup failed for %s: %v", op.Destination, err)
-			}
-		case "link":
-			if err := writeNew(out, []byte(before.Target)); err != nil {
-				return err
-			}
-		}
-	}
-	return syncDir(dir)
 }
 
 func (b *batch) execute(root *os.Root, lock *state.MutationLock) error {
@@ -322,6 +296,11 @@ func (b *batch) execute(root *os.Root, lock *state.MutationLock) error {
 			}
 			if observeErr != nil || !sameEvidence(observed, result) {
 				return fmt.Errorf("%s: postimage observation differs from operation result", op.Destination)
+			}
+			guard := b.profileGuard(op)
+			guard.set(op.Destination, result)
+			if err := guard.verify(plan.ObservedOutput{}); err != nil {
+				return err
 			}
 			results[i] = result
 			finished[i] = true

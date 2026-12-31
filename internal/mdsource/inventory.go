@@ -1,4 +1,4 @@
-// Package mdsource inventories a restricted subset of Markdown-based sources.
+// Package mdsource inventories Markdown sources and inline Kiro JSON profiles.
 package mdsource
 
 import (
@@ -52,6 +52,7 @@ type Inventory struct {
 type SkipManaged func(root, relative string, entry fs.DirEntry, data []byte) bool
 
 type Options struct {
+	Harness             string
 	Skip                SkipManaged
 	IncludeAgents       bool
 	RequireAgentName    bool
@@ -62,7 +63,7 @@ type Options struct {
 	AgentFolders        bool // also <name>/agent.md
 }
 
-// Inspect reads direct user-scope directory skills and Markdown agents. Its
+// Inspect reads direct user-scope directory skills and agent profiles. Its
 // frontmatter parser is intentionally restricted; unrepresentable artifacts are
 // reported rather than silently imported. It does not authorize promotion.
 func Inspect(rootPath string, options Options) (Inventory, error) {
@@ -83,19 +84,31 @@ func Inspect(rootPath string, options Options) (Inventory, error) {
 	if err != nil || !os.SameFile(info, opened) {
 		return Inventory{}, fmt.Errorf("source root changed while opening")
 	}
+	offline := model.OfflineAdapter(options.Harness)
 	directories := []string{"skills"}
 	if options.IncludeAgents {
-		directories = append(directories, "agents")
+		directories = append(directories, model.AgentDir(options.Harness))
 	}
 	for _, dir := range directories {
 		entries, err := readEntries(root, dir)
 		if err != nil {
 			return Inventory{}, err
 		}
+		if offline && dir != "skills" {
+			result.inspectProfiles(root, rootPath, dir, entries, options)
+			continue
+		}
 		seen := map[string]bool{}
+		var ambiguousSkills map[string]bool
+		if offline {
+			ambiguousSkills = make(map[string]bool)
+		}
 		for _, entry := range entries {
 			if entry.Name() == ".DS_Store" {
 				continue
+			}
+			if offline && !ValidName(entry.Name()) {
+				ambiguousSkills[profileClaim(entry.Name())] = true
 			}
 			if options.Skip != nil && options.Skip(rootPath, path.Join(dir, entry.Name()), entry, nil) {
 				continue
@@ -118,12 +131,20 @@ func Inspect(rootPath string, options Options) (Inventory, error) {
 				continue
 			}
 			if err != nil {
+				if offline {
+					result.Issues = append(result.Issues, Issue{Path: file, Reason: "cannot safely read skill definition"})
+					continue
+				}
 				return Inventory{}, fmt.Errorf("%s: %w", file, err)
 			}
 			if options.Skip != nil && options.Skip(rootPath, file, entry, data) {
 				continue
 			}
 			if markdown.GeneratedMarker(data) {
+				if offline {
+					result.Issues = append(result.Issues, Issue{Path: file, Reason: "generated harness-sync skill cannot be used as an authored source"})
+					continue
+				}
 				return Inventory{}, fmt.Errorf("%s: generated harness-sync definition cannot be used as an authored source", file)
 			}
 			if !strings.HasPrefix(string(data), "---\n") && !strings.HasPrefix(string(data), "---\r\n") {
@@ -136,6 +157,10 @@ func Inspect(rootPath string, options Options) (Inventory, error) {
 			}
 			parsed, err := parse(data)
 			if err != nil {
+				if offline {
+					result.Issues = append(result.Issues, Issue{Path: file, Reason: "unsupported or malformed skill frontmatter"})
+					continue
+				}
 				return Inventory{}, fmt.Errorf("%s: unsupported or malformed frontmatter: %w", file, err)
 			}
 			if dir == "agents" && options.RejectNonlocalAgent {
@@ -148,6 +173,14 @@ func Inspect(rootPath string, options Options) (Inventory, error) {
 				}
 			}
 			name, reason := documentName(parsed.Metadata, fallback, dir == "agents", options.RequireAgentName)
+			if offline {
+				if declared, ok := parsed.Metadata["name"].(string); ok && declared != fallback {
+					ambiguousSkills[profileClaim(declared)] = true
+				}
+				if reason == "" {
+					reason = offlineSkillIssue(options.Harness, parsed.Metadata)
+				}
+			}
 			if reason != "" {
 				item := Issue{Path: file, Reason: reason}
 				if dir == "agents" {
@@ -167,6 +200,9 @@ func Inspect(rootPath string, options Options) (Inventory, error) {
 				result.Agents = append(result.Agents, name)
 				result.AgentDocuments = append(result.AgentDocuments, AgentDocument{Name: name, Path: file, Body: parsed.Body, Content: data, Metadata: parsed.Metadata})
 			}
+		}
+		if len(ambiguousSkills) != 0 {
+			result.excludeSkillAliases(ambiguousSkills)
 		}
 	}
 	sort.Strings(result.Skills)

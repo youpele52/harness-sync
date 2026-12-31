@@ -36,13 +36,21 @@ func oldCursor(t *testing.T, args ...string) (base, cursor string) {
 	return oldFiles(t, retiredCursor, args...)
 }
 
-// markOwner changes the harness named in owned agent files.
+// markOwner simulates the original writer in agent markers and, for copies
+// with no embedded marker, in the original run's two operation records.
 func markOwner(t *testing.T, root, from, to string) {
 	t.Helper()
 	path := syncStatePath(t)
 	m, err := state.ParseManifest([]byte(readFile(t, path)))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if state.Retired(to) && slices.ContainsFunc(m.Entries, func(e state.OwnedEntry) bool {
+		return e.Kind == "copy" && filepath.Dir(e.Destination) == filepath.Join(root, "skills")
+	}) {
+		for _, file := range []string{"receipt.json", "changes.json"} {
+			replaceIn(t, filepath.Join(filepath.Dir(path), "backups", m.Generation, file), `"`+from+`"`, `"`+to+`"`)
+		}
 	}
 	for i, entry := range m.Entries {
 		if entry.Kind == "file" && filepath.Dir(entry.Destination) == filepath.Join(root, "agents") {

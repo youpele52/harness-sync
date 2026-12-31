@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"harness-sync/internal/plan"
+	"harness-sync/internal/skillcopy"
 	"harness-sync/internal/state"
 )
 
@@ -103,14 +104,58 @@ func checkRestored(stateDir string, run RecoveryRun) error {
 	}
 	objects := manifestObjects(manifest)
 	for i, op := range run.Receipt.Ops {
-		if owned, ok := objects[op.Destination]; ok && run.Receipt.Before[i].Exists {
-			now, err := observe(op.Destination, owned.Kind == "copy")
-			if err != nil || !matchesBackup(now, run.Receipt.Before[i].Object) {
-				return fmt.Errorf("cannot verify restored output: %s", op.Destination)
-			}
+		before := run.Receipt.Before[i]
+		now, err := observe(op.Destination, before.Object.Kind == "copy")
+		if err != nil || now.Exists != before.Exists || now.Exists && !matchesBackup(now, before.Object) {
+			return fmt.Errorf("cannot verify restored output: %s", op.Destination)
+		}
+		if owned, ok := objects[op.Destination]; ok && before.Exists && !sameEvidence(now, plan.ObservedOutput{Exists: true, Object: owned}) {
+			return fmt.Errorf("restored ownership changed: %s", op.Destination)
 		}
 	}
 	return nil
+}
+
+func stageBackup(backup, stage string, want state.OwnedEntry) error {
+	switch want.Kind {
+	case "file":
+		data, err := readFile(backup)
+		if err != nil {
+			return err
+		}
+		return writeNew(stage, data)
+	case "copy":
+		_, err := skillcopy.Stage(backup, stage)
+		return err
+	case "link":
+		return os.Symlink(want.Target, stage)
+	default:
+		return fmt.Errorf("unsupported restoration kind %q", want.Kind)
+	}
+}
+
+func matchesBackup(actual plan.ObservedOutput, want state.OwnedEntry) bool {
+	if !actual.Exists || actual.Object.Kind != want.Kind {
+		return false
+	}
+	if want.Kind == "link" {
+		return actual.Object.Target == want.Target
+	}
+	return actual.Object.ContentSHA256 == want.ContentSHA256
+}
+
+func rewriteEntries(entries []state.OwnedEntry, updates map[string]plan.ObservedOutput, removed map[string]bool) []state.OwnedEntry {
+	result := make([]state.OwnedEntry, 0, len(entries))
+	for _, entry := range entries {
+		if removed[entry.Destination] {
+			continue
+		}
+		if current, ok := updates[entry.Destination]; ok {
+			entry = current.Object
+		}
+		result = append(result, entry)
+	}
+	return result
 }
 
 func encodeRecord(backup, name string, value any) error {

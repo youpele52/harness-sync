@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 
+	"harness-sync/internal/model"
 	"harness-sync/internal/pathcheck"
 	"harness-sync/internal/pi"
 )
@@ -121,6 +122,8 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 		{"copilot", root("COPILOT_HOME", filepath.Join(home, ".copilot")), "copilot"},
 		{"devin-local", devinDir, ""},
 		{"omp", ompDir, "omp"},
+		{"droid", filepath.Join(home, ".factory"), "droid"},
+		{"kiro", filepath.Join(home, ".kiro"), "kiro-cli"},
 	}
 	for _, item := range items {
 		d := detection{Name: item.name, Root: item.dir, State: "not_found_in_checked_locations", Evidence: []string{}, CheckedScope: []string{}, Version: "unknown", Capabilities: []featureDetection{
@@ -151,10 +154,29 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 				unknown = true
 			}
 		}
+		if item.name == "kiro" {
+			resolved, err := resolveKiroRoot(home, overrides[item.name])
+			if err != nil {
+				d.RootResolution = "invalid Kiro configuration: " + err.Error()
+				d.Evidence = append(d.Evidence, d.RootResolution)
+				unknown = true
+				d.Root = item.dir
+			} else {
+				d.Root = resolved
+				if overrides[item.name] == "" && os.Getenv("KIRO_HOME") != "" {
+					d.RootResolution = "environment candidate: KIRO_HOME"
+				}
+			}
+		}
 		if _, explicit := overrides[item.name]; !explicit && item.name == "devin-local" && runtime.GOOS == "windows" && os.Getenv("APPDATA") == "" {
 			d.RootResolution = "unknown: APPDATA is unset"
 			d.Evidence = append(d.Evidence, "Windows Devin user root cannot be resolved without APPDATA")
 			unknown = true
+		}
+		if item.name == "kiro" {
+			d.RootWarnings = append(d.RootWarnings, "Kiro CLI V3 only. Global files may also affect IDE sessions; active engine and permissions unverified.")
+		} else if item.name == "droid" {
+			d.RootWarnings = append(d.RootWarnings, "Factory Droid personal files may also affect desktop sessions; native behavior and permissions unverified.")
 		}
 		skillsRoot, agentsRoot, note := candidateRoots(item.name, d.Root, home)
 		for i := range d.Capabilities {
@@ -241,7 +263,7 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 		} else if candidateFound {
 			d.State = "unverified"
 		}
-		d.AutoTarget = d.AutoTarget && d.State == "unverified"
+		d.AutoTarget = d.AutoTarget && d.State == "unverified" && !model.OfflineAdapter(item.name)
 		d.DiscoveryStatus = d.State
 		report.Harnesses = append(report.Harnesses, d)
 	}

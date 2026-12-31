@@ -12,12 +12,7 @@ import (
 )
 
 func supportedRenderTarget(target string) bool {
-	switch target {
-	case "claude", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp":
-		return true
-	default:
-		return false
-	}
+	return target != "opencode" && mdsource.SupportedRenderTarget(target)
 }
 
 type RenderedAgent = model.RenderedAgent
@@ -67,6 +62,18 @@ func InspectFiltered(root string, hasBinary func(string) bool, targets []string,
 		for i := range results {
 			target := results[i].Target
 			hint := hints[target]
+			accepted := names
+			offline := model.OfflineAdapter(target)
+			if offline {
+				accepted = make([]string, 0, len(names))
+				for _, agent := range agents {
+					if slices.Contains(hint.Skipped, agent.name) || !offlineEligible(agent) {
+						results[i].Skipped = append(results[i].Skipped, agent.name)
+						continue
+					}
+					accepted = append(accepted, agent.name)
+				}
+			}
 			if target == "grok" {
 				// MCP access depends on both layers, not on the delegation graph.
 				for _, agent := range agents {
@@ -76,13 +83,19 @@ func InspectFiltered(root string, hasBinary func(string) bool, targets []string,
 				}
 			}
 			hint.Occupied = append(append([]string{}, hint.Occupied...), skipped...)
-			changed := agentname.Table(nil).Assign(target, agentname.Agent, names, hint)
+			pending := results[i].Skipped
+			hint.Occupied = append(hint.Occupied, pending...)
+			changed := agentname.Table(nil).Assign(target, agentname.Agent, accepted, hint)
 			for _, agent := range agents {
-				if slices.Contains(hint.Skipped, agent.name) {
+				if len(pending) > 0 && pending[0] == agent.name {
+					pending = pending[1:]
+					continue
+				}
+				if !offline && slices.Contains(hint.Skipped, agent.name) {
 					results[i].Skipped = append(results[i].Skipped, agent.name)
 					continue
 				}
-				content, policy, err := renderAssigned(agent, names, target, changed, hint.Skipped...)
+				content, policy, err := renderAssigned(agent, accepted, target, changed, hint.Skipped...)
 				if err != nil {
 					return fmt.Errorf("render %s for %s: %w", agent.name, target, err)
 				}
@@ -92,7 +105,7 @@ func InspectFiltered(root string, hasBinary func(string) bool, targets []string,
 				}
 				if len(changed) > 0 {
 					description, _ := agent.metadata["description"].(string)
-					body, err := rewriteReferences(agent.body, names, changed)
+					body, err := rewriteReferences(agent.body, accepted, changed)
 					if err != nil {
 						return err
 					}
@@ -113,6 +126,30 @@ func InspectFiltered(root string, hasBinary func(string) bool, targets []string,
 	return inventory, portability, results, nil
 }
 
+// Do not reduce the two layers to advisory tool flags. An unknown or explicit
+// policy at either level needs native enforcement evidence, even when the
+// agent's own permissions appear more permissive.
+func offlineEligible(agent document) bool {
+	// A prompt override still inherits the built-in agent's restrictions or
+	// hidden role, even if it explicitly changes the invocation mode.
+	if agentname.Table(nil).Reason("opencode", agentname.Agent, agent.name) != "" {
+		return false
+	}
+	// Both destinations expose agents to delegation. New OpenCode agents
+	// default to primary in V2, which also reads V1-shaped definitions.
+	if mode := agent.metadata["mode"]; mode != "subagent" && mode != "all" {
+		return false
+	}
+	for field := range agent.base.fields {
+		switch field {
+		case "$schema", "agent", "agents", "mode", "model", "small_model", "provider", "default_agent", "theme", "username":
+		default:
+			return false
+		}
+	}
+	return mdsource.PlainAgent("opencode", agent.body, agent.metadata)
+}
+
 func renderWarnings(agent document, target string, policy mdsource.Policy) []string {
 	warnings := append([]string{"native recognition and effective permissions are not verified"}, policy.AgentWarnings(agent.name)...)
 	if strings.Contains(agent.source, "%23agents.") {
@@ -122,6 +159,10 @@ func renderWarnings(agent document, target string, policy mdsource.Policy) []str
 		if _, exists := agent.metadata["name"]; exists {
 			warnings = append(warnings, "V1 inline name is ignored in favor of the config key")
 		}
+	}
+	if target == "droid" {
+		description, _ := agent.metadata["description"].(string)
+		warnings = append(warnings, mdsource.DroidAgentWarnings(agent.name, description)...)
 	}
 	if target == "pi" {
 		warnings = append(warnings, "Pi extension loading and delegation are not verified")

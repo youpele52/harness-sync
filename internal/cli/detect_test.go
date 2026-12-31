@@ -35,7 +35,7 @@ func TestDetectCandidatesArePassive(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.FormatVersion != 1 || report.Scope != "passive-candidates" || len(report.Harnesses) != 10 {
+	if report.FormatVersion != 1 || report.Scope != "passive-candidates" || len(report.Harnesses) != len(displayNames) {
 		t.Fatalf("unexpected report: %+v", report)
 	}
 	for _, item := range report.Harnesses {

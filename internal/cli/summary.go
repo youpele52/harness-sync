@@ -172,7 +172,7 @@ func (o *output) notes(warnings []string, verbose bool, more ...string) {
 					translations++
 					continue
 				}
-				if id != "muse" {
+				if id != "muse" && !strings.Contains(agent, " withheld") {
 					w = id + ": " + detail
 				}
 			}

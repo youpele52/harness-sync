@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 
 	"harness-sync/internal/plan"
@@ -27,6 +28,7 @@ type priorChange struct {
 	op            plan.Intent
 	before, after plan.ObservedOutput
 	backup        string
+	legacy        bool
 }
 
 func validGeneration(id string) bool {
@@ -74,6 +76,8 @@ func PlanRollbackRange(dir, to string) (RollbackRange, error) {
 	}
 	expected := result.head.Object.ContentSHA256
 	changes := map[string]priorChange{}
+	var targets []string
+	var scopes []receiptScope
 	seen := map[string]bool{}
 	for {
 		id := m.Generation
@@ -106,7 +110,18 @@ func PlanRollbackRange(dir, to string) (RollbackRange, error) {
 		if run.Outcome != "committed" || (receipt.Type != "sync" && receipt.Type != "import") || len(receipt.Before) != len(receipt.Ops) {
 			return result, fmt.Errorf("cannot cross incomplete or non-sync run %s", id)
 		}
+		if err = checkReceiptScope(receipt); err != nil {
+			return result, err
+		}
+		if err = checkGeneration(receipt, *m, false); err != nil {
+			return result, err
+		}
 		if id == to {
+			for _, op := range receipt.Ops {
+				if newer, ok := changes[op.Destination]; ok && newer.op.Target != op.Target {
+					return result, fmt.Errorf("ambiguous target across generations for %s; manual review required", op.Destination)
+				}
+			}
 			break
 		}
 		result.RunIDs = append(result.RunIDs, id)
@@ -117,6 +132,24 @@ func PlanRollbackRange(dir, to string) (RollbackRange, error) {
 		parent, err := state.ParseManifest(prior)
 		if err != nil || parent.Generation != receipt.Parent {
 			return result, fmt.Errorf("invalid parent generation for %s", id)
+		}
+		if err = checkGeneration(receipt, parent, true); err != nil {
+			return result, err
+		}
+		for _, target := range receipt.Targets {
+			if !slices.Contains(targets, target) {
+				targets = append(targets, target)
+			}
+		}
+		// Older receipts just passed the legacy retirement-root check.
+		// Preserve those verified roots in the inverse, too.
+		if receipt.Version < cleanupReceiptVersion {
+			receipt.Scopes = append(receipt.Scopes, receipt.cleanupScopes()...)
+		}
+		for _, scope := range receipt.Scopes {
+			if !slices.Contains(scopes, scope) {
+				scopes = append(scopes, scope)
+			}
 		}
 		beforeObjects, afterObjects := manifestObjects(parent), manifestObjects(*m)
 		events := map[string]plan.ObservedOutput{}
@@ -152,7 +185,14 @@ func PlanRollbackRange(dir, to string) (RollbackRange, error) {
 				if err != nil || !sameEvidence(after, current) {
 					return result, fmt.Errorf("changed since sync: %s", path)
 				}
-				change = priorChange{op: op, after: after}
+				if current.Exists && current.Object.Kind == "file" {
+					if err := checkProfileTarget(path, op, current.Object.ContentSHA256); err != nil {
+						return result, err
+					}
+				}
+				change = priorChange{op: op, after: after, legacy: receipt.Version == 1}
+			} else if change.op.Target != op.Target || change.op.Kind != op.Kind {
+				return result, fmt.Errorf("ambiguous target across generations for %s; manual review required", path)
 			} else if !sameEvidence(change.before, after) {
 				return result, fmt.Errorf("discontinuous path: %s", path)
 			}
@@ -170,6 +210,10 @@ func PlanRollbackRange(dir, to string) (RollbackRange, error) {
 	r.Receipt.Ops = nil
 	r.Receipt.Before = nil
 	r.Receipt.ID = result.RunIDs[0]
+	r.Receipt.Targets, r.Receipt.Scopes = targets, scopes
+	if len(scopes) != 0 {
+		r.Receipt.Version = receiptVersion
+	}
 	r.preimages = map[int]string{}
 	for path := range changes {
 		result.Destinations = append(result.Destinations, path)
@@ -177,12 +221,24 @@ func PlanRollbackRange(dir, to string) (RollbackRange, error) {
 	sort.Strings(result.Destinations)
 	for i, path := range result.Destinations {
 		c := changes[path]
+		if state.Retired(c.op.Target) && !slices.Contains(targets, c.op.Target) {
+			r.Receipt.Version = cleanupReceiptVersion
+		}
+		// A mixed range must carry forward the same scope that bound
+		// this v1 operation during validation.
+		if c.legacy && r.Receipt.Version >= receiptVersion && slices.Contains(targets, c.op.Target) {
+			scope := legacyScope(c.op)
+			if !slices.Contains(r.Receipt.Scopes, scope) {
+				r.Receipt.Scopes = append(r.Receipt.Scopes, scope)
+			}
+		}
 		r.Receipt.Ops = append(r.Receipt.Ops, c.op)
 		r.Receipt.Before = append(r.Receipt.Before, c.before)
 		r.preimages[i] = c.backup
 		r.Events = append(r.Events, ReceiptEvent{State: "observed", OperationID: fmt.Sprintf("%06d", i), Path: path, Observed: &c.after})
 	}
-	return result, nil
+	r.guards, err = guardInverse(r.Receipt.Ops)
+	return result, err
 }
 
 func ApplyRollbackRange(dir string, reviewed RollbackRange) error {

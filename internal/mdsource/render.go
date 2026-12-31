@@ -52,11 +52,20 @@ func RenderNamedTarget(inventory Inventory, o RenderOptions) (model.RenderedTarg
 	if o.Label == "" || !SupportedRenderTarget(o.Target) {
 		return result, fmt.Errorf("unsupported source or target rendering")
 	}
+	if o.SourceID == "" && model.OfflineAdapter(o.Label) {
+		o.SourceID = o.Label
+	}
+	offline := model.OfflineAdapter(o.SourceID) || model.OfflineAdapter(o.Target)
+	o.Hints.Occupied = append(skippedAgents(inventory.Issues, o.SourceID), o.Hints.Occupied...)
 	names := make([]string, 0, len(inventory.AgentDocuments))
 	for _, agent := range inventory.AgentDocuments {
+		if offline && (slices.Contains(o.Hints.Skipped, agent.Name) || !offlineEligible(o, agent)) {
+			result.Skipped = append(result.Skipped, agent.Name)
+			continue
+		}
 		names = append(names, agent.Name)
 	}
-	o.Hints.Occupied = append(skippedAgents(inventory.Issues), o.Hints.Occupied...)
+	o.Hints.Occupied = append(o.Hints.Occupied, result.Skipped...)
 	changed := agentname.Table(nil).Assign(o.Target, agentname.Agent, names, o.Hints)
 	spawns := func(wanted []string) (assigned, unknown []string) {
 		known := map[string]string{}
@@ -86,7 +95,7 @@ func RenderNamedTarget(inventory Inventory, o RenderOptions) (model.RenderedTarg
 	}
 	// Resolve exclusions before delegation, including a helper listed after its caller.
 	var policies []Policy
-	if o.Target == "grok" {
+	if o.Target == "grok" && !offline {
 		policies = make([]Policy, len(names))
 		for i, agent := range inventory.AgentDocuments {
 			policies[i] = sourcePolicy(&grokTarget, o.SourceID, agent.Metadata, spawns)
@@ -95,8 +104,15 @@ func RenderNamedTarget(inventory Inventory, o RenderOptions) (model.RenderedTarg
 			}
 		}
 	}
+	// Offline skips follow document order; avoid scanning the whole list
+	// for every document when a destination cannot take any of them.
+	pending := result.Skipped
 	for i, agent := range inventory.AgentDocuments {
-		if slices.Contains(o.Hints.Skipped, agent.Name) {
+		if len(pending) > 0 && pending[0] == agent.Name {
+			pending = pending[1:]
+			continue
+		}
+		if !offline && slices.Contains(o.Hints.Skipped, agent.Name) {
 			result.Skipped = append(result.Skipped, agent.Name)
 			continue
 		}
@@ -123,6 +139,9 @@ func RenderNamedTarget(inventory Inventory, o RenderOptions) (model.RenderedTarg
 				break
 			}
 			rendered.Content, rendered.Warnings = renderTargetAgent(agent, rendered.Name, description, o.Label, o.Target)
+		}
+		if o.Target == "droid" {
+			rendered.Warnings = append(rendered.Warnings, DroidAgentWarnings(agent.Name, description)...)
 		}
 		if warning := agentname.MentionWarning(agent.Name, changed, description, agent.Body); warning != "" {
 			rendered.Warnings = append(rendered.Warnings, warning)
@@ -183,11 +202,11 @@ func MuseSourceName(data []byte) string {
 }
 
 // skippedAgents keeps names stable while a definition is temporarily invalid.
-func skippedAgents(issues []Issue) []string {
+func skippedAgents(issues []Issue, source string) []string {
 	var names []string
 	for _, issue := range issues {
 		names = append(names, issue.Names...)
-		file, ok := strings.CutPrefix(issue.Path, "agents/")
+		file, ok := strings.CutPrefix(issue.Path, model.AgentDir(source)+"/")
 		if !ok {
 			continue
 		}

@@ -76,6 +76,7 @@ type batch struct {
 	payload        map[string][]byte
 	sources        map[string]string // destination -> source name
 	copies         map[string]skillcopy.Source
+	copyEvidence   map[string]string // receipt and backup hashes used to bind copied skills
 	legacy         map[string]string
 	legacyStatus   map[string]string
 	legacyEvidence map[string]plan.ObservedOutput
@@ -86,6 +87,7 @@ type batch struct {
 	left           []leftFile      // old files in this run's own destinations
 	skills         *plan.SkillSnapshot
 	dirty          bool
+	kiro           *kiroGuard
 }
 
 func prepare(o Options, r *Report) (*batch, error) {
@@ -97,6 +99,9 @@ func prepare(o Options, r *Report) (*batch, error) {
 	if !o.DryRun && !q.Status {
 		prior := o.Revalidate
 		o.Revalidate = func() error {
+			if err := q.CheckSettings(); err != nil {
+				return err
+			}
 			current, err := BundlePaths(q.State)
 			if err != nil || !maps.Equal(current, registrations) {
 				return fmt.Errorf("operating skill registrations changed")
@@ -164,7 +169,13 @@ func prepare(o Options, r *Report) (*batch, error) {
 	for _, ex := range q.Portability.Excluded {
 		r.Warnings = append(r.Warnings, "excluded "+ex.Name+": "+ex.Reason)
 	}
-	snap, err := plan.SnapshotSkills(q.Skills, q.Portability.Shared)
+	for _, target := range q.Targets {
+		r.Warnings = append(r.Warnings, q.RouteWarnings(target.Name)...)
+	}
+	if err := q.CheckRoutes(); err != nil {
+		return nil, err
+	}
+	snap, err := plan.SnapshotSkills(q.Skills, q.SnapshotNames())
 	if err != nil {
 		return nil, err
 	}
@@ -183,6 +194,7 @@ func prepare(o Options, r *Report) (*batch, error) {
 	if err := b.retired(); err != nil {
 		return nil, err
 	}
+	b.checkCopyTargets()
 	b.warnLeft()
 	if err := b.warnShared(); err != nil {
 		return nil, err

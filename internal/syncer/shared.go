@@ -37,6 +37,8 @@ func (r sharedReader) files(agent string) []string {
 
 // hs never reads the contents of these folders.
 var sharedReaders = []sharedReader{
+	{"droid", "Factory Droid", false, "", []sharedFolder{{dir: ".agent"}, {dir: ".agents"}}},
+	{"kiro", "Kiro CLI", false, "", []sharedFolder{{dir: ".agents"}}},
 	{"antigravity", "Antigravity", true, "", []sharedFolder{
 		{dir: ".agents"}, {dir: ".gemini", agents: "gemini", wins: true}, {dir: filepath.Join(".gemini", "antigravity-cli"), agents: "antigravity", wins: true},
 	}},
@@ -50,7 +52,7 @@ var sharedReaders = []sharedReader{
 // warnShared runs after every target is planned, so it also sees the files
 // that this run is about to create or remove.
 func (b *batch) warnShared() error {
-	if b.ImportInto != "" && b.ImportInto != "grok" {
+	if b.ImportInto != "" && b.ImportInto != "grok" && !b.Input.Offline(b.ImportInto) {
 		return nil
 	}
 	home, err := os.UserHomeDir()
@@ -83,7 +85,20 @@ func (b *batch) warnShared() error {
 			if key(dir) == key(target.Root) {
 				continue
 			}
-			if b.ImportInto == "" {
+			if b.Input.Offline(target.Name) {
+				warnSkill := func(name string) {
+					if path := filepath.Join(dir, "skills", name); exists(path) {
+						b.report.Warnings = append(b.report.Warnings, reader.name+" may independently discover "+path)
+					}
+				}
+				for _, name := range b.Input.Portability.Shared {
+					warnSkill(name)
+				}
+				for _, excluded := range b.Input.Portability.Excluded {
+					warnSkill(excluded.Name)
+				}
+			}
+			if b.ImportInto == "" || b.Input.Offline(target.Name) {
 				b.warnSharedFolder(reader, folder, dir, exists)
 			}
 			if folder.agents != "" {

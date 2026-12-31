@@ -150,7 +150,17 @@ func TestSyncPruneRetiredGeminiChecksBothHomes(t *testing.T) {
 	})
 	t.Run("one in use", func(t *testing.T) {
 		_, home, other := setup(t)
-		if got := runSync(t, 0, "--prune", "--target-root-for", "grok="+home); got.Exit != 0 || len(cursorFiles(t, home)) != 4 || len(cursorFiles(t, other)) != 0 {
+		// Grok cannot claim an existing Gemini profile. A conflicting request
+		// must also leave the other home intact.
+		if got := runSync(t, 3, "--prune", "--target-root-for", "grok="+home); got.Status != "conflict" || len(cursorFiles(t, home)) != 4 || len(cursorFiles(t, other)) != 4 {
+			t.Fatalf("%+v", got)
+		}
+		// Non-conflicting targets nested inside both folders still protect
+		// the four old files without blocking cleanup in the other home.
+		before := tree(t, home)
+		got := runSync(t, 0, "--prune", "--target-root-for", "grok="+filepath.Join(home, "agents", "nested"), "--target-root-for", "omp="+filepath.Join(home, "skills", "nested"))
+		after := tree(t, home, filepath.Join(home, "agents", "nested"), filepath.Join(home, "skills", "nested"))
+		if !reflect.DeepEqual(before, after) || len(cursorFiles(t, other)) != 0 {
 			t.Fatalf("%+v", got)
 		}
 	})

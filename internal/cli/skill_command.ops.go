@@ -149,6 +149,12 @@ func runSkillOperation(command string, args []string, out, stderr io.Writer, ui 
 				item.Status = "remove"
 			}
 		}
+		if err := checkDroidBundle(item.Status, target, prior); err != nil {
+			if command == "install" {
+				return fail(err)
+			}
+			item.Status, item.Reason = "withheld", err.Error()+"; existing copy preserved"
+		}
 		result.Items = append(result.Items, item)
 	}
 	if opts.dry {
@@ -229,6 +235,9 @@ func revalidateSkillPreview(command string, targets []skillTarget, registrations
 				return fmt.Errorf("skill changed after preview: %w", err)
 			}
 		}
+		if err := checkDroidBundle(item.Status, target, record); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -262,22 +271,26 @@ func skillTargets(opts *skillOptions) ([]skillTarget, error) {
 	if err != nil {
 		return nil, err
 	}
-	report := discover(nil, desktopDirs)
+	var overrides rootOverrides
+	if opts.root != "" {
+		overrides = rootOverrides{opts.target: filepath.Clean(opts.root)}
+	}
+	report := discover(overrides, desktopDirs)
 	var targets []skillTarget
 	for _, item := range report.Harnesses {
 		if len(item.Capabilities) == 0 || item.Capabilities[0].CandidateRoot == "" {
 			continue
 		}
 		if item.State == "unknown" {
+			if item.Name == opts.target && strings.HasPrefix(item.RootResolution, "invalid") {
+				return nil, fmt.Errorf("%s: %s", item.Name, item.RootResolution)
+			}
 			continue
 		}
 		if opts.target != "" && item.Name != opts.target {
 			continue
 		}
-		if opts.all && !item.AutoTarget {
-			continue
-		}
-		if opts.target == "" && !opts.all && !item.AutoTarget {
+		if opts.target == "" && !item.AutoTarget {
 			continue
 		}
 		root := item.Capabilities[0].CandidateRoot

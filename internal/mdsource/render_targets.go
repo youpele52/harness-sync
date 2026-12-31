@@ -40,7 +40,7 @@ func renderTargetAgent(agent AgentDocument, name, description, source, target st
 
 func SupportedRenderTarget(target string) bool {
 	switch target {
-	case "opencode", "claude", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp":
+	case "opencode", "claude", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp", "droid", "kiro":
 		return true
 	default:
 		return false

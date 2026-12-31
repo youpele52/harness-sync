@@ -4,6 +4,13 @@
 
 ## Native recognition checks for the development checkout
 
+| Explicit offline adapter | Definitions | Evidence and release gate |
+| --- | --- | --- |
+| Factory Droid | Personal Markdown droids and copied skills. Disable lists and reserved helpers veto transfer. | 1.42.0 on Linux ARM64 exposed lead descriptions; daemon authentication blocked execution. |
+| Kiro CLI V3 | Personal Markdown output, inline JSON and Markdown input, copied skills. Competing profiles block mutation. | 3.14 on Linux ARM64 required authentication before validation. V3 recognition and permissions remain unverified. |
+
+Neither launcher is an automatic target. Respect native defaults and local overrides. No automatic registration, launch or setting changes.
+
 Run `just doctor --deep` for non-launching verification guidance. File sync and actual recognition are independent. In a disposable account, use a unique test skill and agent with no external commands, inspect the real skill and agent pickers described below, refresh the definition and check that only the new version is listed. Repeat after restarting the application. Record application version, OS, profile, artifact type, listing method and result. Keep execution and permissions in separate columns; a list entry is not execution evidence. Do not incur model costs or use credentials without separate permission.
 
 On an isolated trusted runner, `HS_TEST_CLAUDE_SHA256` set to the independently verified launcher digest opts into `just test-native ./internal/cli -run '^TestDoctorClaudeNativeRecognition$'`. This syncs into a temporary profile and checks for the fixture in `claude agents`. `HS_TEST_OMP_SHA256` does the same for `just test-native ./internal/cli -run '^TestDoctorOmpNativeRecognition$'`, which lists the fixtures with `omp skill list --json` and `omp render-system --tool task` in a temporary home. No other native probe is implied. A skipped probe is not a pass. No tested native application claim is made by this change.

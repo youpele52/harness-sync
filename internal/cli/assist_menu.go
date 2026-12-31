@@ -11,7 +11,7 @@ import (
 	"harness-sync/internal/prompt"
 )
 
-var assistantNames = []string{"opencode", "claude-code", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp"}
+var assistantNames = []string{"opencode", "claude-code", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp", "droid", "kiro"}
 
 func chooseAssistant(ui prompt.UI, initial string) (string, error) {
 	choices := make([]prompt.Choice, 0, len(assistantNames))

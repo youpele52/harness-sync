@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"harness-sync/internal/model"
 	"harness-sync/internal/pathcheck"
 	"harness-sync/internal/plan"
 )
@@ -21,7 +22,7 @@ type layout struct {
 
 func targetLayout(spec Target) (layout, error) {
 	root := filepath.Clean(spec.Root)
-	l := layout{roots: []string{root}, skills: filepath.Join(root, "skills"), agents: filepath.Join(root, "agents"), suffix: ".md"}
+	l := layout{roots: []string{root}, skills: filepath.Join(root, "skills"), agents: filepath.Join(root, model.AgentDir(spec.Name)), suffix: ".md"}
 	l.warnings = []string{spec.Name + " native recognition and compatibility roots are not verified"}
 	switch spec.Name {
 	case "codex":

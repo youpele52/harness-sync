@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"harness-sync/internal/model"
 )
 
 // Capability describes a discovered local handoff surface. Discovery never acts.
@@ -39,6 +41,10 @@ func inspect(harness string, terminal func(string) (string, error)) Capability {
 	c.Clipboard = clipboardLabel()
 	c.CanCopy = c.Clipboard != ""
 	if name == "" {
+		return c
+	}
+	if model.OfflineAdapter(name) {
+		c.Reason = "launcher identity and session behavior unverified; display or copy only"
 		return c
 	}
 	c.Reason = "native draft is unverified; launch an empty local session or display/copy the prompt"
@@ -175,6 +181,10 @@ func canonicalHarness(harness string) string {
 		return "devin-local"
 	case "omp", "oh-my-pi":
 		return "omp"
+	case "droid":
+		return "droid"
+	case "kiro":
+		return "kiro"
 	default:
 		return ""
 	}

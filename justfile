@@ -62,7 +62,7 @@ detect *args:
 source *args:
     @if [ "$#" -eq 0 ]; then set -- --help; fi; just sync source "$@"
 
-# Preview changes without writing files.
+# Preview changes without writing files. Offline adapters: just dry-run --target droid or --target kiro (V3).
 dry-run *args:
     @for arg in "$@"; do case "$arg" in --dry-run=*|-dry-run=*) echo 'Cannot override dry-run mode.' >&2; exit 2 ;; esac; done
     @just sync --dry-run "$@"

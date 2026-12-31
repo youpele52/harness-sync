@@ -86,7 +86,15 @@ func (f syncFlags) importItems(dir string, pref state.Preference, r syncer.Repor
 	if err != nil {
 		return r, err
 	}
-	if !prepare && len(input.Portability.Shared) == 0 {
+	skills := len(input.Eligible(pref.Source))
+	if err := input.CheckRoutes(); err != nil {
+		r.Warnings = append(r.Warnings, input.RouteWarnings(pref.Source)...)
+		for _, issue := range input.Issues {
+			r.Warnings = append(r.Warnings, issue.Path+": "+issue.Reason)
+		}
+		return r, err
+	}
+	if !prepare && skills == 0 {
 		return r, fmt.Errorf("configure pi-subagents before importing agents into Pi")
 	}
 	agents := len(input.Agents)
@@ -94,7 +102,7 @@ func (f syncFlags) importItems(dir string, pref state.Preference, r syncer.Repor
 		agents = len(render.Agents)
 	}
 	opts := syncer.Options{Input: input, DryRun: f.dry, Workers: f.workers, Copy: true, ImportInto: pref.Source, ImportRoots: roots}
-	if agents+len(input.Portability.Shared) == 0 {
+	if agents+skills == 0 {
 		if pref.Source == "grok" && len(input.Agents) > 0 {
 			// Even a refused import may leave an older agent visible to Grok.
 			opts.DryRun = true
@@ -146,7 +154,7 @@ func (f syncFlags) importItems(dir string, pref state.Preference, r syncer.Repor
 			if len(report.Operations) == 0 {
 				return nil
 			}
-			err := f.confirm(report, false, len(input.Portability.Shared), agents)
+			err := f.confirm(report, false, skills, agents)
 			if errors.Is(err, prompt.ErrCanceled) {
 				return syncer.ErrCanceled
 			}

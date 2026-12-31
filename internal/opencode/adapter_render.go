@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"harness-sync/internal/mdsource"
+	"harness-sync/internal/model"
 )
 
 var toolOrder = []string{"read", "grep", "find", "ls", "bash", "edit", "write", "webfetch", "websearch"}
@@ -62,6 +63,9 @@ func jsonQuote(value string) string {
 // candidates. Callers must surface source-field losses and never treat a
 // generated marker as proof of ownership or harness recognition.
 func renderAdapter(doc document, names []string, target string) (string, error) {
+	if model.OfflineAdapter(target) && !offlineEligible(doc) {
+		return "", fmt.Errorf("cannot verify %s policy for %s", target, doc.name)
+	}
 	content, _, err := renderAssigned(doc, names, target, nil)
 	return content, err
 }
@@ -79,15 +83,19 @@ func renderAssigned(doc document, names []string, target string, changed map[str
 	if !ok || strings.TrimSpace(description) == "" || !validName.MatchString(doc.name) {
 		return fail(fmt.Errorf("invalid agent identity or description"))
 	}
-	targets, err := relationships(doc, names)
-	if err != nil {
-		return fail(err)
+	var targets []string
+	if !model.OfflineAdapter(target) {
+		var err error
+		targets, err = relationships(doc, names)
+		if err != nil {
+			return fail(err)
+		}
+		targets = slices.DeleteFunc(targets, func(name string) bool { return slices.Contains(skipped, name) })
+		for i, target := range targets {
+			targets[i] = assignedName(changed, target)
+		}
+		sort.Strings(targets)
 	}
-	targets = slices.DeleteFunc(targets, func(name string) bool { return slices.Contains(skipped, name) })
-	for i, target := range targets {
-		targets[i] = assignedName(changed, target)
-	}
-	sort.Strings(targets)
 	body, err := rewriteReferences(doc.body, names, changed)
 	if err != nil {
 		return fail(err)
@@ -125,6 +133,10 @@ func renderAssigned(doc document, names []string, target string, changed map[str
 	}
 	if access != nil {
 		front := access.Render(name, description, &policy)
+		return front + "\n" + mdsource.AgentMarker(target, source, doc.name) + "\n\n" + body, policy, nil
+	}
+	if model.OfflineAdapter(target) {
+		front := "---\nname: " + jsonQuote(name) + "\ndescription: " + jsonQuote(description) + "\n---\n"
 		return front + "\n" + mdsource.AgentMarker(target, source, doc.name) + "\n\n" + body, policy, nil
 	}
 	flags, err := toolFlags(doc.metadata)

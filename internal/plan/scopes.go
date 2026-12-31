@@ -99,7 +99,7 @@ func outputScope(destination, kind string, scopes []TargetOutputScope) *TargetOu
 		name := filepath.Base(destination)
 		switch scope.Artifact {
 		case "skill":
-			if kind == "link" && portableName.MatchString(name) {
+			if (kind == "link" || kind == "copy") && portableName.MatchString(name) {
 				return scope
 			}
 		case "agent":

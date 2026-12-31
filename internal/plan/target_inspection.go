@@ -349,7 +349,7 @@ func inspectExistingTargetsWithManifest(statePath string, targetRoots []*os.Root
 			}
 			continue
 		}
-		observation, err := ObserveDestination(targetRoot, filepath.ToSlash(relative), copyExpected)
+		observation, err := observeScopedOutput(targetRoot, filepath.ToSlash(relative), copyExpected, scopes)
 		if err != nil {
 			return TargetInspection{}, fmt.Errorf("cannot inspect %s: %w", destination, err)
 		}

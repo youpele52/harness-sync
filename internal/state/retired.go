@@ -43,7 +43,7 @@ func Known(name string) bool { return Active(name) || Retired(name) }
 // Active accepts only names that may be chosen, detected or saved today.
 func Active(name string) bool {
 	switch name {
-	case "opencode", "claude-code", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp":
+	case "opencode", "claude-code", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp", "droid", "kiro":
 		return true
 	}
 	return false

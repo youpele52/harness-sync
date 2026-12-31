@@ -21,7 +21,7 @@ import (
 // unavailable or the target needs another name.
 func (b *batch) skillOutputs(t inspection.Target, dir string) ([]plan.DesiredOutput, error) {
 	var names []string
-	for _, name := range b.Input.Portability.Shared {
+	for _, name := range b.Input.Eligible(t.Name) {
 		if !b.fromOrigin(t, name, "copy") {
 			names = append(names, name)
 		}
@@ -33,16 +33,19 @@ func (b *batch) skillOutputs(t inspection.Target, dir string) ([]plan.DesiredOut
 	naming := b.Input.SkillNames[inspection.Renderer(t.Name)]
 	for i, d := range links {
 		source, name := skillcopy.Source{Path: d.Value}, filepath.Base(d.Value)
-		if next := naming.Names[name]; next != "" && !b.keepsOldSkill(t, d, next) {
+		if next := naming.Names[name]; next != "" && (b.Input.Offline(t.Name) || !b.keepsOldSkill(t, d, next)) {
 			source.Name, d.Destination = next, filepath.Join(dir, next)
 			b.report.SkillRenames = append(b.report.SkillRenames, b.rename(t, agentname.Skill, name, next, d.Destination))
 		}
 		b.sources[d.Destination] = name
 		existing := b.owned[d.Destination]
-		if source.Name != "" || existing.Kind == "copy" || ((runtime.GOOS == "windows" || b.Copy) && existing.Kind != "link") {
-			hash, err := source.Digest()
-			if err != nil {
-				return nil, err
+		if b.Input.Offline(t.Name) || source.Name != "" || existing.Kind == "copy" || ((runtime.GOOS == "windows" || b.Copy) && existing.Kind != "link") {
+			hash := b.Input.CopyDigest(t.Name, name)
+			if hash == "" {
+				hash, err = source.Digest()
+				if err != nil {
+					return nil, err
+				}
 			}
 			b.copies[d.Destination] = source
 			d.Kind, d.Value = "copy", hash
@@ -168,6 +171,9 @@ func (b *batch) olderImports(target, dir, suffix, name string) []string {
 func (b *batch) warnSkipped(t inspection.Target, dir, suffix string, skipped []string) (map[string]bool, error) {
 	renderer, old := inspection.Renderer(t.Name), map[string]bool{}
 	for _, name := range skipped {
+		if slices.Contains(b.Input.Routes[t.Name].PreservedAgents(), name) {
+			continue
+		}
 		former, _ := b.skippedNames(name, t)
 		var paths []string
 		for path, entry := range b.owned {
@@ -214,7 +220,11 @@ func (b *batch) warnSkipped(t inspection.Target, dir, suffix string, skipped []s
 		}
 		if len(paths) > 0 {
 			sort.Strings(paths)
-			b.left = append(b.left, leftFile{warning + "; an older copy stays at " + strings.Join(paths, ", "), ""})
+			if b.Input.Offline(t.Name) {
+				b.report.Warnings = append(b.report.Warnings, warning+"; an older copy stays at "+strings.Join(paths, ", "))
+			} else {
+				b.left = append(b.left, leftFile{warning + "; an older copy stays at " + strings.Join(paths, ", "), ""})
+			}
 			continue
 		}
 		b.report.Warnings = append(b.report.Warnings, warning)

@@ -12,6 +12,11 @@ import (
 // ReadSettings reads only a real user settings file without creating anything.
 // It does not validate ownership and must not authorize a subsequent write.
 func ReadSettings(configRoot string) ([]byte, bool, error) {
+	return ReadUserSettings(configRoot, "settings.json")
+}
+
+// ReadUserSettings reads a single named settings layer without interpreting it.
+func ReadUserSettings(configRoot, file string) ([]byte, bool, error) {
 	info, err := os.Lstat(configRoot)
 	if os.IsNotExist(err) {
 		if err := pathcheck.MissingAncestor(configRoot); err != nil {
@@ -31,7 +36,7 @@ func ReadSettings(configRoot string) ([]byte, bool, error) {
 	if err != nil || !os.SameFile(info, opened) {
 		return nil, false, fmt.Errorf("user config root changed")
 	}
-	parent, err := securefs.OpenParentNoFollow(root, "settings.json")
+	parent, err := securefs.OpenParentNoFollow(root, file)
 	if err != nil {
 		return nil, false, fmt.Errorf("settings parent could not be inspected: %w", err)
 	}

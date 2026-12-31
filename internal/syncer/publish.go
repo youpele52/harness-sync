@@ -13,8 +13,28 @@ func (b *batch) perform(op plan.Intent) (result plan.ObservedOutput, fail error)
 	path := op.Destination
 	dir := filepath.Dir(path)
 	before := b.observed[path]
+	guard := b.profileGuard(op)
+	if err := guard.verify(empty); err != nil {
+		return empty, err
+	}
 	if err := directory(dir, op.Action != "remove"); err != nil {
 		return empty, err
+	}
+	if err := guard.createdDir(); err != nil {
+		return empty, err
+	}
+	check := func(stage plan.ObservedOutput) error {
+		if err := b.Input.CheckSettings(); err != nil {
+			return err
+		}
+		return guard.verify(stage)
+	}
+	restore := func(held string, stage plan.ObservedOutput) error {
+		guard.set(path, empty)
+		if err := guard.verify(stage); err != nil {
+			return err
+		}
+		return exclusive(held, path)
 	}
 	verify := func() error {
 		now, err := observe(path, op.Kind == "copy")
@@ -42,6 +62,9 @@ func (b *batch) perform(op plan.Intent) (result plan.ObservedOutput, fail error)
 		if err := recordDisplacing(b, op, quarantine); err != nil {
 			return empty, err
 		}
+		if err := check(empty); err != nil {
+			return empty, err
+		}
 		if err := exclusive(path, quarantine); err != nil {
 			return empty, err
 		}
@@ -53,7 +76,7 @@ func (b *batch) perform(op plan.Intent) (result plan.ObservedOutput, fail error)
 			return empty, err
 		}
 		if err = recordDisplacement(b, op, quarantine); err != nil {
-			restore := exclusive(quarantine, path)
+			restore := restore(quarantine, empty)
 			return empty, fmt.Errorf("cannot persist removal evidence: %w; restore %s: %v", err, quarantine, restore)
 		}
 		if err = syncDir(dir); err != nil {
@@ -96,10 +119,16 @@ func (b *batch) perform(op plan.Intent) (result plan.ObservedOutput, fail error)
 	}
 	var old string
 	if !before.Exists {
+		if err = check(prepared); err != nil {
+			return empty, err
+		}
 		err = exclusive(stage, path)
 	} else {
 		old = filepath.Join(b.report.Backup, "held-"+token())
 		if err = recordDisplacing(b, op, old); err != nil {
+			return empty, err
+		}
+		if err = check(prepared); err != nil {
 			return empty, err
 		}
 		if err = exclusive(path, old); err != nil {
@@ -113,11 +142,15 @@ func (b *batch) perform(op plan.Intent) (result plan.ObservedOutput, fail error)
 			return empty, err
 		}
 		if err = recordDisplacement(b, op, old); err != nil {
-			restore := exclusive(old, path)
+			restore := restore(old, prepared)
 			return empty, fmt.Errorf("cannot persist displacement evidence: %w; restore %s: %v", err, old, restore)
 		}
+		guard.set(path, empty)
+		if err = check(prepared); err != nil {
+			return empty, err
+		}
 		if err = exclusive(stage, path); err != nil {
-			restore := exclusive(old, path)
+			restore := restore(old, prepared)
 			return empty, fmt.Errorf("publication failed: %w; restore %s: %v", err, old, restore)
 		}
 	}

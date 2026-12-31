@@ -26,6 +26,8 @@ Cursor and Gemini CLI are no longer supported; `grok` replaces Cursor, and `anti
 
 ## Sources, imports, and conflicts
 
+Respect native defaults and existing user overrides on every harness. Factory Droid (`droid`) and Kiro CLI V3 (`kiro`) require explicit selection. Offline file generation and verified skill copies are not proof of recognition or permission enforcement. Show withheld items, including disabled skills, unverified restrictions and surviving copies. Stop on competing Kiro profiles. Never change settings, migrate profiles or grant permissions to bypass a rejection. Neither adapter is automatically registered by `skill install --all`; Assist is copy/display only.
+
 Use `hs source show`, `hs source set NAME`, and `hs source reset` to manage the default. Changing the default requires explicit approval. Use `hs --import-from NAME --dry-run --json` to inspect independent definitions before importing. Imports copy authored files; do not combine with prune, source switching, or migration. Do not delete a colliding user definition to force a sync. See [commands](references/commands.md) for examples and option boundaries.
 
 ## Health, differences and recovery

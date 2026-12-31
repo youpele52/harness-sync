@@ -24,6 +24,9 @@ func checkPendingReceipt(root *os.Root, data []byte, run *RecoveryRun) error {
 	if err != nil || digest(data) != digest(stored) {
 		return fmt.Errorf("pending marker cannot be verified against backup")
 	}
+	if err := run.prepareInverse(); err != nil {
+		return err
+	}
 	if manifestRestored(root.Name(), *run) {
 		if err = checkRestored(root.Name(), *run); err != nil {
 			return err
@@ -66,6 +69,9 @@ func checkCommitted(root *os.Root, run RecoveryRun) error {
 	if err != nil || m == nil || m.Generation != run.Receipt.ID || m.LastTransaction != run.Receipt.ID {
 		return fmt.Errorf("cannot verify committed manifest")
 	}
+	if err = checkGeneration(run.Receipt, *m, false); err != nil {
+		return err
+	}
 	objects := manifestObjects(*m)
 	for _, e := range run.Events {
 		if e.State == "manifest-postimage" {
@@ -80,6 +86,11 @@ func checkCommitted(root *os.Root, run RecoveryRun) error {
 		now, err := observe(op.Destination, owned.Kind == "copy")
 		if err != nil || !sameEvidence(now, plan.ObservedOutput{Exists: exists, Object: owned}) {
 			return fmt.Errorf("cannot verify committed output: %s", op.Destination)
+		}
+		if exists && owned.Kind == "file" {
+			if err := checkProfileTarget(op.Destination, op, owned.ContentSHA256); err != nil {
+				return err
+			}
 		}
 		if run.Receipt.Type != "rollback" && (op.Action == "remove") == exists {
 			return fmt.Errorf("manifest does not account for %s", op.Destination)

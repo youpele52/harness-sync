@@ -9,6 +9,7 @@ import (
 	"harness-sync/internal/agentname"
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/mdsource"
+	"harness-sync/internal/model"
 	"harness-sync/internal/pi"
 	"harness-sync/internal/plan"
 	"harness-sync/internal/state"
@@ -135,11 +136,14 @@ func (b *batch) target(t inspection.Target) error {
 		wanted = append(wanted, f.Desired)
 		b.payload[f.Desired.Destination] = f.Content
 	}
-	if t.Name == "grok" && len(skipped) > 0 {
+	if t.Name == "grok" && !q.Offline(t.Name) && len(skipped) > 0 {
 		b.report.Warnings = append(b.report.Warnings, mdsource.GrokMCPWarning)
 	}
 	before := len(b.report.Stale)
 	if err := b.group(t.Name, agents, suffix, wanted); err != nil {
+		return err
+	}
+	if err := b.checkKiro(t, agents, wanted); err != nil {
 		return err
 	}
 	reported, err := b.warnSkipped(t, agents, suffix, skipped)
@@ -172,6 +176,10 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 	}
 	var records, old []state.OwnedEntry
 	replaced := b.replaced(target, dir, suffix)
+	partial := b.Input.Withheld(target, suffix != "")
+	if partial {
+		replaced = nil
+	}
 	for path, e := range b.owned {
 		if filepath.Dir(path) != dir {
 			continue
@@ -187,7 +195,7 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 			if suffix == "" && b.excludedSkill(target, name) {
 				continue
 			}
-			if b.Input.Incomplete() && replaced[path] == "" {
+			if partial || b.Input.Incomplete() && replaced[path] == "" {
 				b.keepUnclear(path)
 				continue
 			}
@@ -212,6 +220,10 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 	for _, d := range wanted {
 		path := d.Destination
 		item := actual[path].Object
+		if d.Kind == "copy" && item.Kind == "link" && b.blockLiveLink(target, path) {
+			records = slices.DeleteFunc(records, func(e state.OwnedEntry) bool { return e.Destination == path })
+			continue
+		}
 		if to, ok := b.legacy[path]; ok && b.owned[path].Identity == "" && item.Kind == "link" && item.Target == to && (d.Kind == "file" || d.Kind == "link" && d.Value == to) {
 			status := b.legacyStatus[path]
 			if b.Migrate {
@@ -230,7 +242,25 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 	if err != nil {
 		return err
 	}
-	if target == "muse" && suffix != "" && b.incompleteAgents() {
+	if partial {
+		kind := agentname.Agent
+		if suffix == "" {
+			kind = agentname.Skill
+		}
+		preview.Operations = slices.DeleteFunc(preview.Operations, func(op plan.Intent) bool {
+			if op.Action != "update" {
+				return false
+			}
+			name := strings.TrimSuffix(filepath.Base(op.Destination), suffix)
+			source := b.sources[op.Destination]
+			if b.Input.AliasReserved(target, kind, name, source) || b.restoredAlias(op.Kind, name, source) {
+				preview.Conflicts = append(preview.Conflicts, plan.IntentConflict{Destination: op.Destination, Reason: inspection.AliasConflict})
+				return true
+			}
+			return false
+		})
+	}
+	if target == "muse" && suffix != "" && (partial || b.incompleteAgents()) {
 		// BuildIntents already verified ownership. With a partial source an
 		// alias can be reassigned to a new agent while its old author is
 		// unreadable. A header can veto that update, never authorize one.
@@ -264,6 +294,18 @@ func (b *batch) group(target, dir, suffix string, wanted []plan.DesiredOutput) e
 	return b.replaceOld(target, old, replaced, actual, preview.Conflicts)
 }
 
+// Import renames can be reversed at another destination even when that
+// destination has no reserved names. Use the same source scope as nameHints.
+func (b *batch) restoredAlias(kind, name, source string) bool {
+	for _, record := range b.imports {
+		if record.Into == b.Input.Source && record.Output.Kind == kind && record.OriginalName == name &&
+			record.Name != source && key(filepath.Dir(record.Output.Destination)) == key(b.sourceDir(kind)) {
+			return true
+		}
+	}
+	return false
+}
+
 // A skipped skill cannot own an agent alias. Other issues include inline
 // OpenCode agents, which don't have a path under the agents directory.
 func (b *batch) incompleteAgents() bool {
@@ -285,6 +327,14 @@ func (b *batch) incompleteAgents() bool {
 func (b *batch) appendIntents(target string, preview plan.IntentPreview) {
 	for _, op := range preview.Operations {
 		op.Target = target
+		// A custom root can be reused by a different harness. Ownership
+		// verifies the object, not which harness may replace or prune it.
+		if op.Precondition.Kind == "file" && b.ImportInto == "" {
+			if err := verifyProfileTarget(op.Destination, op, op.Precondition.ContentSHA256, model.OfflineAdapter(target)); err != nil {
+				b.report.Conflicts = append(b.report.Conflicts, plan.IntentConflict{Target: target, Destination: op.Destination, Reason: err.Error()})
+				continue
+			}
+		}
 		b.report.Operations = append(b.report.Operations, op)
 	}
 	for _, c := range preview.Conflicts {

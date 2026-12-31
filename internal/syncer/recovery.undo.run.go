@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"harness-sync/internal/plan"
@@ -124,7 +125,23 @@ func recordManualReceipt(prior RecoveryRun, actions []inverseAction, id, backupD
 			ops = append(ops, action.Intent)
 		}
 	}
-	r := RunReceipt{Version: receiptVersion, ID: id, Type: "rollback", Created: nowUTC(), Source: prior.Receipt.Source, Targets: prior.Receipt.Targets, Parent: prior.Receipt.Parent, ParentRunID: prior.Receipt.ID, Backup: backupDir, Ops: ops, Before: before}
+	r := RunReceipt{Version: prior.Receipt.Version, ID: id, Type: "rollback", Created: nowUTC(), Source: prior.Receipt.Source, Targets: prior.Receipt.Targets, Scopes: prior.Receipt.Scopes, Parent: prior.Receipt.Parent, ParentRunID: prior.Receipt.ID, Backup: backupDir, Ops: ops, Before: before}
+	// A new undo of a legacy prune must also survive a home change
+	// between committing its manifest and clearing the pending marker.
+	if r.Version < cleanupReceiptVersion {
+		if cleanup := r.cleanupScopes(); len(cleanup) != 0 {
+			if r.Version == 1 {
+				r.Scopes = nil
+				for _, op := range ops {
+					if scope := legacyScope(op); slices.Contains(r.Targets, op.Target) && !slices.Contains(r.Scopes, scope) {
+						r.Scopes = append(r.Scopes, scope)
+					}
+				}
+			}
+			r.Scopes = append(r.Scopes, cleanup...)
+			r.Version = cleanupReceiptVersion
+		}
+	}
 	if err := encodeRecord(backupDir, "receipt.json", r); err != nil {
 		return err
 	}
@@ -201,9 +218,16 @@ func finishRestored(stateDir, id string) error {
 	return clearPendingForRun(stateDir, &RecoveryRun{Receipt: RunReceipt{ID: id}})
 }
 
-func compensateApplyFailure(stateDir, id, marker string, markerData []byte, root *os.Root, lock *state.MutationLock) error {
+func (b *batch) compensateApplyFailure(id, marker string, markerData []byte, root *os.Root, lock *state.MutationLock) error {
+	stateDir := b.Input.State
+	if err := b.verifyKiro(); err != nil {
+		return err
+	}
 	run, err := readRecoveryRun(stateDir, id)
 	if err != nil {
+		return err
+	}
+	if err = run.prepareInverse(); err != nil {
 		return err
 	}
 	run.pending = true
@@ -265,6 +289,9 @@ func manifestAtPrior(stateDir string, run RecoveryRun) error {
 }
 
 func restorePriorManifest(stateDir string, run RecoveryRun, actions []inverseAction, transaction string) error {
+	if err := run.guards.verify(); err != nil {
+		return err
+	}
 	if err := verifyPriorManifest(stateDir, run); err != nil {
 		return err
 	}
@@ -293,7 +320,10 @@ func restorePriorManifest(stateDir string, run RecoveryRun, actions []inverseAct
 				return err
 			}
 		}
-		return writeState(path, data, prior)
+		if err = writeState(path, data, prior); err != nil {
+			return err
+		}
+		return run.guards.verify()
 	}
 	current, err := observe(path, false)
 	if err != nil {
@@ -325,6 +355,9 @@ func restorePriorManifest(stateDir string, run RecoveryRun, actions []inverseAct
 				return fmt.Errorf("manifest displaced ambiguously; preserve %s", quarantine)
 			}
 			if err = syncDir(stateDir); err != nil {
+				return err
+			}
+			if err = run.guards.verify(); err != nil {
 				return err
 			}
 			return recordReceiptEvent(stateDir, run.Receipt.ID, ReceiptEvent{State: "manifest-displaced", Path: quarantine, Observed: &moved})

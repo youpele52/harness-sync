@@ -15,6 +15,12 @@ See what changed in harness-sync, which features are available in the latest dow
 
 ## Unreleased
 
+### Preview Factory Droid and Kiro CLI V3
+
+- **Choose where to sync:** Select **Factory Droid** or **Kiro CLI V3** explicitly to preview, sync or import compatible agents and skills. Neither is added to automatic sync.
+- **Keep your settings:** Your harness keeps its own defaults and overrides. The preview names items left out because their limits cannot be verified. Skills travel as independent copies.
+- **Check before relying on an agent:** These checkout previews verify files, not whether the harness loads an agent or enforces its permissions.
+
 ### Sync Agents With Muse Code
 
 - **Take your agents with you:** Sync, watch and import agents as well as skills in either direction. Muse keeps its built-ins, and names like `python3-expert` become `python-three-expert` only in Muse.

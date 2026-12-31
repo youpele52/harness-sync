@@ -15,6 +15,8 @@ import (
 // all per-harness homes and launcher discovery. Never touch an installed app.
 func syntheticHome(t *testing.T) string {
 	t.Helper()
+	t.Setenv("KIRO_HOME", "")
+	t.Setenv("KIRO_AGENT_CONFIG_DIR", "")
 	base := t.TempDir()
 	for name, sub := range map[string]string{"HOME": ".", "USERPROFILE": ".", "APPDATA": "appdata", "LOCALAPPDATA": "local", "ProgramFiles": "programs", "XDG_CONFIG_HOME": ".config", "XDG_DATA_HOME": "data", "CODEX_HOME": ".codex", "CLAUDE_CONFIG_DIR": ".claude", "GEMINI_CLI_HOME": ".", "COPILOT_HOME": ".copilot", "PATH": "bin"} {
 		t.Setenv(name, filepath.Join(base, sub))

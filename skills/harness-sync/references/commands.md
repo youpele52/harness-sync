@@ -1,5 +1,16 @@
 # Command examples
 
+Preview an explicit offline destination or an import into the saved default:
+
+```sh
+hs --source claude-code --target droid --dry-run
+hs validate --source opencode --target kiro
+hs --source opencode --target kiro --dry-run
+hs --import-from kiro --dry-run
+```
+
+Kiro requires V3. Both routes use independent skill copies. If all definitions are withheld, or a requested prune would act on incomplete input, exit 3 stops the batch. Correct the input before restarting watch.
+
 These examples are previews unless explicitly marked. Replace names and paths only after inspecting `hs detect --json` and `hs source show --json`.
 
 ```sh

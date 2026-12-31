@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"harness-sync/internal/handoff"
+	"harness-sync/internal/model"
 	"harness-sync/internal/syncer"
 )
 
@@ -22,11 +23,16 @@ func TestAssistOneSelection(t *testing.T) {
 				ui := &answers{t: t, keys: []string{"enter"}}
 				var out bytes.Buffer
 				var copied, events string
+				launch := !model.OfflineAdapter(name)
+				method, wantEvents, wantLabel := "", "copy-launch", "Copy prompt and open "+terminalName(name)
+				if !launch {
+					method, wantEvents, wantLabel = "copy", "copy", "Copy prompt only"
+				}
 				inspect := func(selected string) assistSession {
 					if selected != name {
 						t.Fatal(selected)
 					}
-					return assistSession{handoff.Capability{Harness: name, CanCopy: true, CanLaunch: true, CanPrefill: name == "opencode" && !ssh, Remote: ssh, Forward: ssh}, func(text string) (bool, error) {
+					return assistSession{handoff.Capability{Harness: name, CanCopy: true, CanLaunch: launch, CanPrefill: name == "opencode" && !ssh, Remote: ssh, Forward: ssh}, func(text string) (bool, error) {
 						copied = text
 						events += "copy"
 						return !ssh, nil
@@ -38,10 +44,10 @@ func TestAssistOneSelection(t *testing.T) {
 						return true, nil
 					}}
 				}
-				if err := runAssistMenu(&out, ui, *a, name, "", false, inspect); err != nil {
+				if err := runAssistMenu(&out, ui, *a, name, method, false, inspect); err != nil {
 					t.Fatal(err)
 				}
-				if events != "copy-launch" || copied != a.text(false) || strings.Contains(out.String(), copied) || strings.Contains(out.String(), "delivery unconfirmed") != ssh || ui.labels[0] != "Copy prompt and open "+terminalName(name) {
+				if events != wantEvents || copied != a.text(false) || strings.Contains(out.String(), copied) || strings.Contains(out.String(), "delivery unconfirmed") != ssh || ui.labels[0] != wantLabel {
 					t.Fatal(events, copied, ui.labels, out.String())
 				}
 			})

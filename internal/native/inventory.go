@@ -1,4 +1,4 @@
-// Package native inventories restricted user-scope Markdown source candidates.
+// Package native inventories restricted user-scope source candidates.
 // These readers do not establish installation or native recognition.
 package native
 
@@ -18,9 +18,13 @@ func Inspect(harness, root string) (Inventory, error) {
 	return InspectFiltered(harness, root, nil)
 }
 func InspectFiltered(harness, root string, skip mdsource.SkipManaged) (Inventory, error) {
-	options := mdsource.Options{IncludeAgents: true, Skip: skip}
+	options := mdsource.Options{Harness: harness, IncludeAgents: true, Skip: skip}
 	var warning string
 	switch harness {
+	case "droid":
+		warning = "Factory Droid native recognition, Mission provenance, project precedence and custom droid activation are not verified"
+	case "kiro":
+		warning = "Kiro CLI V3 only: offline inventory does not verify the active engine, native recognition or inherited resources"
 	case "grok":
 		options.GrokAgentNames = true
 		warning = "Grok native recognition and skills or agents from its other folders are not verified"

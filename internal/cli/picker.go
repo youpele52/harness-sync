@@ -14,13 +14,14 @@ import (
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/markdown"
 	"harness-sync/internal/mdsource"
+	"harness-sync/internal/model"
 	"harness-sync/internal/prompt"
 	"harness-sync/internal/securefs"
 	"harness-sync/internal/state"
 	"harness-sync/internal/syncer"
 )
 
-var displayNames = map[string]string{"opencode": "OpenCode", "claude-code": "Claude Code", "codex": "Codex", "pi": "Pi", "antigravity": "Antigravity", "muse": "Muse Code", "copilot": "GitHub Copilot CLI", "grok": "Grok Build", "devin-local": "Devin Local", "omp": "Oh My Pi (omp)"}
+var displayNames = map[string]string{"opencode": "OpenCode", "claude-code": "Claude Code", "codex": "Codex", "pi": "Pi", "antigravity": "Antigravity", "muse": "Muse Code", "copilot": "GitHub Copilot CLI", "grok": "Grok Build", "devin-local": "Devin Local", "omp": "Oh My Pi (omp)", "droid": "Factory Droid", "kiro": "Kiro CLI V3"}
 
 type sourceOption struct {
 	name                    string
@@ -105,7 +106,7 @@ func scanChoices(dir, current string, importing bool) ([]sourceOption, error) {
 		var q inspection.Request
 		skipped := 0
 		err := inspectSelected(&preview{}, d.Name, inventoryOptions{StateRoot: dir, SyncInput: &q, Skip: independent(manifest, &skipped, importing, nil)})
-		option.skills, option.agents = len(q.Portability.Shared), len(q.Agents)
+		option.skills, option.agents = q.Counts()
 		switch {
 		case err != nil:
 			option.reason = "invalid or unreadable"
@@ -155,10 +156,20 @@ func pickSource(ui prompt.UI, out io.Writer, dir, current string, importing bool
 	var choices []prompt.Choice
 	for i, item := range list {
 		choice := item.choice(current, o.width)
-		if !choice.Disabled && (initial < 0 || item.name == current) {
+		if !choice.Disabled && (item.name == current || initial < 0 && !model.OfflineAdapter(item.name)) {
 			initial = i
 		}
 		choices = append(choices, choice)
+	}
+	// A bare Enter must not select an offline adapter on first use or import.
+	if initial < 0 {
+		for _, choice := range choices {
+			if !choice.Disabled {
+				initial = len(choices)
+				choices = append(choices, prompt.Choice{Label: "Cancel"})
+				break
+			}
+		}
 	}
 	if initial < 0 {
 		for _, item := range choices {
@@ -182,6 +193,9 @@ func pickSource(ui prompt.UI, out io.Writer, dir, current string, importing bool
 	idx, err := ui.Choose(title, choices, initial)
 	if err != nil {
 		return "", err
+	}
+	if idx == len(list) && idx < len(choices) {
+		return "", prompt.ErrCanceled
 	}
 	if idx < 0 || idx >= len(list) || choices[idx].Disabled {
 		return "", fmt.Errorf("invalid source selection")

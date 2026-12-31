@@ -10,6 +10,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 
+	"harness-sync/internal/model"
 	"harness-sync/internal/syncer"
 )
 
@@ -18,17 +19,26 @@ func (w *watchScope) relevant(path string) bool {
 	if strings.HasPrefix(name, ".hs-") || strings.HasSuffix(name, "~") {
 		return false
 	}
+	for _, t := range w.targets {
+		ledger := filepath.Dir(path) == t.Root && (name == "settings.json" || name == "settings.local.json")
+		if t.Name == "droid" && (ledger || path == t.Root || strings.HasPrefix(t.Root, path+string(filepath.Separator))) {
+			return true
+		}
+	}
 	if path == w.flags.root || path == w.skills || path == filepath.Dir(w.skills) {
 		return true
 	}
 	if filepath.Dir(path) == w.flags.root {
+		if w.flags.source == "droid" && name == "settings.local.json" {
+			return true
+		}
 		switch name {
-		case "config.toml", "settings.json", "opencode.json", "opencode.jsonc", "agents", "skills":
+		case "config.toml", "settings.json", "opencode.json", "opencode.jsonc", model.AgentDir(w.flags.source), "skills":
 			return true
 		}
 		return false
 	}
-	for _, dir := range []string{w.skills, filepath.Join(w.flags.root, "agents")} {
+	for _, dir := range []string{w.skills, filepath.Join(w.flags.root, model.AgentDir(w.flags.source))} {
 		rel, err := filepath.Rel(dir, path)
 		if err == nil && filepath.IsLocal(rel) {
 			return true
@@ -38,12 +48,30 @@ func (w *watchScope) relevant(path string) bool {
 }
 
 func (w *watchScope) subscribe(events *fsnotify.Watcher) error {
-	roots := []string{w.skills, filepath.Join(w.flags.root, "agents")}
+	roots := []string{w.skills, filepath.Join(w.flags.root, model.AgentDir(w.flags.source))}
 	protected, err := syncer.BundlePaths(w.flags.state)
 	if err != nil {
 		return err
 	}
 	wanted := map[string]bool{w.flags.root: true}
+	for _, t := range w.targets {
+		if t.Name != "droid" {
+			continue
+		}
+		for dir := t.Root; ; dir = filepath.Dir(dir) {
+			info, err := os.Lstat(dir)
+			if err == nil && info.IsDir() {
+				wanted[dir] = true
+				if dir == t.Root {
+					wanted[filepath.Dir(dir)] = true
+				}
+				break
+			}
+			if !os.IsNotExist(err) || dir == filepath.Dir(dir) {
+				return fmt.Errorf("cannot monitor Droid settings at %s", dir)
+			}
+		}
+	}
 	for _, root := range roots {
 		if _, err := os.Lstat(root); os.IsNotExist(err) {
 			parent := filepath.Dir(root)

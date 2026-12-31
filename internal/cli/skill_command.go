@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"path/filepath"
 
 	"harness-sync/internal/prompt"
 )
@@ -39,13 +40,20 @@ func skillFlags(name string, args []string, out, stderr io.Writer) (*flag.FlagSe
 	flags.Usage = func() { printOptions(flags, "Usage: hs skill "+name+" [options]") }
 	opts := &skillOptions{}
 	flags.BoolVar(&opts.machine, "json", false, "emit JSON")
-	flags.BoolVar(&opts.all, "all", false, "select all detected target roots")
+	flags.BoolVar(&opts.all, "all", false, "install for automatic targets only, or maintain all registered copies")
 	flags.BoolVar(&opts.dry, "dry-run", false, "preview without writing")
 	flags.BoolVar(&opts.yes, "yes", false, "confirm this explicit operation (for automation)")
 	flags.StringVar(&opts.target, "target", "", "select a single harness target")
+	if name == "install" {
+		flags.StringVar(&opts.root, "target-root", "", "absolute user config root for --target droid or --target kiro (CLI V3)")
+	}
 	flags.StringVar(&opts.stateDir, "state-dir", "", "private skill registration state directory")
 	if code, done := parseOptions(flags, args, out); done {
 		return flags, opts, code, true
+	}
+	if opts.root != "" && (!filepath.IsAbs(opts.root) || opts.target != "droid" && opts.target != "kiro") {
+		flags.Usage()
+		return flags, opts, 2, true
 	}
 	if opts.all && opts.target != "" || opts.yes && (opts.dry || name == "status") {
 		flags.Usage()
@@ -56,5 +64,5 @@ func skillFlags(name string, args []string, out, stderr io.Writer) (*flag.FlagSe
 
 type skillOptions struct {
 	machine, all, dry, yes bool
-	target, stateDir       string
+	target, root, stateDir string
 }

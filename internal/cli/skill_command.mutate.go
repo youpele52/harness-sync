@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"harness-sync/internal/inspection"
 	"harness-sync/internal/securefs"
 	"harness-sync/internal/skillcopy"
 	"harness-sync/internal/syncer"
@@ -124,6 +125,31 @@ func applySkillChanges(command string, targets []skillTarget, registrations *ski
 		}
 	}
 	return tx, nil
+}
+
+// A refresh changes the shared tree even when a different consumer was
+// selected. Uninstall must remain possible without readable settings.
+func checkDroidBundle(status string, target skillTarget, prior *skillRegistration) error {
+	switch status {
+	case "install", "register-consumer":
+		if target.name != "droid" {
+			return nil
+		}
+	case "update":
+		if !containsString(prior.Consumers, "droid") {
+			return nil
+		}
+	default:
+		return nil
+	}
+	disabled, err := inspection.DroidDisabled(filepath.Dir(target.root), "harness-sync")
+	if err != nil {
+		return fmt.Errorf("cannot determine whether Factory Droid allows harness-sync: %w", err)
+	}
+	if disabled {
+		return fmt.Errorf("Factory Droid has disabled the harness-sync skill")
+	}
+	return nil
 }
 
 func materializeSkillBundle() (string, func(), error) {

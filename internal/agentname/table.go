@@ -15,9 +15,19 @@ var Checked = map[string]string{
 	"grok":        "Grok Build 2.0.25: its user guide and `grok inspect`.",
 	"muse":        "Muse Code 1.5.5: its built-in agents and `muse skills list --json`. User agents override built-ins.",
 	"omp":         "omp: task/agents.ts and discovery/helpers.ts.",
+	"droid":       "Factory Droid 1.42.0 baseline: Factory subagents documentation (built-ins and Mission helpers). Packaged inventory and skill names unverified.",
+	"kiro":        "Kiro CLI V3 3.14.0 baseline: Kiro built-in agents documentation. Reserve workflow labels pending native verification; packaged skill names unverified.",
 }
 
 var builtin = Table{
+	"droid": {
+		Agent: merge(all(NativeAgent, "worker", "explorer"), all(ReservedName, "scrutiny-feature-reviewer", "user-testing-flow-validator")),
+		Skill: {},
+	},
+	"kiro": {
+		Agent: all(ReservedName, "default", "spec", "quick-spec", "bug-fix", "plan", "guide", "help", "introspect", "validation"),
+		Skill: {},
+	},
 	"claude": {
 		Agent: all(NativeAgent, "claude", "claude-code-guide", "general-purpose", "statusline-setup", "web-fetch"),
 		Skill: merge(all(NativeSkill, "artifact-capabilities", "artifact-diagramming", "batch", "claude-api", "claude-approvals", "claude-in-chrome",

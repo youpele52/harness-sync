@@ -22,6 +22,15 @@ func sourcePolicy(t *PolicyTarget, sourceID string, metadata map[string]any, spa
 		return antigravityPolicy(t, metadata)
 	case "muse":
 		return musePolicy(t, metadata)
+	case "droid":
+		// offlineEligible admits only a default droid and only on targets
+		// that can enforce both intrinsic exclusions with their tool list.
+		l := newLimiter(t)
+		l.limit("custom droids cannot delegate or ask the user", false, "task", "ask")
+		if t == &antigravityTarget {
+			l.Reduce("Antigravity has no direct search, web fetch or to-do equivalent")
+		}
+		return l.finish()
 	}
 	return fixedPolicy(t, sourceID, metadata, spawns)
 }

@@ -41,6 +41,7 @@ func TestSyncKeepsEveryHarnessName(t *testing.T) {
 		"opencode": {"explore", "report"}, "claude-code": {"general-purpose", "run"}, "codex": {"worker", "imagegen"},
 		"pi": {"oracle", "council-mode"}, "copilot": {"task", "pr-stack"}, "devin-local": {"", "devin-cli"},
 		"grok": {"browser-use", "pdf"}, "antigravity": {"research", "memory"}, "muse": {"workflow-subagent", "git"}, "omp": {"sonic", ""},
+		"droid": {"worker", ""}, "kiro": {"default", ""},
 	}
 	for _, name := range assistantNames {
 		if _, ok := clashes[name]; !ok || agentname.Checked[inspection.Renderer(name)] == "" {
@@ -72,7 +73,11 @@ func TestSyncKeepsEveryHarnessName(t *testing.T) {
 					default:
 						writeFile(t, filepath.Join(path, "SKILL.md"), "---\nname: "+name+"\ndescription: x\n---\nBody\n")
 					}
-					want = append(want, syncer.Rename{Target: target, SourceName: name, Name: name + "-custom", Reason: []string{agentname.NativeAgent, agentname.NativeSkill}[i]})
+					reason := []string{agentname.NativeAgent, agentname.NativeSkill}[i]
+					if target == "kiro" {
+						reason = agentname.ReservedName
+					}
+					want = append(want, syncer.Rename{Target: target, SourceName: name, Name: name + "-custom", Reason: reason})
 				}
 			}
 			r := runSync(t, 0, args...)

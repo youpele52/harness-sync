@@ -9,6 +9,7 @@ import (
 	"harness-sync/internal/agentname"
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/mdsource"
+	"harness-sync/internal/model"
 	"harness-sync/internal/skillcopy"
 	"harness-sync/internal/syncer"
 )
@@ -43,7 +44,7 @@ func nameHints(stateRoot, source, root, skills string, targets []targetSpec, ren
 		return hints, err
 	}
 	agents, copies := map[string]string{}, map[string]string{}
-	agentDir := filepath.Join(root, "agents")
+	agentDir := filepath.Join(root, model.AgentDir(source))
 	for _, record := range m.Imports {
 		if record.Into != source || record.OriginalName == "" {
 			continue
@@ -145,7 +146,7 @@ func documentTexts(docs mdsource.Inventory) (skills, agents map[string]string) {
 func (d *diagnostic) validateSkillNames(q inspection.Request, warn func(harness, name, text string)) {
 	for _, renderer := range slices.Sorted(maps.Keys(q.SkillNames)) {
 		naming := q.SkillNames[renderer]
-		for _, name := range q.Portability.Shared {
+		for _, name := range q.Eligible(renderer) {
 			next := naming.Names[name]
 			if next == "" {
 				continue

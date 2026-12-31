@@ -203,8 +203,7 @@ func (d *diagnostic) inspect(f diagnosticFlags) error {
 			}
 		}
 	}
-	d.Skills = len(q.Portability.Shared)
-	d.Agents = len(q.Agents)
+	d.Skills, d.Agents = q.Counts()
 	return nil
 }
 
@@ -285,10 +284,11 @@ func (d diagnostic) print(out io.Writer, f diagnosticFlags) error {
 }
 
 func (d *diagnostic) validate(q inspection.Request, strict bool) {
-	if _, err := plan.SnapshotSkills(q.Skills, q.Portability.Shared); err != nil {
+	names := q.SnapshotNames()
+	if _, err := plan.SnapshotSkills(q.Skills, names); err != nil {
 		d.problem("assets", err.Error(), "Check the skill tree.")
 	} else {
-		d.validateAssets(q)
+		d.validateAssets(q, names)
 	}
 	for _, issue := range q.Issues {
 		d.Exit = 3
@@ -302,6 +302,19 @@ func (d *diagnostic) validate(q inspection.Request, strict bool) {
 		if strict {
 			d.Exit = 3
 		}
+	}
+	if len(q.Targets) == 0 {
+		for _, warning := range q.RouteWarnings("") {
+			warn(q.Source, "", warning)
+		}
+	}
+	for _, target := range q.Targets {
+		for _, warning := range q.RouteWarnings(target.Name) {
+			warn(target.Name, "", warning)
+		}
+	}
+	if err := q.CheckRoutes(); err != nil {
+		d.problem("eligibility", err.Error(), "Review withheld definitions before syncing.")
 	}
 	for _, ex := range q.Portability.Excluded {
 		warn(q.Source, ex.Name, ex.Reason)
@@ -322,6 +335,9 @@ func (d *diagnostic) validate(q inspection.Request, strict bool) {
 					warn(render.Target, a.Name, msg)
 				}
 			}
+		}
+		if q.Offline(render.Target) {
+			continue
 		}
 		for _, name := range render.Skipped {
 			reason := "This agent is not synced there."

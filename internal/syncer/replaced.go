@@ -29,6 +29,14 @@ func (b *batch) replaced(target, dir, suffix string) map[string]string {
 	return paths
 }
 
+func (b *batch) blockLiveLink(target, path string) bool {
+	if !b.Input.Offline(target) {
+		return false
+	}
+	b.report.Conflicts = append(b.report.Conflicts, plan.IntentConflict{Target: target, Destination: path, Reason: "live skill link cannot be converted into an independent copy"})
+	return true
+}
+
 // replaceOld removes files that an earlier version of hs wrote under such a
 // name. It keeps a file that changed since then, and every file whose
 // replacement cannot be written.
@@ -41,6 +49,8 @@ func (b *batch) replaceOld(target string, old []state.OwnedEntry, paths map[stri
 		switch {
 		case !now.Exists:
 			delete(b.owned, path)
+		case now.Object.Kind == "link" && b.blockLiveLink(target, path):
+			continue
 		case blocked[paths[path]]:
 			b.report.Stale = append(b.report.Stale, path)
 		case !state.MatchesOwned(&entry, now.Object):
@@ -75,6 +85,9 @@ func (b *batch) replaceLegacy(target string, replaced map[string]string, planned
 			return err
 		}
 		if now.Object.Kind != "link" || now.Object.Target != to {
+			continue
+		}
+		if _, copySkill := b.copies[next]; copySkill && b.blockLiveLink(target, path) {
 			continue
 		}
 		if blocked[next] {

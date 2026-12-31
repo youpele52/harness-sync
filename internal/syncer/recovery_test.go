@@ -26,7 +26,7 @@ func TestRunWritesRecoveryReceiptAndListsEligibleUndo(t *testing.T) {
 		t.Fatalf("got %d recovery runs", len(runs))
 	}
 	run := runs[0]
-	if run.Receipt.ID != filepath.Base(r.Backup) || run.Receipt.Version != receiptVersion || len(run.Receipt.Ops) != 1 || len(run.Receipt.Before) != 1 {
+	if run.Receipt.ID != filepath.Base(r.Backup) || run.Receipt.Version != 1 || len(run.Receipt.Ops) != 1 || len(run.Receipt.Before) != 1 {
 		t.Fatalf("incomplete run receipt: %+v", run.Receipt)
 	}
 	if run.Eligibility != "eligible" || len(run.Events) < 3 {

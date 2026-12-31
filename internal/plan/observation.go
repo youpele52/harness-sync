@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"harness-sync/internal/securefs"
+	"harness-sync/internal/skillcopy"
 	"harness-sync/internal/state"
 )
 
@@ -50,4 +51,22 @@ func ObserveDestination(root *os.Root, relative string, copyExpected bool) (Obse
 		return ObservedOutput{}, fmt.Errorf("unsupported observation kind %q", observed.Kind)
 	}
 	return ObservedOutput{Exists: true, Object: entry}, nil
+}
+
+func observeScopedOutput(root *os.Root, relative string, ownedCopy bool, scopes []TargetOutputScope) (ObservedOutput, error) {
+	if !ownedCopy {
+		return ObserveDestination(root, relative, false)
+	}
+	path := filepath.Join(root.Name(), filepath.FromSlash(relative))
+	scope := outputScope(path, "copy", scopes)
+	if scope == nil || scope.Artifact != "skill" {
+		return ObserveDestination(root, relative, true)
+	}
+	item, err := ObserveDestination(root, relative, false)
+	if err != nil || item.Object.Kind != "directory" {
+		return item, err
+	}
+	item.Object.Kind = "copy"
+	item.Object.ContentSHA256, err = skillcopy.Digest(path)
+	return item, err
 }

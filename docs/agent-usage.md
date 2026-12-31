@@ -1,5 +1,7 @@
 # Using harness-sync as an agent
 
+For Factory Droid and Kiro CLI V3, use explicit offline previews (`hs --target droid --dry-run` or `hs --target kiro --dry-run`). Respect native defaults and user overrides. Never change settings to make an item eligible. Report withheld agents and skills, surviving copies and shared discovery separately from planned operations. No eligible definitions on an incomplete route or pruning an incomplete route means exit 3; do not retry automatically. A successful file check does not verify native activation.
+
 For installed users, run `hs skill` to read the self-contained operating guide shipped with that exact binary. `hs skill --full` also prints offline command and recovery references. The embedded guide is authoritative for safe operation; do not rely on contributor instructions or a checkout that may not be present.
 
 In JSON reports, `agent_renames` lists agents that need a different name in one target, such as `reviewer-custom` in Oh My Pi and Pi. `skill_renames` does the same for skills, such as `code-review-custom` in Claude Code and Grok Build. This applies to every harness. `operations` can then include a `remove` for the unchanged file that an earlier `hs` wrote under the old name, even without `--prune`. Warnings that contain `access reduced` name agents with fewer tools than the source in Antigravity, Grok, Muse Code or omp.

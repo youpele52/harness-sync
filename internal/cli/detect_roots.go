@@ -1,17 +1,25 @@
 package cli
 
-import "path/filepath"
+import (
+	"path/filepath"
+
+	"harness-sync/internal/model"
+)
 
 // Candidate roots describe documented user-scope layouts, not observed
 // loading behavior or verified override semantics.
 func candidateRoots(name, configRoot, home string) (skills, agents, note string) {
 	switch name {
-	case "opencode", "claude-code", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp":
-		skills, agents = filepath.Join(configRoot, "skills"), filepath.Join(configRoot, "agents")
+	case "opencode", "claude-code", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp", "droid", "kiro":
+		skills, agents = filepath.Join(configRoot, "skills"), filepath.Join(configRoot, model.AgentDir(name))
 	case "codex":
 		skills, agents = filepath.Join(home, ".agents", "skills"), filepath.Join(configRoot, "agents")
 	}
 	switch name {
+	case "droid":
+		note = "Explicit only: hs --target droid --dry-run. Project definitions and disabled skills can override personal files."
+	case "kiro":
+		note = "Explicit only: hs --target kiro --dry-run. Kiro CLI V3 only; global files may also affect the IDE."
 	case "pi":
 		note = "agent discovery requires a verified compatible extension; configured and native discovery paths may differ"
 	case "grok":

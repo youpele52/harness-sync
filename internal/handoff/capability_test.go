@@ -27,6 +27,28 @@ func TestInspectNamesAndFailClosedFeatures(t *testing.T) {
 	}
 }
 
+func TestOfflineAdaptersNeverResolveLaunchers(t *testing.T) {
+	t.Setenv("SSH_TTY", "")
+	t.Setenv("TMUX", "")
+	for _, ssh := range []string{"", "fixture"} {
+		t.Setenv("SSH_CONNECTION", ssh)
+		for _, name := range []string{"droid", "kiro"} {
+			c := inspect(name, func(string) (string, error) {
+				t.Fatal("looked up a launcher for", name)
+				return "", nil
+			})
+			if c.Harness != name || c.Remote != (ssh != "") || c.CanPrefill || c.CanLaunch || c.Launcher != "" || c.CanCopy != (clipboardLabel() != "") {
+				t.Fatalf("unexpected handoff: %+v", c)
+			}
+			for _, draft := range []string{"", "review this"} {
+				if _, err := c.Launch(draft); err == nil {
+					t.Fatalf("%s allowed launch", name)
+				}
+			}
+		}
+	}
+}
+
 func TestCapabilityJSONAPI(t *testing.T) {
 	data, err := json.Marshal(Capability{Harness: "pi", Clipboard: "label", Launcher: "/bin/pi", Reason: "safe", CanCopy: true, CanLaunch: true, CanPrefill: false, Remote: true, Forward: false})
 	if err != nil {

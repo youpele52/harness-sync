@@ -8,6 +8,7 @@ import (
 
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/markdown"
+	"harness-sync/internal/model"
 	"harness-sync/internal/plan"
 	"harness-sync/internal/securefs"
 	"harness-sync/internal/state"
@@ -108,7 +109,7 @@ func (b *batch) sourceDir(kind string) string {
 	if kind == "copy" {
 		return b.Input.Skills
 	}
-	return filepath.Join(b.Input.Roots[0], "agents")
+	return filepath.Join(b.Input.Roots[0], model.AgentDir(b.Input.Source))
 }
 
 // Do not send imported definitions straight back to their original author.

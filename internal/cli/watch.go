@@ -18,6 +18,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 
 	"harness-sync/internal/inspection"
+	"harness-sync/internal/model"
 	"harness-sync/internal/securefs"
 	"harness-sync/internal/state"
 	"harness-sync/internal/syncer"
@@ -173,7 +174,7 @@ func (w *watchScope) guard(q inspection.Request) error {
 			paths = append(paths, skills)
 		}
 	}
-	paths = append(paths, q.Skills, filepath.Join(q.Roots[0], "agents"))
+	paths = append(paths, q.Skills, filepath.Join(q.Roots[0], model.AgentDir(q.Source)))
 	for _, path := range paths {
 		root, err := securefs.OpenRoot(path)
 		if errors.Is(err, os.ErrNotExist) && path != q.Roots[0] && w.identities[path] == "" {

@@ -37,7 +37,7 @@ func UndoLatest(stateDir, id string) error {
 			return err
 		}
 		if run.Outcome != "committed" || run.Eligibility != "eligible" || run.Receipt.Type == "rollback" {
-			return fmt.Errorf("latest receipt is not a verified undo point")
+			return fmt.Errorf("latest receipt is not a verified undo point: %s", run.Reason)
 		}
 		if ok, err := manifestCommitted(root, id); err != nil || !ok {
 			return fmt.Errorf("live manifest no longer matches the selected run")
@@ -64,6 +64,9 @@ func RecoverPending(stateDir string, reviewed RecoveryRun) error {
 		if !reflect.DeepEqual(*run, reviewed) {
 			return fmt.Errorf("pending recovery changed after preview; inspect again")
 		}
+		if err = run.guards.verify(); err != nil {
+			return err
+		}
 		if manifestRestored(stateDir, *run) {
 			return finishRestored(stateDir, run.Receipt.ID)
 		}
@@ -76,6 +79,9 @@ func RecoverPending(stateDir string, reviewed RecoveryRun) error {
 				return err
 			}
 			if err = recordReceiptEvent(stateDir, run.Receipt.ID, ReceiptEvent{State: "outcome", Detail: "committed"}); err != nil {
+				return err
+			}
+			if err = run.guards.verify(); err != nil {
 				return err
 			}
 			return clearPendingForRun(stateDir, run)

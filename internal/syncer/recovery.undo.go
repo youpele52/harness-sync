@@ -26,6 +26,9 @@ type inverseAction struct {
 }
 
 func inversePlan(stateDir string, run RecoveryRun) ([]inverseAction, error) {
+	if err := run.guards.verify(); err != nil {
+		return nil, err
+	}
 	if err := verifyPriorManifest(stateDir, run); err != nil {
 		return nil, err
 	}
@@ -65,6 +68,11 @@ func inversePlan(stateDir string, run RecoveryRun) ([]inverseAction, error) {
 		now, err := observe(op.Destination, op.Kind == "copy")
 		if err != nil {
 			return nil, err
+		}
+		if now.Exists && now.Object.Kind == "file" {
+			if err := checkProfileTarget(op.Destination, op, now.Object.ContentSHA256); err != nil {
+				return nil, err
+			}
 		}
 		if sameEvidence(now, before) {
 			actions[i] = a
@@ -124,6 +132,11 @@ func verifyPriorManifest(stateDir string, run RecoveryRun) error {
 		if err != nil {
 			return err
 		}
+		if run.preimages == nil && manifest != nil && manifest.Generation == run.Receipt.ID {
+			if err := checkGeneration(run.Receipt, *manifest, false); err != nil {
+				return err
+			}
+		}
 		if manifest == nil {
 			if run.Outcome == "committed" {
 				return fmt.Errorf("committed run manifest is missing")
@@ -152,6 +165,11 @@ func verifyPriorManifest(stateDir string, run RecoveryRun) error {
 	if err != nil {
 		return err
 	}
+	if run.preimages == nil {
+		if err := checkGeneration(run.Receipt, prior, true); err != nil {
+			return err
+		}
+	}
 	if prior.Generation != run.Receipt.Parent {
 		return fmt.Errorf("prior manifest generation does not match receipt")
 	}
@@ -176,6 +194,11 @@ func verifyPriorManifest(stateDir string, run RecoveryRun) error {
 	}
 	if digest(liveData) == run.Receipt.PriorManifestSHA256 {
 		return nil
+	}
+	if run.preimages == nil {
+		if err := checkGeneration(run.Receipt, *live, false); err != nil {
+			return err
+		}
 	}
 	if live.Generation != run.Receipt.ID {
 		return fmt.Errorf("manifest generation changed since run")
@@ -225,6 +248,7 @@ func applyInverseAction(run RecoveryRun, action *inverseAction) error {
 	}
 	path := action.Intent.Destination
 	dir := filepath.Dir(path)
+	guard := run.guards[dir]
 	if err := directory(dir, false); err != nil {
 		return err
 	}
@@ -241,6 +265,9 @@ func applyInverseAction(run RecoveryRun, action *inverseAction) error {
 		if err = recordRestoreStep(run, action.Index, stateWithdrawing, quarantine, action.After); err != nil {
 			return err
 		}
+		if err = guard.verify(plan.ObservedOutput{}); err != nil {
+			return err
+		}
 		if err = exclusive(path, quarantine); err != nil {
 			return fmt.Errorf("cannot exclusively quarantine %s: %w", path, err)
 		}
@@ -251,9 +278,13 @@ func applyInverseAction(run RecoveryRun, action *inverseAction) error {
 		if err = syncDir(run.Receipt.Backup); err != nil {
 			return err
 		}
+		guard.set(path, plan.ObservedOutput{})
 		if err = recoveryIntervene("after-displacement", path); err != nil {
 			return fmt.Errorf("preserve displaced object %s: %w", quarantine, err)
 		}
+	}
+	if err = guard.verify(plan.ObservedOutput{}); err != nil {
+		return err
 	}
 	if !action.Before.Exists {
 		return syncDir(dir)
@@ -285,10 +316,15 @@ func applyInverseAction(run RecoveryRun, action *inverseAction) error {
 	if err = recoveryIntervene("before-publication", path); err != nil {
 		return err
 	}
+	if err = guard.verify(staged); err != nil {
+		return err
+	}
 	if err = exclusive(stage, path); err != nil {
 		var restore error
 		if quarantine != "" {
-			restore = exclusive(quarantine, path)
+			if restore = guard.verify(staged); restore == nil {
+				restore = exclusive(quarantine, path)
+			}
 		}
 		return fmt.Errorf("restore publication failed: %w; postimage quarantine restore: %v", err, restore)
 	}
@@ -301,35 +337,11 @@ func applyInverseAction(run RecoveryRun, action *inverseAction) error {
 		return fmt.Errorf("restored identity verification failed: %s", path)
 	}
 	action.Restored = actual
-	return syncDir(dir)
-}
-
-func stageBackup(backup, stage string, want state.OwnedEntry) error {
-	switch want.Kind {
-	case "file":
-		data, err := readFile(backup)
-		if err != nil {
-			return err
-		}
-		return writeNew(stage, data)
-	case "copy":
-		_, err := skillcopy.Stage(backup, stage)
+	guard.set(path, actual)
+	if err = guard.verify(plan.ObservedOutput{}); err != nil {
 		return err
-	case "link":
-		return os.Symlink(want.Target, stage)
-	default:
-		return fmt.Errorf("unsupported restoration kind %q", want.Kind)
 	}
-}
-
-func matchesBackup(actual plan.ObservedOutput, want state.OwnedEntry) bool {
-	if !actual.Exists || actual.Object.Kind != want.Kind {
-		return false
-	}
-	if want.Kind == "link" {
-		return actual.Object.Target == want.Target
-	}
-	return actual.Object.ContentSHA256 == want.ContentSHA256
+	return syncDir(dir)
 }
 
 func rebuiltManifest(run RecoveryRun, actions []inverseAction, transaction string) ([]byte, error) {
@@ -383,18 +395,4 @@ func rebuiltManifest(run RecoveryRun, actions []inverseAction, transaction strin
 		return nil, err
 	}
 	return encoded, nil
-}
-
-func rewriteEntries(entries []state.OwnedEntry, updates map[string]plan.ObservedOutput, removed map[string]bool) []state.OwnedEntry {
-	result := make([]state.OwnedEntry, 0, len(entries))
-	for _, entry := range entries {
-		if removed[entry.Destination] {
-			continue
-		}
-		if current, ok := updates[entry.Destination]; ok {
-			entry = current.Object
-		}
-		result = append(result, entry)
-	}
-	return result
 }

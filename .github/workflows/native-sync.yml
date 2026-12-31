@@ -24,7 +24,7 @@ jobs:
         run: go test -count=1 -run '^TestWindows(StateACL|PrivateState)' ./internal/securefs
       - run: go test -count=1 -run '^TestSame' ./internal/securefs
       - run: go test -count=1 -run '^TestInstalledSync$' ./cmd/hs
-      - run: go test -count=1 -run '^Test(Sync|Skill|Rollback|Watch|Doctor|Validate|Diff|Update|GoUpdate|Assist|Harness)' ./internal/cli
+      - run: go test -count=1 -run '^Test(Sync|Skill|Rollback|Watch|Doctor|Validate|Diff|Update|GoUpdate|Assist|Harness|Detect|Import|Source|Picker|Droid|Kiro|Offline)' ./internal/cli
       - run: go test -count=1 ./internal/agentname ./internal/skillcopy ./internal/bootstrap ./internal/syncer ./internal/markdown ./internal/mdsource ./internal/opencode ./internal/native ./internal/state ./internal/inspection ./internal/plan ./internal/prompt ./internal/handoff
       - if: runner.os == 'macOS'
         name: Show whether the remount test ran or was skipped

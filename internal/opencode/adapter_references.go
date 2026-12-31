@@ -3,6 +3,7 @@ package opencode
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -178,7 +179,11 @@ func rewriteReferences(body string, names []string, changed map[string]string) (
 	})
 	return prose(body, func(segment string) (string, error) {
 		segment = agentReference.ReplaceAllStringFunc(segment, func(match string) string {
-			return "the `" + assignedName(changed, strings.TrimPrefix(match, "@agent::")) + "` agent"
+			name := strings.TrimPrefix(match, "@agent::")
+			if !slices.Contains(names, name) {
+				return match
+			}
+			return "the `" + assignedName(changed, name) + "` agent"
 		})
 		for _, name := range ordered {
 			segment = replaceMention(segment, name, assignedName(changed, name))

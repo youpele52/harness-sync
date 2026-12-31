@@ -85,6 +85,11 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
   hs update [--check]    Check or rebuild an installed hs
   hs version [--json]
 
+Factory Droid (--target droid) and Kiro CLI V3 (--target kiro) require
+explicit selection. Offline file generation only: skills are copied, not
+linked. Unverified restrictions can withhold items or block the whole sync.
+Native defaults, user settings and project overrides remain in control.
+
 For agents that block MCP, hs disables delegation in Antigravity and skips
 the agent in Grok Build. Muse Code syncs agents even when it cannot enforce
 delegation limits. Preview with --dry-run before syncing.`)
@@ -263,7 +268,8 @@ func (f syncFlags) run() (syncer.Report, error) {
 		return r, err
 	}
 	saveChoice := func(report syncer.Report) error {
-		if err := f.confirm(report, first, len(input.Portability.Shared), len(input.Agents)); err != nil {
+		skills, agents := input.Counts()
+		if err := f.confirm(report, first, skills, agents); err != nil {
 			if errors.Is(err, prompt.ErrCanceled) {
 				return syncer.ErrCanceled
 			}
@@ -283,6 +289,19 @@ func (f syncFlags) run() (syncer.Report, error) {
 		return nil
 	}
 	if len(targets) == 0 {
+		if input.Offline("") {
+			warnings = append(warnings, input.RouteWarnings("")...)
+			for _, issue := range input.Issues {
+				warnings = append(warnings, issue.Path+": "+issue.Reason)
+			}
+			for _, item := range input.Portability.Excluded {
+				warnings = append(warnings, "excluded "+item.Name+": "+item.Reason)
+			}
+			r.Warnings = warnings
+			if err := input.CheckRoutes(); err != nil {
+				return r, err
+			}
+		}
 		if first && !f.dry {
 			if err := saveChoice(r); err != nil {
 				return r, err

@@ -15,10 +15,14 @@ import (
 	"harness-sync/internal/jsoncheck"
 	"harness-sync/internal/plan"
 	"harness-sync/internal/securefs"
+	"harness-sync/internal/skillcopy"
 	"harness-sync/internal/state"
 )
 
-const receiptVersion = 1
+const (
+	receiptVersion        = 2
+	cleanupReceiptVersion = 3
+)
 
 type RunReceipt struct {
 	Version             int                   `json:"version"`
@@ -27,6 +31,7 @@ type RunReceipt struct {
 	Created             time.Time             `json:"created"`
 	Source              string                `json:"source"`
 	Targets             []string              `json:"targets"`
+	Scopes              []receiptScope        `json:"output_scopes,omitempty"`
 	Parent              string                `json:"parent_generation,omitempty"`
 	ParentRunID         string                `json:"parent_run_id,omitempty"`
 	Backup              string                `json:"backup"`
@@ -48,6 +53,7 @@ type ReceiptEvent struct {
 
 type RecoveryRun struct {
 	preimages   map[int]string
+	guards      inverseGuards
 	pending     bool
 	Receipt     RunReceipt     `json:"receipt"`
 	Events      []ReceiptEvent `json:"events"`
@@ -60,6 +66,43 @@ var receiptWriter struct {
 	sync.Mutex
 	dir string
 	seq int
+}
+
+func (b *batch) backup() error {
+	dir := b.report.Backup
+	if b.prior.Exists {
+		data, err := readFile(b.prior.Object.Destination)
+		if err != nil || digest(data) != b.prior.Object.ContentSHA256 {
+			return fmt.Errorf("manifest changed before backup")
+		}
+		if err = writeNew(filepath.Join(dir, "manifest.json"), data); err != nil {
+			return err
+		}
+	}
+	for i, op := range b.report.Operations {
+		out := filepath.Join(dir, fmt.Sprintf("item-%06d", i))
+		before := b.observed[op.Destination].Object
+		switch before.Kind {
+		case "file":
+			data, err := readFile(op.Destination)
+			if err != nil || digest(data) != before.ContentSHA256 {
+				return fmt.Errorf("file changed before backup: %s", op.Destination)
+			}
+			if err = writeNew(out, data); err != nil {
+				return err
+			}
+		case "copy":
+			hash, err := skillcopy.Stage(op.Destination, out)
+			if err != nil || hash != before.ContentSHA256 {
+				return fmt.Errorf("copy backup failed for %s: %v", op.Destination, err)
+			}
+		case "link":
+			if err := writeNew(out, []byte(before.Target)); err != nil {
+				return err
+			}
+		}
+	}
+	return syncDir(dir)
 }
 
 func beginReceipt(b *batch, id string) error {
@@ -76,6 +119,23 @@ func beginReceipt(b *batch, id string) error {
 		manifestHash = b.prior.Object.ContentSHA256
 	}
 	r := RunReceipt{Version: receiptVersion, ID: id, Type: b.report.Mode, Created: time.Now().UTC(), Source: b.report.Source, Targets: append([]string{}, b.report.Targets...), Parent: parent, Backup: b.report.Backup, Ops: append([]plan.Intent{}, b.report.Operations...), Before: before, PriorImports: append([]state.ImportRecord{}, b.manifest.Imports...), PriorManifestSHA256: manifestHash}
+	cleanup := r.cleanupScopes()
+	if len(cleanup) != 0 {
+		r.Version = cleanupReceiptVersion
+	}
+	if len(b.Input.Routes) == 0 && len(cleanup) == 0 {
+		// Keep receipts readable by prior releases on existing-only runs.
+		r.Version = 1
+	} else {
+		for _, target := range b.Input.Targets {
+			scope, err := scopeFor(target)
+			if err != nil {
+				return err
+			}
+			r.Scopes = append(r.Scopes, scope)
+		}
+		r.Scopes = append(r.Scopes, cleanup...)
+	}
 	dir := filepath.Join(b.Input.State, "backups", id)
 	if err := encodeRecord(dir, "receipt.json", r); err != nil {
 		return err
@@ -136,7 +196,7 @@ func readRecoveryRun(root string, id string) (RecoveryRun, error) {
 	if err = json.Unmarshal(data, &result.Receipt); err != nil {
 		return result, fmt.Errorf("invalid run receipt %s: %w", id, err)
 	}
-	if result.Receipt.Version != receiptVersion || result.Receipt.ID != id || result.Receipt.Backup != dir {
+	if result.Receipt.Version < 1 || result.Receipt.Version > cleanupReceiptVersion || result.Receipt.ID != id || result.Receipt.Backup != dir {
 		return result, fmt.Errorf("untrusted run receipt %s", id)
 	}
 	events := filepath.Join(dir, "events")
@@ -178,9 +238,15 @@ func readRecoveryRun(root string, id string) (RecoveryRun, error) {
 	result.Eligibility = "blocked"
 	result.Reason = "run evidence or live outputs do not permit a safe inverse"
 	if result.Outcome == "committed" && result.Receipt.Type != "rollback" {
-		if _, planErr := inversePlan(root, result); planErr == nil {
+		planErr := result.prepareInverse()
+		if planErr == nil {
+			_, planErr = inversePlan(root, result)
+		}
+		if planErr == nil {
 			result.Eligibility = "eligible"
 			result.Reason = "verified inverse available; user confirmation required"
+		} else {
+			result.Reason = "manual review required: " + planErr.Error()
 		}
 	}
 	return result, nil

@@ -66,6 +66,8 @@ func printDetection(out io.Writer, report detectionReport, verbose bool) error {
 	}
 	o.line("")
 	o.line("Automatic sync excludes your source. Native support is unverified.")
+	o.line("Opt in with hs --target droid --dry-run or hs --target kiro --dry-run (V3 only).")
+	o.line("Personal files may also affect desktop or IDE sessions.")
 	if !verbose {
 		o.line("Add --verbose for checks and paths or --json for the full report.")
 		return o.flush(out)

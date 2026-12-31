@@ -12,8 +12,8 @@ import (
 
 var assetReference = regexp.MustCompile(`\]\((?:\./)?((?:references|scripts|assets)/[^\s#?)]+)`)
 
-func (d *diagnostic) validateAssets(q inspection.Request) {
-	for _, ids := range [][]string{q.Agents, q.Portability.Shared} {
+func (d *diagnostic) validateAssets(q inspection.Request, skills []string) {
+	for _, ids := range [][]string{q.Agents, skills} {
 		seen := map[string]string{}
 		for _, id := range ids {
 			key := strings.ToLower(id)
@@ -23,7 +23,7 @@ func (d *diagnostic) validateAssets(q inspection.Request) {
 			seen[key] = id
 		}
 	}
-	for _, skill := range q.Portability.Shared {
+	for _, skill := range skills {
 		if err := checkSkillAssets(q.Skills, skill); err != nil {
 			d.Exit = 3
 			d.Issues = append(d.Issues, finding{Code: "asset_reference", Severity: "error", Item: skill, Message: err.Error(), Remedy: "Check links under references/, scripts/ and assets/."})

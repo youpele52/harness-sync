@@ -8,7 +8,7 @@ import (
 
 // Real filesystem round trips, not native harness activation tests.
 func TestSyncEverySourceAndDestination(t *testing.T) {
-	harnesses := []string{"opencode", "claude-code", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp"}
+	harnesses := []string{"opencode", "claude-code", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp", "droid", "kiro"}
 	for _, src := range harnesses {
 		t.Run(src, func(t *testing.T) {
 			base := syntheticHome(t)
@@ -36,8 +36,14 @@ func TestSyncEverySourceAndDestination(t *testing.T) {
 			}
 			if src == "codex" {
 				write(filepath.Join(source, "agents/review.toml"), "name='review'\ndescription='Review'\ndeveloper_instructions='Prompt'\n")
+			} else if src == "opencode" {
+				write(filepath.Join(source, "agents/review.md"), "---\nmode: subagent\ndescription: Review\n---\nPrompt\n")
 			} else {
-				write(filepath.Join(source, "agents/review.md"), "---\nname: review\ndescription: Review\n---\nPrompt\n")
+				dir := "agents"
+				if src == "droid" {
+					dir = "droids"
+				}
+				write(filepath.Join(source, dir, "review.md"), "---\nname: review\ndescription: Review\n---\nPrompt\n")
 			}
 			args := []string{"--source", src, "--source-root", source}
 			if src != "pi" {
@@ -53,7 +59,10 @@ func TestSyncEverySourceAndDestination(t *testing.T) {
 			}
 			want := 2 * (len(harnesses) - 1)
 			if src == "antigravity" {
-				want-- // Without inheritMcp, Grok cannot enforce this agent's MCP limit.
+				want -= 3 // Grok, Droid and Kiro cannot verify the implicit MCP limit.
+			}
+			if src == "droid" {
+				want -= len(harnesses) - 3 // Only omp and Antigravity can remove Task and AskUser.
 			}
 			before := snapshot(t, source)
 			d := readDiagnostic(t, 0, append([]string{"diff"}, args...)...)
@@ -74,6 +83,23 @@ func TestSyncEverySourceAndDestination(t *testing.T) {
 			applied := runSync(t, 0, args...)
 			if len(applied.Completed) != want {
 				t.Fatal(applied)
+			}
+			for _, dst := range harnesses {
+				if src == dst {
+					continue
+				}
+				skills := filepath.Join(base, "targets", dst, "skills")
+				if dst == "codex" {
+					skills = filepath.Join(base, "custom-shared")
+				}
+				if readFile(t, filepath.Join(skills, "example/assets/data")) != "example asset" {
+					t.Fatalf("%s: wrong asset", dst)
+				}
+				if src == "droid" || src == "kiro" || dst == "droid" || dst == "kiro" {
+					if info, err := os.Lstat(filepath.Join(skills, "example")); err != nil || !info.IsDir() {
+						t.Fatalf("%s: expected independent copy: %v", dst, err)
+					}
+				}
 			}
 			for _, path := range applied.Completed {
 				if _, err := os.Stat(path); err != nil {

@@ -43,11 +43,15 @@ type Request struct {
 	Targets                  []Target
 	Names                    agentname.Table        // nil uses the built-in names
 	SkillNames               map[string]SkillNaming // by render target, only where a skill is renamed
+	Routes                   map[string]Route
 	PreparePi, Prune, Status bool
 }
 
 // Inspect opens one manifest snapshot and checks overlap across every target.
 func Inspect(req Request) (*plan.TargetInspection, error) {
+	if err := req.CheckRoutes(); err != nil {
+		return nil, err
+	}
 	sourceRoots, sourceSkills, statePath := req.Roots, req.Skills, req.State
 	sourceAgents, issues, portability, rendered, specs := req.Agents, req.Issues, req.Portability, req.Rendered, req.Targets
 	preparePi, prune, skipUnrequested := req.PreparePi, req.Prune && !req.Status, req.Source != "opencode" || len(issues) > 0
@@ -87,7 +91,7 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 	if !covered {
 		return nil, fmt.Errorf("skill source is outside declared source roots")
 	}
-	snapshot, err := plan.SnapshotSkills(sourceSkills, portability.Shared)
+	snapshot, err := plan.SnapshotSkills(sourceSkills, req.SnapshotNames())
 	if err != nil {
 		return nil, fmt.Errorf("inspect supporting skill assets: %w", err)
 	}
@@ -135,7 +139,7 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 		for _, agent := range profiles {
 			candidates = append(candidates, plan.AgentCandidate{Name: agent.Name, Content: []byte(agent.Content)})
 		}
-		if spec.Name == "pi" {
+		if spec.Name == "pi" && !req.Offline(spec.Name) {
 			if !preparePi && len(profiles) > 0 {
 				return nil, fmt.Errorf("Pi agent preparation was not requested")
 			}
@@ -162,7 +166,7 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 			}
 		}
 		skillPath, agentPath, suffix := layout.skills, layout.agents, layout.suffix
-		skillIntents, err := plan.SkillLinkIntents(sourceSkills, skillPath, portability.Shared)
+		skillIntents, err := req.SkillIntents(spec.Name, skillPath)
 		if err != nil {
 			return nil, err
 		}
@@ -179,7 +183,11 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 		for _, file := range files {
 			desired = append(desired, file.Desired)
 		}
-		scopes = append(scopes, plan.TargetOutputScope{Target: spec.Name, Root: skillPath, Artifact: "skill", SkipStale: skipUnrequested}, plan.TargetOutputScope{Target: spec.Name, Root: agentPath, Artifact: "agent", Suffix: suffix, SkipStale: skipUnrequested})
+		// Partial groups may own aliases that cannot be inferred from today's names.
+		scopes = append(scopes,
+			plan.TargetOutputScope{Target: spec.Name, Root: skillPath, Artifact: "skill", SkipStale: skipUnrequested || req.Withheld(spec.Name, false)},
+			plan.TargetOutputScope{Target: spec.Name, Root: agentPath, Artifact: "agent", Suffix: suffix, SkipStale: skipUnrequested || req.Withheld(spec.Name, true)},
+		)
 		capabilities = append(capabilities, layout.capabilities...)
 		warnings = append(warnings, layout.warnings...)
 	}
@@ -209,6 +217,7 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 	if err != nil {
 		return nil, err
 	}
+	req.protectAliases(&inspection.Intents, scopes)
 	for i := range inspection.Capabilities {
 		if inspection.Capabilities[i].Target == "" {
 			inspection.Capabilities[i].Target = "pi"
@@ -227,7 +236,9 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 	}
 	inspection.Capabilities = append(capabilities, inspection.Capabilities...)
 	for _, spec := range ordered {
-		if spec.Name == "grok" {
+		inspection.Warnings = append(inspection.Warnings, req.RouteWarnings(spec.Name)...)
+		inspection.Skipped = append(inspection.Skipped, req.Routes[spec.Name].skipped...)
+		if spec.Name == "grok" && !req.Offline(spec.Name) {
 			for _, name := range byRenderer[spec.Name].Skipped {
 				inspection.Skipped = append(inspection.Skipped, plan.TargetSkipped{Target: spec.Name, Artifact: "agent", Name: name, Reason: mdsource.GrokMCPWarning})
 			}
@@ -237,7 +248,7 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 			if strings.HasPrefix(issue.Path, "skills/") {
 				artifact = "source-skill"
 			}
-			if req.Source == "opencode" || strings.HasPrefix(issue.Path, "agents/") || strings.Contains(issue.Path, "#agent.") || strings.Contains(issue.Path, "#agents.") || strings.Contains(issue.Path, "#mode.") {
+			if req.Source == "opencode" || strings.HasPrefix(issue.Path, model.AgentDir(req.Source)+"/") || strings.Contains(issue.Path, "#agent.") || strings.Contains(issue.Path, "#agents.") || strings.Contains(issue.Path, "#mode.") {
 				artifact = "source-agent"
 			}
 			inspection.Skipped = append(inspection.Skipped, plan.TargetSkipped{Target: spec.Name, Artifact: artifact, Name: issue.Path, Reason: issue.Reason})
@@ -258,6 +269,9 @@ func Inspect(req Request) (*plan.TargetInspection, error) {
 			return nil, err
 		}
 	}
+	if err := inspectKiroAliases(ordered, desired, &inspection); err != nil {
+		return nil, err
+	}
 	if err := attachTransition(&inspection, req); err != nil {
 		return nil, err
 	}
@@ -271,7 +285,7 @@ func Renderer(target string) string {
 	switch target {
 	case "claude-code":
 		return "claude"
-	case "opencode", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp":
+	case "opencode", "codex", "pi", "grok", "antigravity", "muse", "copilot", "devin-local", "omp", "droid", "kiro":
 		return target
 	default:
 		return ""

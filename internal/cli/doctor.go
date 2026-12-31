@@ -165,6 +165,12 @@ func (d *diagnostic) health(dir string, f diagnosticFlags) {
 }
 
 func nativeEvidence(item detection) string {
+	switch item.Name {
+	case "droid":
+		return "Unverified. Check /droids and the Effective view in /skills; project overrides and disabled skills can change what loads."
+	case "kiro":
+		return "Unverified. Confirm Kiro CLI V3, then check global agents, skills and custom-agent visibility separately. The IDE may share these files."
+	}
 	step := map[string]string{"opencode": "Check the agent list and skill picker in OpenCode.", "claude-code": "Check /agents and the skill menu in Claude Code.", "codex": "Check /skills and the custom agent list in Codex.", "pi": "Check pi-subagents and the Pi skill picker.", "grok": "Check the agents and skills lists in Grok Build.", "copilot": "Check the agent picker and skill list in Copilot CLI.", "antigravity": "Check the agents and skills lists in Antigravity.", "muse": "Check the skills list and ask Muse Code to run a named agent.", "devin-local": "Check the agent and skill selectors in Devin Local.", "omp": "Check the skill list and task agents in Oh My Pi."}[item.Name]
 	return "Unverified. " + step
 }

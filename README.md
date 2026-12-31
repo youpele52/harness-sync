@@ -237,6 +237,8 @@ Registered copies are not user-authored definitions. Local edits are preserved, 
 
 ## Select destinations
 
+**Checkout preview: [Factory Droid and Kiro CLI V3](#factory-droid-and-kiro-cli-v3)** require explicit selection. Neither joins automatic sync or watch, even with its launcher installed.
+
 Automatic selection uses named launchers on `PATH` and desktop metadata candidates. An old configuration directory or a generic `agent` executable alone does not qualify. `hs detect --json` exposes `automatic_candidate`; it does not certify authenticity, native recognition, permissions or delegation. The source is always excluded. Use a trusted `PATH` and review the selected destinations. Explicit targets do not require a launcher and can create missing directories.
 
 ```sh
@@ -260,10 +262,31 @@ Repeat the same selection for every command. With a single `--target`, `--target
 | `copilot`     | `~/.copilot`                           | `agents/*.agent.md`                                         |
 | `devin-local` | `~/.config/devin` or `%APPDATA%\devin` | `agents/*.md`, Desktop recognition unverified               |
 | `omp`         | `~/.omp/agent`                         | `agents/*.md`                                               |
+| `droid`       | Factory user root under the OS home | Markdown in the personal droids collection; explicit only |
+| `kiro`        | Absolute `KIRO_HOME` or Kiro user root under the OS home | V3 Markdown output; reads Markdown and inline JSON; explicit only |
 
 Skills are directories containing `SKILL.md` and supporting assets under `skills/`. Codex uses the shared `~/.agents/skills` instead. On macOS and Linux, skill directories are symlinks. Windows uses verified copies without needing Developer Mode. `--copy-skills` opts into copies for new skills elsewhere. Existing outputs retain their mode. Rerun sync to refresh copies and rendered agent files. Unsupported or incomplete definitions and translation losses are reported. Do not assume hooks, tool permissions, models or automatic delegation transfer.
 
 Pi uses its native `skills/` directory. When Pi settings already point to the source directory, `hs` leaves that entry alone and avoids duplicating those skills. It warns because existing discovery can expose excluded skills. A `pi-subagents` package reference enables agent preparation, not proof of loading. Otherwise agents are skipped unless `--prepare-pi-agents` or `--bootstrap` is explicit. `hs --target pi --bootstrap` can install `npm:pi-subagents@0.65.0`, backs up settings first and checks the package and offline doctor. Normal sync never installs anything.
+
+### Factory Droid and Kiro CLI V3
+
+These checkout adapters work offline. Preview each destination before applying. Personal definitions can also affect IDE sessions. A clean preview means the eligible files match, **not** that the CLI has loaded them or enforced their permissions.
+
+```sh
+hs --source claude-code --target droid --dry-run
+hs validate --source opencode --target kiro
+hs diff --source opencode --target kiro
+hs --import-from kiro --dry-run
+```
+
+- **Respect native defaults and existing user overrides.** `hs` writes definitions, not permission rules, model choices, hooks, project configuration or approval settings. It does not activate a CLI engine. Edited outputs and competing profiles block replacement. Harness Assist offers copy/display only. Install the operating skill explicitly with `hs skill install --target droid` or `--target kiro`; `--all` does not add either registration.
+- **Factory Droid:** A plain `worker` becomes `worker-custom`. Mission helpers are reserved, not imported. Custom droids cannot delegate or ask questions. On export, only Oh My Pi and Antigravity can currently receive plain droids with both capabilities removed. A skill disabled in either personal settings layer stays out. `hs` does not rename a skill to get around a disable.
+- **Kiro CLI V3:** Use a matching name and filename with an inline prompt. Migrate legacy profiles in Kiro first. A competing JSON profile blocks Markdown publication and restoration. An explicit absolute root takes priority over `KIRO_HOME`. If `KIRO_AGENT_CONFIG_DIR` is set, specify the relevant root explicitly. Resolve that override before importing into a saved Kiro default. `hs` never upgrades a profile or enables inherited resources.
+- **Both directions:** Skills are verified copies on every OS, never live links. Plain skills and compatible agents can transfer. Unverified limits, including a strict read-only tool list, can withhold an agent. Manual-only, nested, command-bearing or permission-bearing skills can also be withheld. Existing copies stay put and may still run. Check warnings for shared folders and native overrides.
+- **OpenCode agents:** Use an explicit `subagent` or `all` mode for custom agents you intend to share. Built-in overrides, primary-only agents and agents without a mode stay in OpenCode. Their files alone cannot establish that another harness may invoke them with the same limits.
+- **Imports and undo:** Syncing back to the original folder leaves imported originals alone, even if they were renamed on import. Use a separate destination folder for each harness. If an old copy conflicts with a withheld item, resolve the warning before syncing again.
+- **Incomplete input:** If every item for a selected route is withheld, the whole batch stops with exit 3. With some eligible items, ordinary sync or import can proceed, but `--prune` is blocked. Correct the source and restart a stopped watch. Before undoing changes, stop watch and preview `hs rollback --dry-run`. Use the same build for recovery: older versions may not understand new receipts or saved harness names.
 
 ### When names clash
 
