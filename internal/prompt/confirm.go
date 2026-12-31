@@ -29,14 +29,16 @@ func confirm(input io.Reader, output io.Writer) (bool, error) {
 	for {
 		var one [1]byte
 		if _, err := io.ReadFull(input, one[:]); err != nil {
+			_ = finishPrompt(output)
 			return false, canceledOr(err)
 		}
 		switch value := one[0]; value {
 		case 3, 4, 27:
+			_ = finishPrompt(output)
 			return false, ErrCanceled
 		case '\r', '\n':
 			text := strings.ToLower(string(answer))
-			return text == "y" || text == "yes", writeCRLF(output)
+			return text == "y" || text == "yes", finishPrompt(output)
 		case 8, 127:
 			if len(answer) > 0 {
 				answer = answer[:len(answer)-1]
@@ -46,6 +48,7 @@ func confirm(input io.Reader, output io.Writer) (bool, error) {
 			}
 		default:
 			if value < 32 || value > 126 || len(answer) >= 16 {
+				_ = finishPrompt(output)
 				return false, ErrCanceled
 			}
 			answer = append(answer, value)

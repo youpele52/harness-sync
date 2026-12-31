@@ -55,6 +55,7 @@ func sourceCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		return 0
 	}
 	if len(args) == 0 || (args[0] != "show" && args[0] != "set" && args[0] != "reset") {
+		flags.SetOutput(plainLog{stderr})
 		flags.Usage()
 		return 2
 	}
@@ -87,7 +88,7 @@ func sourceCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 			}
 		}
 		if errors.Is(err, prompt.ErrCanceled) {
-			fmt.Fprintln(stdout, "Canceled.")
+			message(stdout, info, "Canceled.")
 			return 130
 		}
 		if err == nil {
@@ -113,8 +114,9 @@ func sourceCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		Errors        []string    `json:"errors"`
 		ExitCode      int         `json:"exit_code"`
 	}{FormatVersion: 1, Source: preference.Source, StateDir: root, Errors: []string{}}
-	if note := state.RetiredError(preference.Source); note != nil && err == nil {
-		result.Note = note.Error() + " Choose another default with hs source set HARNESS."
+	retired := state.RetiredError(preference.Source)
+	if retired != nil && err == nil {
+		result.Note = retired.Error() + " Choose another default with hs source set HARNESS."
 	}
 	if err != nil {
 		result.Errors = append(result.Errors, err.Error())
@@ -131,22 +133,36 @@ func sourceCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 		outputErr = enc.Encode(result)
+		stderr = plainLog{stderr}
 	} else if err != nil {
-		_, outputErr = fmt.Fprintln(stderr, err)
-	} else if preference.Source == "" {
-		_, outputErr = fmt.Fprintln(stdout, "Default source: Not configured")
+		_, outputErr = message(stderr, failure, err)
 	} else {
-		_, outputErr = fmt.Fprintln(stdout, "Default source:", harnessName(preference.Source))
-		if outputErr == nil && result.Note != "" {
-			_, outputErr = fmt.Fprintln(stdout, result.Note)
+		label := harnessName(preference.Source)
+		if preference.Source == "" {
+			label = "Not configured"
+		}
+		o := newOutput(stdout)
+		if o.rich {
+			o.heading("Default source", label, info)
+			if retired != nil {
+				o.styled(warning, "Warning: %s", retired)
+				o.line("Choose another default with:")
+				o.command("hs source set HARNESS")
+			}
+			outputErr = o.flush(stdout)
+		} else {
+			_, outputErr = message(stdout, bold, "Default source:", label)
+			if outputErr == nil && result.Note != "" {
+				_, outputErr = message(stdout, warning, result.Note)
+			}
 		}
 	}
 	if outputErr != nil {
-		fmt.Fprintln(stderr, outputErr)
+		message(stderr, failure, outputErr)
 		return 3
 	}
 	if !*machine {
-		result.Assistance.offer(stderr, ui, *dir, "")
+		result.Assistance.offer(stderr, ui, *dir, "", false)
 	}
 	return result.ExitCode
 }

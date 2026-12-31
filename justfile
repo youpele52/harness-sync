@@ -54,7 +54,7 @@ alias run := sync
 alias hs := sync
 alias run-hs := sync
 
-# Discover harnesses without launching them.
+# Show detected installations, sync selection and config paths without launching harnesses.
 detect *args:
     @just sync detect "$@"
 
@@ -136,7 +136,7 @@ diff *args:
 rollback *args:
     @just sync rollback "$@"
 
-# Read or manage the bundled harness-sync skill.
+# Read or manage the bundled guide. Pipe the output for raw Markdown.
 skill *args:
     @just sync skill "$@"
 

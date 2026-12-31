@@ -13,6 +13,8 @@ Kiro requires V3. Both routes use independent skill copies. If all definitions a
 
 These examples are previews unless explicitly marked. Replace names and paths only after inspecting `hs detect --json` and `hs source show --json`.
 
+In the human `hs detect` table, Installed means a launcher or desktop candidate was found, not that native support was verified. Undetected harnesses have no displayed config path. Use `--verbose` for checked locations.
+
 ```sh
 hs version
 hs detect --json

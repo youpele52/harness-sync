@@ -13,7 +13,15 @@ See what changed in harness-sync, which features are available in the latest dow
 - **[Resolve conflicts and undo changes](#resolve-conflicts-and-undo-changes):** Review local edits and preview what a rollback would restore.
 - **[Keep your tools in sync](#keep-your-tools-in-sync):** Watch your source for edits and update harness-sync without reinstalling it manually.
 
-## Unreleased
+## Changes since v0.1.4 (31 December, 2026)
+
+These changes are available in the checkout, not in the published v0.1.4 download.
+
+### Read Terminal Reports at a Glance
+
+- **See what happened:** Terminal reports separate the result, conflicts, warnings and next steps. Set `NO_COLOR` to keep the layout without color.
+- **Review Muse Code permissions:** Read the delegation warning once, then see which agents it affects and which helpers each was meant to use.
+- **Read the guide in your terminal:** `hs skill` and `hs skill --full` format headings, lists and examples. Pipe either command to get the original Markdown.
 
 ### Preview Factory Droid and Kiro CLI V3
 

@@ -51,8 +51,8 @@ func runSkillOperation(command string, args []string, out, stderr io.Writer, ui 
 		if opts.machine {
 			_ = json.NewEncoder(stderr).Encode(map[string]any{"error": err.Error(), "assistance": a, "exit_code": 3})
 		} else {
-			fmt.Fprintln(stderr, err)
-			a.offer(stderr, ui, opts.stateDir, "")
+			message(stderr, failure, err)
+			a.offer(stderr, ui, opts.stateDir, "", false)
 		}
 		return 3
 	}
@@ -64,7 +64,10 @@ func runSkillOperation(command string, args []string, out, stderr io.Writer, ui 
 		return fail(fmt.Errorf("unknown skill target %q", opts.target))
 	}
 	if opts.dry && command == "status" {
-		fmt.Fprintln(stderr, "--dry-run is not applicable to status")
+		if opts.machine {
+			stderr = plainLog{stderr}
+		}
+		message(stderr, failure, "--dry-run is not applicable to status")
 		return 2
 	}
 	stateDir, err := preferenceDir(opts.stateDir)
@@ -158,21 +161,21 @@ func runSkillOperation(command string, args []string, out, stderr io.Writer, ui 
 		result.Items = append(result.Items, item)
 	}
 	if opts.dry {
-		return emitSkillResult(result, opts.machine, out, stderr)
+		return emitSkillResult(result, "Preview", opts.machine, out, stderr)
 	}
 	if !hasSkillMutation(result.Items) {
-		return emitSkillResult(result, opts.machine, out, stderr)
+		return emitSkillResult(result, "No changes applied", opts.machine, out, stderr)
 	}
 	if !opts.yes {
 		if !opts.machine {
-			emitSkillResult(result, false, out, stderr)
+			emitSkillResult(result, "Preview", false, out, stderr)
 		}
 		if opts.machine || ui == nil {
 			return fail(errors.New("mutations require --yes for automation or an interactive confirmation; use --dry-run to preview"))
 		}
 		approved, promptErr := ui.Confirm("Apply the listed harness-sync skill changes?")
 		if promptErr != nil || !approved {
-			fmt.Fprintln(out, "Canceled.")
+			message(out, info, "Canceled.")
 			return 130
 		}
 	}
@@ -207,7 +210,7 @@ func runSkillOperation(command string, args []string, out, stderr io.Writer, ui 
 	if err != nil {
 		return fail(err)
 	}
-	return emitSkillResult(result, opts.machine, out, stderr)
+	return emitSkillResult(result, "Changes applied", opts.machine, out, stderr)
 }
 
 func revalidateSkillPreview(command string, targets []skillTarget, registrations skillRegistrationFile, result skillResult) error {

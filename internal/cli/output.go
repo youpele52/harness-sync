@@ -11,8 +11,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/clipperhouse/displaywidth"
 	"golang.org/x/term"
 
+	"harness-sync/internal/prompt"
 	"harness-sync/internal/state"
 )
 
@@ -20,21 +22,77 @@ import (
 // uses the original report values, never these abbreviated display strings.
 type output struct {
 	strings.Builder
-	width int
-	home  string
+	width            int
+	home             string
+	margin           string
+	tty, rich, color bool
 }
 
 func newOutput(w io.Writer) *output {
-	width := 80
-	if f, ok := w.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+	o := &output{width: 80}
+	o.home, _ = os.UserHomeDir()
+	_, plain := w.(plainLog)
+	for log, ok := w.(plainLog); ok; log, ok = w.(plainLog) {
+		w = log.Writer
+	}
+	if f, ok := w.(*os.File); ok && f != nil && term.IsTerminal(int(f.Fd())) {
+		o.tty = true
+		o.rich = !plain && !agentEnvironment() && prompt.ReportTerminal(f)
+		_, noColor := os.LookupEnv("NO_COLOR")
+		o.color = o.rich && !noColor
 		if cols, _, err := term.GetSize(int(f.Fd())); err == nil && cols > 0 {
-			width = cols
+			o.width = min(cols, 100)
 		}
 	} else if cols, err := strconv.Atoi(os.Getenv("COLUMNS")); err == nil && cols > 0 {
-		width = cols
+		o.width = min(cols, 100)
 	}
-	home, _ := os.UserHomeDir()
-	return &output{width: max(24, min(width, 100)), home: home}
+	if o.rich {
+		o.setMargins()
+	} else {
+		o.width = max(24, o.width)
+	}
+	return o
+}
+
+// Budget both edges before wrapping. On very narrow terminals keep every cell.
+func (o *output) setMargins() {
+	switch {
+	case o.width >= 80:
+		o.margin = "   "
+	case o.width >= 40:
+		o.margin = "  "
+	case o.width >= 24:
+		o.margin = " "
+	}
+	o.width -= 2 * len(o.margin)
+}
+
+// Add the gutter once per nonempty line, before any styling or indentation.
+// Looking at the builder also handles Reset between agent definitions.
+func (o *output) startLine() {
+	if o.margin != "" && (o.Len() == 0 || o.String()[o.Len()-1] == '\n') {
+		o.Builder.WriteString(o.margin)
+	}
+}
+
+func (o *output) WriteByte(b byte) error {
+	if b != '\n' {
+		o.startLine()
+	}
+	return o.Builder.WriteByte(b)
+}
+
+func (o *output) WriteString(s string) (int, error) {
+	if o.margin == "" {
+		return o.Builder.WriteString(s)
+	}
+	for line := range strings.Lines(s) {
+		if line != "\n" {
+			o.startLine()
+		}
+		o.Builder.WriteString(line)
+	}
+	return len(s), nil
 }
 
 func (o *output) flush(w io.Writer) error { _, err := io.WriteString(w, o.String()); return err }
@@ -72,12 +130,20 @@ func countLabel(n int, label string) string {
 }
 
 func (o *output) line(format string, args ...any) {
+	if o.rich {
+		o.styled(normal, format, args...)
+		return
+	}
+	raw := fmt.Sprintf(format, args...)
+	if o.tty {
+		raw = terminalText(raw)
+	}
 	text := strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return ' '
 		}
 		return r
-	}, fmt.Sprintf(format, args...))
+	}, raw)
 	if utf8.RuneCountInString(text) <= o.width {
 		o.WriteString(strings.TrimRight(text, " "))
 		o.WriteByte('\n')
@@ -106,13 +172,28 @@ func (o *output) line(format string, args ...any) {
 }
 
 func (o *output) section(title string) {
-	if o.Len() > 0 {
-		o.WriteByte('\n')
+	style := bold
+	switch title {
+	case "Errors", "Conflicts":
+		style = failure
+	case "Warnings":
+		style = warning
 	}
-	o.line("%s", title)
+	o.block(style, title)
 }
 
 func (o *output) row(label, value string) {
+	if o.rich {
+		label, value = terminalText(label), terminalText(value)
+		n := displaywidth.String(label)
+		if n > 20 || o.width < 52 && displaywidth.String(value)+24 > o.width {
+			o.styled(bold, "  %s", label)
+			o.line("    %s", value)
+			return
+		}
+		o.line("  %s%s  %s", label, strings.Repeat(" ", 20-n), value)
+		return
+	}
 	if len(label) > 20 || (len(value)+24 > o.width && o.width < 52) {
 		o.line("  %s", label)
 		o.line("    %s", value)
@@ -142,7 +223,11 @@ func parseOptions(flags *flag.FlagSet, args []string, stdout io.Writer) (int, bo
 	flags.SetOutput(stderr)
 	flags.Usage = usage
 	if err == flag.ErrHelp {
-		flags.SetOutput(stdout)
+		if len(args) == 1 {
+			flags.SetOutput(stdout)
+		} else {
+			flags.SetOutput(plainLog{stdout})
+		}
 		usage()
 		return 0, true
 	}
@@ -150,7 +235,8 @@ func parseOptions(flags *flag.FlagSet, args []string, stdout io.Writer) (int, bo
 		if err == nil {
 			err = fmt.Errorf("unexpected argument %q", flags.Arg(0))
 		}
-		o := newOutput(stderr)
+		flags.SetOutput(plainLog{stderr})
+		o := newOutput(flags.Output())
 		o.line("Error: %s", err)
 		_ = o.flush(stderr)
 		usage()
@@ -184,12 +270,54 @@ func optionValue(name string) string {
 	}
 }
 
-func printOptions(flags *flag.FlagSet, usage string) {
-	o := newOutput(flags.Output())
-	for _, line := range strings.Split(usage, "\n") {
+func (o *output) usage(usage string) {
+	if o.rich {
+		o.title(1, bold, "Usage")
+		usage = "  " + strings.TrimPrefix(usage, "Usage: ")
+	}
+	for line := range strings.SplitSeq(usage, "\n") {
 		o.line("%s", line)
 	}
+}
+
+func printOptions(flags *flag.FlagSet, usage string) {
+	printCommandOptions(flags, usage, nil, 0, "")
+}
+
+type commandExample struct {
+	command, description string
+}
+
+func printCommandOptions(flags *flag.FlagSet, usage string, examples []commandExample, plainWidth int, notes string) {
+	w := flags.Output()
+	for _, name := range []string{"json", "report"} {
+		if f := flags.Lookup(name); f != nil && f.Value.String() == "true" {
+			w = plainLog{w}
+			break
+		}
+	}
+	o := newOutput(w)
+	o.usage(usage)
+	commands := o.table(tableColumn{"Command", 26}, tableColumn{"Description", 24})
+	commands.literalKey = true
+	for _, example := range examples {
+		if o.rich {
+			commands.row(example.command, example.description)
+		} else if example.description == "" {
+			o.line("  %s", example.command)
+		} else {
+			o.line("  %-*s%s", plainWidth, example.command, example.description)
+		}
+	}
+	if notes != "" {
+		o.line("")
+		for line := range strings.SplitSeq(notes, "\n") {
+			o.line("%s", line)
+		}
+	}
 	o.section("Options")
+	options := o.table(tableColumn{"Flag", 26}, tableColumn{"Description", 24})
+	options.literalKey = true
 	flags.VisitAll(func(f *flag.Flag) {
 		label := "--" + f.Name
 		if boolean, ok := f.Value.(interface{ IsBoolFlag() bool }); !ok || !boolean.IsBoolFlag() {
@@ -202,7 +330,9 @@ func printOptions(flags *flag.FlagSet, usage string) {
 		if f.Name == "workers" {
 			usage += " (default " + f.DefValue + ")"
 		}
-		if len(label) > 20 || o.width < 60 {
+		if o.rich {
+			options.row(label, usage)
+		} else if len(label) > 20 || o.width < 60 {
 			o.line("  %s", label)
 			o.line("    %s", usage)
 		} else {

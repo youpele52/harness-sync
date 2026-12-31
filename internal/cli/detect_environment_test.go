@@ -8,6 +8,34 @@ import (
 	"testing"
 )
 
+func TestDetectSeparatesLauncherAndConfigFailures(t *testing.T) {
+	home := syntheticHome(t)
+	t.Setenv("COLUMNS", "100")
+	t.Setenv("CODEX_HOME", "relative")
+	t.Setenv("CLAUDE_CONFIG_DIR", "relative")
+	mockLauncher(t, home, "opencode")
+	mockLauncher(t, home, "claude")
+	var out, stderr bytes.Buffer
+	// No desktop locations are available, but the OpenCode launcher was found.
+	if code := detectWithDesktop(nil, &out, &stderr, func(string) []string { return nil }); code != 0 {
+		t.Fatalf("exit %d: %s", code, &stderr)
+	}
+	lines := make(map[string]bool)
+	for line := range strings.Lines(out.String()) {
+		lines[strings.Join(strings.Fields(line), " ")] = true
+	}
+	for _, want := range []string{
+		"Codex No Check failed",
+		"Claude Code Yes Check failed",
+		"OpenCode Yes Check failed " + filepath.Join("~", ".config", "opencode"),
+		"Devin Local Unknown Check failed",
+	} {
+		if !lines[want] {
+			t.Fatalf("missing %q in %s", want, &out)
+		}
+	}
+}
+
 func TestDetectReportsInvalidRootOverride(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

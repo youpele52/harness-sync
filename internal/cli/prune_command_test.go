@@ -12,6 +12,19 @@ import (
 	"harness-sync/internal/syncer"
 )
 
+func TestSyncShellQuoteWindowsAdvice(t *testing.T) {
+	for path, safe := range map[string]bool{
+		`\\server\Team State\`: false,
+		`C:\Team “State”`:      false,
+		`C:\Team State`:        true,
+		`C:\`:                  true,
+	} {
+		if printableCommand(shellQuote(path, "windows"), "windows") != safe {
+			t.Errorf("unexpected command advice for %q", path)
+		}
+	}
+}
+
 func TestSyncShellQuote(t *testing.T) {
 	for _, test := range []struct{ goos, arg, want string }{
 		{"darwin", "antigravity=/Users/a/.gemini/config", "antigravity=/Users/a/.gemini/config"},

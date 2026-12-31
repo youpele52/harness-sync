@@ -35,10 +35,10 @@ func watchReport(out io.Writer, f syncFlags, r syncer.Report) error {
 			Assistance *assistance `json:"assistance,omitempty"`
 		}{"watch", r, a})
 	}
-	if err := printSummary(out, r, f.verbose); err != nil {
+	if err := printSummary(out, r, f); err != nil {
 		return err
 	}
-	a.offer(out, nil, f.state, "")
+	a.offer(out, nil, f.state, "", showsRecovery(r))
 	return nil
 }
 
@@ -51,14 +51,20 @@ func watchFailure(out io.Writer, f syncFlags, s syncer.WatchStatus, cause error)
 		}{s, a})
 	}
 	o := newOutput(out)
-	o.line("Watch %s: %s", s.Status, s.Error)
+	if o.rich {
+		o.heading("Watch", s.Status, failure)
+		o.watchScope(s)
+		o.styled(failure, "Error: %s", s.Error)
+	} else {
+		o.line("Watch %s: %s", s.Status, s.Error)
+	}
 	if s.Status == "paused" {
 		o.line("Waiting for the next source edit.")
 	}
 	if err := o.flush(out); err != nil {
 		return err
 	}
-	a.offer(out, nil, f.state, "")
+	a.offer(out, nil, f.state, "", false)
 	return nil
 }
 

@@ -80,9 +80,16 @@ func runAutomaticUpdate(out io.Writer, exe, running string, transport http.Round
 	defer cancel()
 	latest, newer, err := checkRelease(ctx, transport, current)
 	if err == nil && newer {
-		fmt.Fprintf(out, "Updating hs %s → %s…\n", current, latest.Tag)
+		message(out, info, fmt.Sprintf("Updating hs %s → %s…", current, latest.Tag))
 		if err := applyRelease(context.Background(), transport, exe, current, latest, out); err != nil {
-			fmt.Fprintf(out, "Automatic update failed: %v. Retry with hs update.\n", err)
+			o := newOutput(out)
+			if o.rich {
+				o.styled(warning, "Automatic update failed: %v. Retry with:", err)
+				o.command("hs update")
+				_ = o.flush(out)
+			} else {
+				message(out, warning, fmt.Sprintf("Automatic update failed: %v. Retry with hs update.", err))
+			}
 		}
 	}
 }

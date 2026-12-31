@@ -64,6 +64,43 @@ func TestPassiveDesktopCandidates(t *testing.T) {
 	}
 }
 
+func TestDetectDevinDesktopWithExcludedConfig(t *testing.T) {
+	home := syntheticHome(t)
+	t.Setenv("COLUMNS", "100")
+	apps := filepath.Join(home, "apps")
+	legacy := filepath.Join(home, ".windsurf")
+	if err := os.Mkdir(legacy, 0700); err != nil {
+		t.Fatal(err)
+	}
+	switch runtime.GOOS {
+	case "darwin":
+		writeFile(t, filepath.Join(apps, "Devin.app", "Contents", "Info.plist"), strings.ReplaceAll(sampleBundle, "OpenCode", "Devin"))
+	case "linux":
+		writeFile(t, filepath.Join(apps, "devin.desktop"), "[Desktop Entry]\nType=Application\nName=Devin\nExec=devin\n")
+	case "windows":
+		t.Setenv("APPDATA", legacy)
+		writeFile(t, filepath.Join(apps, "Devin", "Devin.exe"), "MZfixture")
+	default:
+		t.Skip("no native desktop layout")
+	}
+	if runtime.GOOS != "windows" {
+		if err := os.Symlink(legacy, filepath.Join(home, ".config", "devin")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, stderr bytes.Buffer
+	dirs := func(string) []string { return []string{apps} }
+	if code := detectWithDesktop(nil, &out, &stderr, dirs); code != 0 {
+		t.Fatal(code, stderr.String())
+	}
+	for line := range strings.Lines(out.String()) {
+		if strings.Join(strings.Fields(line), " ") == "Devin Local Yes Check failed" {
+			return
+		}
+	}
+	t.Fatal(out.String())
+}
+
 func TestDesktopMetadataAmbiguity(t *testing.T) {
 	for _, raw := range []string{"bplist00", strings.Replace(sampleBundle, "OpenCode", "Windsurf", 1), strings.Replace(sampleBundle, "Nested", "CFBundleIdentifier", 1), strings.Replace(sampleBundle, "1.0</string>", "</string>", 1)} {
 		if _, err := bundleMetadata([]byte(raw)); err == nil {

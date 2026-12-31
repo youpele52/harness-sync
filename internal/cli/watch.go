@@ -72,17 +72,20 @@ func watchCommand(args []string, out, stderr io.Writer) int {
 				e = json.NewEncoder(out).Encode(status)
 			} else {
 				o := newOutput(out)
-				o.line("Watch   %s", status.Status)
+				style := info
+				if status.Exit != 0 || status.Error != "" {
+					style = failure
+				}
+				o.heading("Watch", status.Status, style)
 				if status.Source != "" {
-					o.line("Source: %s", harnessName(status.Source))
-					o.line("Targets: %s", strings.Join(status.Targets, ", "))
-					o.line("Last update: %s", status.Updated.Format(time.RFC3339))
+					o.watchScope(status)
+					o.reportField("Last update", status.Updated.Format(time.RFC3339))
 					if !status.LastSuccess.IsZero() {
-						o.line("Last success: %s", status.LastSuccess.Format(time.RFC3339))
+						o.reportField("Last success", status.LastSuccess.Format(time.RFC3339))
 					}
 				}
 				if status.Error != "" {
-					o.line("Error: %s", status.Error)
+					o.styled(failure, "Error: %s", status.Error)
 				}
 				e = o.flush(out)
 			}
@@ -108,6 +111,19 @@ func watchCommand(args []string, out, stderr io.Writer) int {
 		return 3
 	}
 	return 0
+}
+
+func (o *output) watchScope(s syncer.WatchStatus) {
+	if s.Source != "" {
+		o.reportField("Source", harnessName(s.Source))
+	}
+	if o.rich {
+		if len(s.Targets) > 0 {
+			o.row("Targets", harnessLabels(s.Targets))
+		}
+	} else {
+		o.line("Targets: %s", strings.Join(s.Targets, ", "))
+	}
 }
 
 func pinWatch(dir string, f syncFlags) (*watchScope, error) {
@@ -197,6 +213,9 @@ func (w *watchScope) guard(q inspection.Request) error {
 }
 
 func runWatch(ctx context.Context, dir string, f syncFlags, out io.Writer) (result error) {
+	if !f.machine {
+		f.cleanup = &cleanupScope{}
+	}
 	w, err := pinWatch(dir, f)
 	if err != nil {
 		return err
@@ -241,8 +260,13 @@ func runWatch(ctx context.Context, dir string, f syncFlags, out io.Writer) (resu
 		if f.dry {
 			mode = "Preview only"
 		}
-		o.line("Watch   %s", mode)
-		o.line("%s → %s  (Ctrl+C to stop)", harnessName(status.Source), strings.Join(status.Targets, ", "))
+		o.heading("Watch", mode, info)
+		if o.rich {
+			o.watchScope(status)
+			o.line("Ctrl+C to stop")
+		} else {
+			o.line("%s → %s  (Ctrl+C to stop)", harnessName(status.Source), strings.Join(status.Targets, ", "))
+		}
 		if err = o.flush(out); err != nil {
 			return err
 		}

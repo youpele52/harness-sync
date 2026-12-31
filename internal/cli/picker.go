@@ -172,6 +172,9 @@ func pickSource(ui prompt.UI, out io.Writer, dir, current string, importing bool
 		}
 	}
 	if initial < 0 {
+		if o.rich {
+			o.heading("Source", "No eligible choices", warning)
+		}
 		for _, item := range choices {
 			o.line("  %s", item.Label)
 		}
@@ -181,7 +184,7 @@ func pickSource(ui prompt.UI, out io.Writer, dir, current string, importing bool
 		return "", fmt.Errorf("no eligible source with independent definitions found; check hs detect or use --source HARNESS --source-root DIR")
 	}
 	if !importing && current == "" {
-		o.line("Your default source will also be used for assistance unless overridden.")
+		o.styled(info, "Your default source will also be used for assistance unless overridden.")
 		if err := o.flush(out); err != nil {
 			return "", err
 		}
@@ -212,7 +215,7 @@ func (f *syncFlags) choose(dir string, pref state.Preference) (bool, error) {
 			return false, fmt.Errorf("specify --source HARNESS with a custom --source-root on first use")
 		}
 		if err := state.RetiredError(pref.Source); err != nil {
-			fmt.Fprintln(f.out, err)
+			message(f.out, warning, err)
 		}
 		choice, err := pickSource(f.ui, f.out, dir, "", false)
 		if err != nil {
@@ -254,17 +257,27 @@ func (f *syncFlags) choose(dir string, pref state.Preference) (bool, error) {
 	return idx == changeIndex, nil
 }
 
+func (o *output) confirmationHeading(source string, skills, agents int) {
+	title := "Source: " + harnessName(source)
+	counts := countLabel(skills, "portable skill") + ", " + countLabel(agents, "agent")
+	if o.rich {
+		o.heading(title, counts, info)
+	} else {
+		o.line("%s (%s)", title, counts)
+	}
+}
+
 func (f syncFlags) confirm(r syncer.Report, first bool, skills, agents int) error {
 	if f.ui == nil || f.machine || f.status || f.dry {
 		return nil
 	}
 	o := newOutput(f.out)
-	o.line("Source: %s (%s, %s)", harnessName(r.Source), countLabel(skills, "portable skill"), countLabel(agents, "agent"))
+	o.confirmationHeading(r.Source, skills, agents)
 	if f.importFrom != "" {
 		r.Mode = "import"
 	}
 	o.changes(r, f.verbose)
-	o.notes(r.Warnings, f.verbose, lostLimits(r, f.verbose)...)
+	o.reportNotes(r, f)
 	if err := o.flush(f.out); err != nil {
 		return err
 	}

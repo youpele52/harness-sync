@@ -3,12 +3,21 @@ package prompt
 import (
 	"bytes"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 )
 
-func TestChooseArrowKeysWrapAndSkipDisabled(t *testing.T) {
+func enableTestColor(t *testing.T) {
+	t.Helper()
 	t.Setenv("NO_COLOR", "")
+	if err := os.Unsetenv("NO_COLOR"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestChooseArrowKeysWrapAndSkipDisabled(t *testing.T) {
+	enableTestColor(t)
 	choices := []Choice{{Label: "first"}, {Label: strings.Repeat("long label ", 40), Disabled: true}, {Label: "last"}}
 	var output bytes.Buffer
 	got, err := choose(strings.NewReader("\x1b[B\x1b[B\r"), &output, "Pick", choices, 0, false)
@@ -93,7 +102,7 @@ func TestTerminalIsNilWhenOutputIsNotTerminal(t *testing.T) {
 }
 
 func TestChooseRedrawsBothRowsForNumberSelection(t *testing.T) {
-	t.Setenv("NO_COLOR", "")
+	enableTestColor(t)
 	choices := []Choice{{Label: "first"}, {Label: "second"}, {Label: "unavailable", Disabled: true}}
 	var output bytes.Buffer
 	got, err := choose(strings.NewReader("2\r"), &output, "Pick", choices, 0, false)
@@ -136,7 +145,7 @@ func TestDisabledRowsHaveNoDashAndTrailingRowsHaveNoNumbers(t *testing.T) {
 }
 
 func TestChooseNoColorOmitsColorEscapes(t *testing.T) {
-	t.Setenv("NO_COLOR", "1")
+	t.Setenv("NO_COLOR", "")
 	var output bytes.Buffer
 	_, err := choose(strings.NewReader("\x1b[B\r"), &output, "Pick", []Choice{{Label: "one"}, {Label: "two"}}, 0, false)
 	if err != nil {
@@ -159,7 +168,7 @@ func TestPickerFooterFitsMinimumInteractiveWidth(t *testing.T) {
 }
 
 func TestInvalidInteractiveNumberKeepsFooterRowForArrows(t *testing.T) {
-	t.Setenv("NO_COLOR", "")
+	enableTestColor(t)
 	var output bytes.Buffer
 	got, err := choose(strings.NewReader("9\r\x1b[B\r"), &output, "Pick", []Choice{{Label: "one"}, {Label: "two"}}, 0, false)
 	if err != nil || got != 1 {
@@ -171,6 +180,21 @@ func TestInvalidInteractiveNumberKeepsFooterRowForArrows(t *testing.T) {
 	}
 	if !strings.Contains(text, "\x1b[36m > 2) two") {
 		t.Fatalf("arrow navigation after invalid input did not repaint selection: %q", text)
+	}
+}
+
+func TestPromptSeparatesFollowingReport(t *testing.T) {
+	for _, keys := range []string{"\r", "\x1b", ""} {
+		var out bytes.Buffer
+		_, _ = choose(strings.NewReader(keys), &out, "Pick", []Choice{{Label: "Sync"}}, 0, false)
+		if !strings.HasSuffix(out.String(), "\r\n\r\n") {
+			t.Fatalf("picker footer touches next report: %q", out.String())
+		}
+		out.Reset()
+		_, _ = confirm(strings.NewReader(keys), &out)
+		if out.String() != "\r\n\r\n" {
+			t.Fatalf("confirmation needs one blank row: %q", out.String())
+		}
 	}
 }
 

@@ -189,15 +189,19 @@ func (a *assistance) text(portable bool) string {
 }
 
 func assistCaller(ui prompt.UI) prompt.UI {
-	if ui == nil {
+	if ui == nil || agentEnvironment() {
 		return nil
 	}
+	return ui
+}
+
+func agentEnvironment() bool {
 	for _, key := range []string{"HS_ASSIST_ACTIVE", "HS_AGENT", "CLAUDECODE", "CODEX_THREAD_ID", "CURSOR_AGENT", "OPENCODE_CLIENT", "GEMINI_CLI", "COPILOT_CLI", "PI_CODING_AGENT"} {
 		if os.Getenv(key) != "" {
-			return nil
+			return true
 		}
 	}
-	return ui
+	return false
 }
 
 func assistPreference(dir, attempt string) (syncer.AssistSettings, string, error) {
@@ -240,21 +244,55 @@ func noteRetiredAssist(out io.Writer, saved, used string) error {
 		return nil
 	}
 	o := newOutput(out)
-	o.line("%s", note)
+	o.styled(warning, "%s", note)
 	return o.flush(out)
 }
 
-func (a *assistance) offer(out io.Writer, ui prompt.UI, explicit, attempt string) {
+func (o *output) nextStep(a *assistance, stateDir string, recoveryShown bool) {
+	o.WriteByte('\n')
+	o.title(2, bold, "Next step")
+	if a.Code == "recovery_required" {
+		o.line("  Preserve markers and backups. Do not retry writes.")
+		if !recoveryShown {
+			o.recoveryCommand(stateDir)
+		}
+		return
+	}
+	o.line("  %s", a.Next)
+	if stateDir != "" {
+		// A recommendation can mix stateful commands with detect or version.
+		for _, command := range []string{"hs source show", "hs validate", "hs diff", "hs doctor", "hs watch", "hs rollback", "hs skill status"} {
+			if strings.Contains(a.Next, command+" ") {
+				o.line("  Use the same --state-dir with %s.", command)
+			}
+		}
+	}
+}
+
+func (a *assistance) offer(out io.Writer, ui prompt.UI, explicit, attempt string, recoveryShown bool) {
 	if a == nil {
 		return
 	}
 	o := newOutput(out)
-	o.line("")
-	o.line("Assistance: %s", a.Next)
+	if o.rich {
+		o.nextStep(a, explicit, recoveryShown)
+	} else {
+		o.line("")
+		o.line("Assistance: %s", a.Next)
+	}
 	if a.ID != "" {
-		o.line("Diagnostic: %s", a.ID)
+		if o.rich {
+			o.WriteString("Diagnostic: ")
+			o.copyable(codeTone, a.ID)
+		} else {
+			o.line("Diagnostic: %s", a.ID)
+		}
 		if explicit == "" {
-			o.line("Review with hs assist show %s", a.ID)
+			if o.rich {
+				o.command("hs assist show " + a.ID)
+			} else {
+				o.line("Review with hs assist show %s", a.ID)
+			}
 		} else {
 			o.line("Use hs assist with the same --state-dir.")
 		}

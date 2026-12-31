@@ -26,9 +26,10 @@ func checkWidth(t *testing.T, out string, width int) {
 func TestSyncOutputDetectionFitsNarrowAndWideTerminals(t *testing.T) {
 	home := syntheticHome(t)
 	r := detectionReport{Harnesses: []detection{
-		{Name: "claude-code", AutoTarget: true, State: "unverified", Root: filepath.Join(home, ".claude"), CheckedScope: []string{"sensitive-detail"}},
-		{Name: "copilot", State: "unknown", Root: filepath.Join(home, strings.Repeat("long", 48))},
-		{Name: "devin-local", State: "unverified"}, {Name: "antigravity", State: "not_found_in_checked_locations"},
+		{Name: "claude-code", launcherFound: true, AutoTarget: true, State: "unverified", Root: filepath.Join(home, ".claude"), CheckedScope: []string{"sensitive-detail"}},
+		{Name: "copilot", launcherUnknown: true, State: "unknown", Root: filepath.Join(home, strings.Repeat("long", 48))},
+		{Name: "devin-local", State: "unverified", Root: filepath.Join(home, "stale-root")},
+		{Name: "antigravity", State: "not_found_in_checked_locations", Root: filepath.Join(home, "absent-root")},
 	}}
 	for _, width := range []int{32, 40, 64, 80, 100} {
 		t.Setenv("COLUMNS", fmt.Sprint(width))
@@ -38,10 +39,17 @@ func TestSyncOutputDetectionFitsNarrowAndWideTerminals(t *testing.T) {
 		}
 		s := out.String()
 		checkWidth(t, s, width)
-		for _, word := range []string{"Claude Code", "Automatic", "GitHub Copilot CLI", "Check failed", "Manual only", "Not found", "--verbose"} {
-			if !strings.Contains(s, word) {
-				t.Fatal(word, s)
+		fields := strings.Join(strings.Fields(s), " ")
+		for _, want := range []string{"Harness Installed Selection", "Claude Code Yes Automatic", "GitHub Copilot CLI Unknown Check failed", "Devin Local No Manual only", "Antigravity No Not found"} {
+			if !strings.Contains(fields, want) {
+				t.Fatalf("missing %q in %s", want, s)
 			}
+		}
+		if strings.Contains(s, "stale-root") || strings.Contains(s, "absent-root") || strings.Contains(s, ".claude") != (width >= 64) {
+			t.Fatal(s)
+		}
+		if !strings.Contains(s, "--verbose") {
+			t.Fatal(s)
 		}
 		if strings.Contains(s, "sensitive-detail") || strings.Contains(s, home) || strings.Contains(s, "Config path") != (width >= 64) {
 			t.Fatal(s)
@@ -69,7 +77,7 @@ func TestSyncOutputGroupsWarningsConflictsAndShowsRemovals(t *testing.T) {
 	r.Operations = append(r.Operations, plan.Intent{Target: "codex", Action: "remove", Destination: "/keep-visible"})
 	r.Warnings = append(r.Warnings, "Important warning\x1b[2J")
 	var out bytes.Buffer
-	if err := printSummary(&out, r, false); err != nil {
+	if err := printSummary(&out, r, syncFlags{}); err != nil {
 		t.Fatal(err)
 	}
 	s := out.String()
@@ -78,7 +86,7 @@ func TestSyncOutputGroupsWarningsConflictsAndShowsRemovals(t *testing.T) {
 		t.Fatal(s)
 	}
 	out.Reset()
-	if err := printSummary(&out, r, true); err != nil {
+	if err := printSummary(&out, r, syncFlags{verbose: true}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "item-79") || !strings.Contains(out.String(), "tools") {

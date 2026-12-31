@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
 
 	"harness-sync/internal/prompt"
 )
@@ -15,7 +16,16 @@ func skillCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		return printSkillBundle(stdout, false)
 	}
 	if args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(stdout, "Usage: hs skill [options]\n  hs skill [--full]\n  hs skill install|status|update|uninstall")
+		o := newOutput(stdout)
+		if o.rich && len(args) == 1 {
+			o.title(1, bold, "Usage")
+			o.command("hs skill [options]")
+			o.command("hs skill [--full]")
+			o.command("hs skill install|status|update|uninstall")
+			_ = o.flush(stdout)
+		} else {
+			fmt.Fprintln(stdout, "Usage: hs skill [options]\n  hs skill [--full]\n  hs skill install|status|update|uninstall")
+		}
 		return 0
 	}
 	if args[0] == "--full" {
@@ -29,7 +39,11 @@ func skillCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 	case "install", "status", "update", "uninstall":
 		return runSkillOperation(args[0], args[1:], stdout, stderr, ui)
 	default:
-		fmt.Fprintf(stderr, "unknown skill subcommand %q\n", args[0])
+		if len(args) == 1 && !strings.HasPrefix(args[0], "-") {
+			message(stderr, failure, fmt.Sprintf("unknown skill subcommand %q", args[0]))
+		} else {
+			fmt.Fprintf(stderr, "unknown skill subcommand %q\n", args[0])
+		}
 		return 2
 	}
 }

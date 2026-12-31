@@ -86,6 +86,9 @@ func diagnosticCommand(name string, args []string, out, stderr io.Writer, ui pro
 	f.dry = true
 	f.workers = 4
 	f.projection = &syncer.Projection{}
+	if !f.machine {
+		f.cleanup = &cleanupScope{}
+	}
 	d := diagnostic{Command: name, Issues: []finding{}, Report: syncer.Report{Mode: name, Version: 1, Status: "ok"}}
 	if name == "doctor" {
 		dir, e := preferenceDir(f.state)
@@ -126,14 +129,17 @@ func diagnosticCommand(name string, args []string, out, stderr io.Writer, ui pro
 		err = d.print(out, f)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		if f.machine {
+			stderr = plainLog{stderr}
+		}
+		message(stderr, failure, err)
 		return 3
 	}
 	if !f.machine {
 		if !help {
 			ui = nil
 		}
-		d.Assistance.offer(out, ui, f.state, "")
+		d.Assistance.offer(out, ui, f.state, "", d.showsRecovery())
 	}
 	return d.Exit
 }
@@ -207,11 +213,27 @@ func (d *diagnostic) inspect(f diagnosticFlags) error {
 	return nil
 }
 
+func (d diagnostic) showsRecovery() bool {
+	if d.Command == "diff" && d.FailureCode == "recovery_required" {
+		return true
+	}
+	for _, issue := range d.Issues {
+		if issue.Code == "pending" {
+			return true
+		}
+	}
+	return false
+}
+
 func (d diagnostic) print(out io.Writer, f diagnosticFlags) error {
 	o := newOutput(out)
-	o.line("%s   %s", strings.ToUpper(d.Command[:1])+d.Command[1:], strings.ReplaceAll(d.Status, "_", " "))
+	title := strings.ToUpper(d.Command[:1]) + d.Command[1:]
+	o.heading(title, strings.ReplaceAll(d.Status, "_", " "), reportTone(d.Status))
 	if d.Source != "" {
-		o.line("Source: %s (%s, %s)", harnessName(d.Source), countLabel(d.Skills, "skill"), countLabel(d.Agents, "agent"))
+		o.reportField("Source", fmt.Sprintf("%s (%s, %s)", harnessName(d.Source), countLabel(d.Skills, "skill"), countLabel(d.Agents, "agent")))
+	}
+	if o.rich && len(d.Targets) > 0 && (d.Command == "validate" || d.Status == "clean" || d.Status == "error") {
+		o.row("Targets", harnessLabels(d.Targets))
 	}
 	if h := d.Handoff; h != nil {
 		label := harnessName(h.Harness)
@@ -236,8 +258,9 @@ func (d diagnostic) print(out io.Writer, f diagnosticFlags) error {
 		o.row("Handoff reason", h.Reason)
 		o.section("Harnesses")
 	}
+	health := o.table(tableColumn{"Harness", 18}, tableColumn{"Selection and files", 20})
 	for _, h := range d.Harnesses {
-		o.row(harnessName(h.Name), h.String())
+		health.pair(harnessName(h.Name), h.String())
 		if f.deep && h.Native != "" && h.Native != "unverified" {
 			o.line("    %s", h.Native)
 		}
@@ -245,7 +268,7 @@ func (d diagnostic) print(out io.Writer, f diagnosticFlags) error {
 	if d.Command == "diff" && d.Status != "error" {
 		o.line("%s, %d unchanged. No files written.", countLabel(len(d.Operations), "change"), len(d.Unchanged))
 		if f.full {
-			o.line("Full diff may contain private content.")
+			o.styled(warning, "Full diff may contain private content.")
 		}
 	}
 	if d.Command != "validate" {
@@ -254,32 +277,15 @@ func (d diagnostic) print(out io.Writer, f diagnosticFlags) error {
 	o.conflicts(d.Conflicts, f.verbose)
 	o.list("Stale at preflight", d.Stale, len(d.Stale))
 	o.list("Errors", d.Errors, len(d.Errors))
+	if o.rich && d.Command == "diff" && d.FailureCode == "recovery_required" {
+		o.recovery(f.state)
+	}
 	for _, detail := range d.Details {
-		o.section(o.path(detail.Path))
-		for _, line := range strings.Split(detail.Text, "\n") {
-			o.line("%s", line)
-		}
+		o.block(bold, o.path(detail.Path))
+		o.diffText(detail.Text)
 	}
-	var findings []string
-	for _, issue := range d.Issues {
-		line := issue.Severity + ": "
-		for _, part := range []string{harnessName(issue.Harness), issue.Item, issue.Path} {
-			if part != "" {
-				line += part + ": "
-			}
-		}
-		line += issue.Message
-		if issue.Remedy != "" {
-			line += " " + issue.Remedy
-		}
-		findings = append(findings, line)
-	}
-	limit := len(findings)
-	if !f.verbose {
-		limit = min(limit, 8)
-	}
-	o.list("Findings", findings, limit)
-	o.notes(d.Warnings, f.verbose)
+	o.findings(d.Issues, f)
+	o.reportNotes(d.Report, f.syncFlags)
 	return o.flush(out)
 }
 

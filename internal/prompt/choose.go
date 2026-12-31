@@ -44,11 +44,11 @@ func choose(input io.Reader, out io.Writer, title string, choices []Choice, init
 	for {
 		key, err := readKey(input)
 		if err != nil {
-			_ = writeCRLF(out)
+			_ = finishPrompt(out)
 			return -1, canceledOr(err)
 		}
 		if key == keyCancel {
-			_ = writeCRLF(out)
+			_ = finishPrompt(out)
 			return -1, ErrCanceled
 		}
 		if key == keyEnter {
@@ -63,7 +63,7 @@ func choose(input io.Reader, out io.Writer, title string, choices []Choice, init
 				}
 				selected = candidate - 1
 			}
-			if err := writeCRLF(out); err != nil {
+			if err := finishPrompt(out); err != nil {
 				return -1, err
 			}
 			return selected, nil
@@ -224,12 +224,13 @@ func eraseCharacter(out io.Writer) error {
 }
 
 func noColorDisabled() bool {
-	return strings.TrimSpace(os.Getenv("NO_COLOR")) == ""
+	_, disabled := os.LookupEnv("NO_COLOR")
+	return !disabled
 }
 
 func cleanText(text string) string {
 	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {
 			return ' '
 		}
 		return r
@@ -241,6 +242,21 @@ func writePromptLine(out io.Writer, text string) error {
 		return err
 	}
 	return writeCRLF(out)
+}
+
+// Draw only after selection so the divider never affects cursor redraws.
+// Leave the last column free to avoid wrapping in raw mode.
+func finishPrompt(out io.Writer) error {
+	const gap = "\r\n\r\n\r\n" // Two empty terminal rows on each side.
+	end := "\r\n\r\n"
+	if f, ok := out.(*os.File); ok && !plainTerminal(f) {
+		if width, _, err := term.GetSize(int(f.Fd())); err == nil && width > 1 {
+			// Box-drawing characters can take two cells in some terminals.
+			end = gap + strings.Repeat("_", min(width-1, 100)) + gap
+		}
+	}
+	_, err := io.WriteString(out, end)
+	return err
 }
 
 func writeCRLF(out io.Writer) error {

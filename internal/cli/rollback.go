@@ -25,6 +25,8 @@ type rollbackResult struct {
 	Notes      []string      `json:"notes,omitempty"`
 	Errors     []string      `json:"errors"`
 	Exit       int           `json:"exit_code"`
+
+	interrupted bool
 }
 type rollbackRow struct {
 	ID          string   `json:"run_id"`
@@ -64,17 +66,51 @@ func (r *rollbackResult) noteRetired(runs ...syncer.RunReceipt) {
 	}
 }
 
-func (r rollbackResult) print(out io.Writer) error {
+func (r rollbackResult) print(out io.Writer, stateDir string, recover bool) error {
 	o := newOutput(out)
-	o.line("Rollback   %s", strings.ReplaceAll(r.Status, "_", " "))
+	title, style := "Rollback", reportTone(r.Status)
+	if r.Status == "rolled_back" {
+		style = success
+	}
+	if o.rich && recover {
+		title = "Recovery"
+	}
+	o.heading(title, strings.ReplaceAll(r.Status, "_", " "), style)
+	if o.rich {
+		switch r.Status {
+		case "preview", "canceled":
+			o.line("No changes applied.")
+		case "clean":
+			o.line("No changes needed.")
+		}
+	}
 	if r.Status == "listed" && len(r.Runs) == 0 {
 		o.line("No recovery receipts found.")
 	}
+	history := o.historyTable("Run ID", tableColumn{"Outcome", 12}, tableColumn{"Eligibility", 12})
 	for _, row := range r.Runs {
-		o.section(row.ID)
-		o.line("  %s  %s  %s", row.Created, row.Outcome, row.Eligibility)
-		if row.Source != "" {
-			o.line("  %s → %s (%s)", harnessName(row.Source), strings.Join(row.Targets, ", "), countLabel(row.Operations, "operation"))
+		if o.rich && r.Status == "listed" {
+			history.row(row.ID, row.Created, row.Outcome, row.Eligibility)
+			if row.Source != "" {
+				o.line("    %s → %s (%s)", harnessName(row.Source), harnessLabels(row.Targets), countLabel(row.Operations, "operation"))
+			}
+		} else if o.rich {
+			o.WriteByte('\n')
+			o.copyable(info, row.ID)
+			o.row("Created", row.Created)
+			o.row("Outcome", row.Outcome)
+			o.row("Eligibility", row.Eligibility)
+			if row.Source != "" {
+				o.row("Source", harnessName(row.Source))
+				o.row("Targets", harnessLabels(row.Targets))
+				o.line("  %s", countLabel(row.Operations, "operation"))
+			}
+		} else {
+			o.block(bold, row.ID)
+			o.line("  %s  %s  %s", row.Created, row.Outcome, row.Eligibility)
+			if row.Source != "" {
+				o.line("  %s → %s (%s)", harnessName(row.Source), strings.Join(row.Targets, ", "), countLabel(row.Operations, "operation"))
+			}
 		}
 		if row.Reason != "" && row.Eligibility != "eligible" {
 			o.line("  %s", row.Reason)
@@ -82,7 +118,11 @@ func (r rollbackResult) print(out io.Writer) error {
 	}
 	o.list("Affected paths", r.Changes, len(r.Changes))
 	o.list("Notes", r.Notes, len(r.Notes))
-	o.list("Errors", r.Errors, len(r.Errors))
+	if o.rich && r.interrupted {
+		o.recovery(stateDir)
+	} else {
+		o.list("Errors", r.Errors, len(r.Errors))
+	}
 	return o.flush(out)
 }
 
@@ -129,6 +169,7 @@ func rollbackCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int 
 			}
 		}
 		if pending != nil && !*recover {
+			r.interrupted = true
 			return fmt.Errorf("interrupted sync; inspect hs rollback --recover --dry-run")
 		}
 		if *recover {
@@ -200,7 +241,7 @@ func rollbackCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int 
 			if *machine || ui == nil {
 				return fmt.Errorf("preview with --dry-run and explicitly confirm with --yes")
 			}
-			if err := r.print(stdout); err != nil {
+			if err := r.print(stdout, *stateDir, *recover); err != nil {
 				return err
 			}
 			ok, err := ui.Confirm("Apply this recovery plan?")
@@ -241,17 +282,20 @@ func rollbackCommand(args []string, stdout, stderr io.Writer, ui prompt.UI) int 
 	if *machine {
 		err = json.NewEncoder(stdout).Encode(r)
 	} else {
-		err = r.print(stdout)
+		err = r.print(stdout, *stateDir, *recover)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		if *machine {
+			stderr = plainLog{stderr}
+		}
+		message(stderr, failure, err)
 		return 3
 	}
 	if !*machine {
 		if *yes {
 			ui = nil
 		}
-		r.Assistance.offer(stdout, ui, *stateDir, "")
+		r.Assistance.offer(stdout, ui, *stateDir, "", r.interrupted)
 	}
 	return r.Exit
 }

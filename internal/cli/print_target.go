@@ -11,12 +11,17 @@ func (o *output) inspectionDetails(p *plan.TargetInspection) {
 	}
 	if len(p.Capabilities) > 0 {
 		o.section("Capabilities")
+		capabilities := o.table(tableColumn{"Harness", 18}, tableColumn{"Artifact", 10}, tableColumn{"Status", 14})
 		for _, cap := range p.Capabilities {
 			target := cap.Target
 			if target == "" {
 				target = p.Target
 			}
-			o.line("  %s %s: %s", harnessName(target), cap.Artifact, cap.Status)
+			if o.rich {
+				capabilities.row(harnessName(target), cap.Artifact, cap.Status)
+			} else {
+				o.line("  %s %s: %s", harnessName(target), cap.Artifact, cap.Status)
+			}
 			o.line("    %s", cap.Evidence)
 		}
 	}
@@ -46,8 +51,13 @@ func (o *output) inspectionDetails(p *plan.TargetInspection) {
 	for _, d := range p.Directories {
 		o.line("  Create directory: %s", o.path(d.Destination))
 	}
+	files := o.fileTable()
 	for _, op := range p.Intents.Operations {
-		o.line("  %s %s: %s", op.Action, op.Kind, o.path(op.Destination))
+		if o.rich {
+			files.row(op.Action, op.Kind, o.path(op.Destination))
+		} else {
+			o.line("  %s %s: %s", op.Action, op.Kind, o.path(op.Destination))
+		}
 	}
 	for _, item := range p.RecordMatches {
 		o.line("  Record match: %s", o.path(item.Path))

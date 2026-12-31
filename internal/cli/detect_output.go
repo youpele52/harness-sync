@@ -13,9 +13,10 @@ func emitDetection(report detectionReport, machine, verbose bool, stdout, stderr
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 		err = enc.Encode(report)
+		stderr = plainLog{stderr}
 	} else if len(report.Errors) > 0 {
-		for _, message := range report.Errors {
-			if _, err = fmt.Fprintln(stderr, message); err != nil {
+		for _, problem := range report.Errors {
+			if _, err = message(stderr, failure, problem); err != nil {
 				break
 			}
 		}
@@ -23,7 +24,7 @@ func emitDetection(report detectionReport, machine, verbose bool, stdout, stderr
 		err = printDetection(stdout, report, verbose)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		message(stderr, failure, err)
 		return 3
 	}
 	return report.ExitCode
@@ -50,23 +51,52 @@ func printDetection(out io.Writer, report detectionReport, verbose bool) error {
 			auto++
 		}
 	}
-	o.line("Harnesses   %d automatic / %d checked", auto, len(report.Harnesses))
+	o.heading("Harnesses", fmt.Sprintf("%d automatic / %d checked", auto, len(report.Harnesses)), info)
 	o.line("")
 	wide := o.width >= 64
-	row := func(name, label, root string) {
-		if wide {
-			o.row(name, fmt.Sprintf("%-14s  %s", label, root))
+	columns := []tableColumn{{"Harness", 18}, {"Installed", 9}, {"Selection", 12}, {"Config path", 11}}
+	if !wide {
+		columns = columns[:3]
+	}
+	table := o.table(columns...)
+	plainRow := func(name, installed, selection, root string) {
+		if wide && root != "" {
+			o.row(name, fmt.Sprintf("%-11s%-14s%s", installed, selection, root))
 		} else {
-			o.row(name, label)
+			o.row(name, fmt.Sprintf("%-11s%s", installed, selection))
 		}
 	}
-	row("Harness", "Selection", "Config path")
+	if !o.rich {
+		plainRow("Harness", "Installed", "Selection", "Config path")
+	}
 	for _, d := range report.Harnesses {
-		row(harnessName(d.Name), discoveryLabel(d), o.path(d.Root))
+		installed, root, style := "No", "", muted
+		if d.launcherFound {
+			installed, style = "Yes", success
+			if wide && !d.rootUnknown {
+				root = o.path(d.Root)
+			}
+		} else if d.launcherUnknown {
+			installed, style = "Unknown", warning
+		}
+		name, selection := harnessName(d.Name), discoveryLabel(d)
+		if !o.rich {
+			plainRow(name, installed, selection, root)
+		} else {
+			values := [...]string{name, installed, selection, root}
+			table.styledRow(1, style, values[:len(columns)]...)
+		}
 	}
 	o.line("")
+	o.line("Installed reflects launchers and desktop apps found in checked locations only.")
 	o.line("Automatic sync excludes your source. Native support is unverified.")
-	o.line("Opt in with hs --target droid --dry-run or hs --target kiro --dry-run (V3 only).")
+	if o.rich {
+		o.line("Preview an opt-in target (Kiro CLI V3 only):")
+		o.command("hs --target droid --dry-run")
+		o.command("hs --target kiro --dry-run")
+	} else {
+		o.line("Opt in with hs --target droid --dry-run or hs --target kiro --dry-run (V3 only).")
+	}
 	o.line("Personal files may also affect desktop or IDE sessions.")
 	if !verbose {
 		o.line("Add --verbose for checks and paths or --json for the full report.")
@@ -75,8 +105,8 @@ func printDetection(out io.Writer, report detectionReport, verbose bool) error {
 	for _, d := range report.Harnesses {
 		o.section(harnessName(d.Name) + "  (" + d.Name + ")")
 		o.line("  Config: %s (%s)", d.Root, d.RootResolution)
-		for _, warning := range d.RootWarnings {
-			o.line("  Warning: %s", warning)
+		for _, note := range d.RootWarnings {
+			o.styled(warning, "  Warning: %s", note)
 		}
 		for _, path := range d.CheckedScope {
 			o.line("  Checked: %s", path)

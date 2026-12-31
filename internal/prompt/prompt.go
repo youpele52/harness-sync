@@ -29,14 +29,20 @@ type UI interface {
 // the process is not running in a CI environment.
 func Terminal(out io.Writer) UI {
 	output, ok := out.(*os.File)
-	if !ok || output == nil || ciEnabled() {
+	if !ok || output == nil || !interactiveInput() || !term.IsTerminal(int(output.Fd())) {
 		return nil
 	}
-	input := os.Stdin
-	if input == nil || !term.IsTerminal(int(input.Fd())) || !term.IsTerminal(int(output.Fd())) {
-		return nil
-	}
-	return &terminalUI{input: input, output: output, plain: plainTerminal(output)}
+	return &terminalUI{input: os.Stdin, output: output, plain: plainTerminal(output)}
+}
+
+func interactiveInput() bool {
+	return !ciEnabled() && os.Stdin != nil && term.IsTerminal(int(os.Stdin.Fd()))
+}
+
+// ReportTerminal probes an already verified output TTY without reading input,
+// acquiring a prompt or changing console modes.
+func ReportTerminal(output *os.File) bool {
+	return interactiveInput() && !plainTerminal(output)
 }
 
 // terminalUI uses raw input so Ctrl+C can be returned as ErrCanceled instead

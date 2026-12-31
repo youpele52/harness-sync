@@ -89,6 +89,10 @@ func assistActions(c handoff.Capability, method string) []assistAction {
 }
 
 func displayAssist(out io.Writer, text string) error {
+	// The single-line prompt must remain copyable. Only its display is escaped.
+	if newOutput(out).tty {
+		text = terminalText(text)
+	}
 	_, err := fmt.Fprintln(out, text)
 	return err
 }
@@ -99,10 +103,10 @@ func copyAssist(out io.Writer, copyPrompt func(string) (bool, error), text strin
 		return false, err
 	}
 	if !confirmed {
-		fmt.Fprintln(out, "Clipboard forwarding requested; delivery unconfirmed.")
+		message(out, warning, "Clipboard forwarding requested; delivery unconfirmed.")
 		return false, nil
 	}
-	fmt.Fprintln(out, "Diagnostic prompt copied.")
+	message(out, success, "Diagnostic prompt copied.")
 	return true, nil
 }
 
@@ -155,14 +159,14 @@ func runAssistMenu(out io.Writer, ui prompt.UI, a assistance, name, method strin
 			scope = "Sanitized summary"
 		}
 		o.line("")
-		o.line("Harness Assist   %s", scope)
+		o.heading("Harness Assist", scope, info)
 		if c.Forward {
-			o.line("  Copy requests the SSH client clipboard (OSC 52); delivery is unconfirmed.")
+			o.styled(warning, "  Copy requests the SSH client clipboard (OSC 52); delivery is unconfirmed.")
 		}
 		if c.CanLaunch && c.CanCopy {
 			o.line("  Open from home: %s", o.path(c.Launcher))
 		} else if name != "" {
-			o.line("  %s: %s", harnessName(name), c.Reason)
+			o.styled(warning, "  %s: %s", harnessName(name), c.Reason)
 		}
 		o.line("")
 		if err := o.flush(out); err != nil {
@@ -195,21 +199,21 @@ func runAssistMenu(out io.Writer, ui prompt.UI, a assistance, name, method strin
 		} else {
 			_, e := copyAssist(out, c.copyPrompt, text)
 			if e != nil {
-				fmt.Fprintln(out, "Clipboard unavailable. No harness opened.")
+				message(out, failure, "Clipboard unavailable. No harness opened.")
 				_ = displayAssist(out, text)
 				return e
 			}
 			if action == "copy" {
 				return nil
 			}
-			fmt.Fprintln(out, "Paste into the empty prompt, review it and press Enter yourself.")
+			message(out, info, "Paste into the empty prompt, review it and press Enter yourself.")
 		}
 		foreground, e := c.launch(draft)
 		if e != nil {
 			if action == "copy-launch" {
-				fmt.Fprintln(out, "Launch failed. The clipboard request was already made.")
+				message(out, failure, "Launch failed. The clipboard request was already made.")
 			} else {
-				fmt.Fprintln(out, "Draft launch failed. No automatic clipboard fallback.")
+				message(out, failure, "Draft launch failed. No automatic clipboard fallback.")
 			}
 			_ = displayAssist(out, text)
 			return e

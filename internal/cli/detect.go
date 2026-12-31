@@ -44,6 +44,9 @@ type installationCheck struct {
 }
 
 type detection struct {
+	launcherFound            bool // Named executable or desktop evidence, independent of automatic selection.
+	launcherUnknown          bool
+	rootUnknown              bool
 	AutoTarget               bool                     `json:"automatic_candidate"`
 	Name                     string                   `json:"name"`
 	Root                     string                   `json:"config_root"`
@@ -79,16 +82,20 @@ func detectWithDesktop(args []string, stdout, stderr io.Writer, dirs func(string
 	flags.SetOutput(stderr)
 	flags.Usage = func() { printOptions(flags, "Usage: hs detect [options]") }
 	machine := flags.Bool("json", false, "emit JSON")
-	verbose := flags.Bool("verbose", false, "show paths, evidence and capability checks")
+	verbose := flags.Bool("verbose", false, "show all checked paths, installation evidence and capability checks")
 	var overrides rootOverrides
 	flags.Var(&overrides, "root", "override a candidate config root (repeatable; does not verify installation)")
 	if code, done := parseOptions(flags, args, stdout); done {
 		return code
 	}
-	return emitDetection(discover(overrides, dirs), *machine, *verbose, stdout, stderr)
+	return emitDetection(discoverCandidates(overrides, dirs, !*machine), *machine, *verbose, stdout, stderr)
 }
 
 func discover(overrides rootOverrides, dirs func(string) []string) detectionReport {
+	return discoverCandidates(overrides, dirs, false)
+}
+
+func discoverCandidates(overrides rootOverrides, dirs func(string) []string, showInstallation bool) detectionReport {
 	report := detectionReport{FormatVersion: 1, Scope: "passive-candidates", OS: runtime.GOOS, Arch: runtime.GOARCH, Harnesses: []detection{}, Errors: []string{}}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -188,9 +195,17 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 		d.Capabilities[1].CandidateRoot = agentsRoot
 		if item.name == "devin-local" {
 			if err := pathcheck.RejectLegacyDevinRoot(d.Root); err != nil {
+				d.rootUnknown, d.launcherUnknown = true, true
 				d.State = "unknown"
 				d.DiscoveryStatus = d.State
-				d.CheckedScope = append(d.CheckedScope, "Devin root alias check; desktop identity not checked")
+				// An excluded config root still blocks selection. Only the human
+				// installation column needs an independent desktop lookup here.
+				if showInstallation {
+					d.CheckedScope = append(d.CheckedScope, "Devin root alias check")
+					d.launcherFound, d.launcherUnknown = desktopEvidence(&d, runtime.GOOS, dirs(home))
+				} else {
+					d.CheckedScope = append(d.CheckedScope, "Devin root alias check; desktop identity not checked")
+				}
 				d.Evidence = append(d.Evidence, "candidate root excluded or unresolved; no legacy installation was inspected")
 				report.Harnesses = append(report.Harnesses, d)
 				continue
@@ -228,10 +243,11 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 				candidateFound, unknown = false, false
 			}
 		}
+		d.rootUnknown = unknown
 		if item.binary != "" {
 			d.CheckedScope = append(d.CheckedScope, "PATH lookup: "+item.binary)
 			if binary, lookupErr := exec.LookPath(item.binary); lookupErr == nil {
-				d.AutoTarget = true
+				d.launcherFound = true
 				candidateFound = true
 				d.Evidence = append(d.Evidence, "PATH candidate: "+binary+" (identity unverified)")
 				if packageName := knownNpmPackage(item.name); packageName != "" {
@@ -250,20 +266,20 @@ func discover(overrides rootOverrides, dirs func(string) []string) detectionRepo
 					d.InstallationVerification.NamedChecks = append(d.InstallationVerification.NamedChecks, *check)
 				}
 			} else if !errors.Is(lookupErr, exec.ErrNotFound) {
-				unknown = true
+				d.launcherUnknown = true
 				d.Evidence = append(d.Evidence, "PATH candidate could not be resolved safely")
 			}
 		}
 		desktop, uncertain := desktopEvidence(&d, runtime.GOOS, dirs(home))
-		d.AutoTarget = d.AutoTarget || desktop
+		d.launcherFound = d.launcherFound || desktop
 		candidateFound = candidateFound || desktop
-		unknown = unknown || uncertain
-		if unknown {
+		d.launcherUnknown = d.launcherUnknown || uncertain
+		if d.rootUnknown || d.launcherUnknown {
 			d.State = "unknown"
 		} else if candidateFound {
 			d.State = "unverified"
 		}
-		d.AutoTarget = d.AutoTarget && d.State == "unverified" && !model.OfflineAdapter(item.name)
+		d.AutoTarget = d.launcherFound && d.State == "unverified" && !model.OfflineAdapter(item.name)
 		d.DiscoveryStatus = d.State
 		report.Harnesses = append(report.Harnesses, d)
 	}

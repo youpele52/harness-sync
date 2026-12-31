@@ -32,7 +32,7 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 		case "update", "__update-installed":
 			return updateCommand(args[1:], stdout, stderr, args[0] == "__update-installed", ui)
 		case "__install-release":
-			return installRelease(args[1:], stdout, stderr)
+			return installRelease(args[1:], plainLog{stdout}, plainLog{stderr})
 		case "watch":
 			return watchCommand(args[1:], stdout, stderr)
 		case "rollback":
@@ -64,35 +64,36 @@ func mainWithUI(args []string, stdout, stderr io.Writer, ui prompt.UI) int {
 	fs := flag.NewFlagSet("hs sync", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
-		printOptions(fs, `Usage: hs [sync] [options]
-  hs                     Choose a default or use a different source once
-  hs --dry-run           Preview the same operations without writes
-  hs --status            Check for drift without writes
-  hs watch [--dry-run]   Watch source edits in the foreground
-  hs rollback --list     Review history before undo or recovery
-  hs skill               Read the bundled operating guide
-  hs sync --resolve      Review conflicts interactively
-  hs assist              Investigate a recent failure
-  hs harness show        Show assistance preferences
-  hs doctor [--deep]     Check local health and native evidence
-  hs validate [--strict] Validate source and translations
-  hs diff [--full]       Compare planned outputs without writing
-  hs detect              List automatic and manual candidates
-  hs source show | set [HARNESS] | reset
-  hs --import-from NAME  Bring authored items into the saved default
-  hs inventory --help    Source and restricted destination diagnostics
-  hs legacy-inspect --source-root DIR --home DIR [--json]
-  hs update [--check]    Check or rebuild an installed hs
-  hs version [--json]
-
-Factory Droid (--target droid) and Kiro CLI V3 (--target kiro) require
+		printCommandOptions(fs, "Usage: hs [sync] [options]", []commandExample{
+			{"hs", "Choose a default or use a different source once"},
+			{"hs --dry-run", "Preview the same operations without writes"},
+			{"hs --status", "Check for drift without writes"},
+			{"hs watch [--dry-run]", "Watch source edits in the foreground"},
+			{"hs rollback --list", "Review history before undo or recovery"},
+			{"hs skill", "Read the bundled operating guide"},
+			{"hs sync --resolve", "Review conflicts interactively"},
+			{"hs assist", "Investigate a recent failure"},
+			{"hs harness show", "Show assistance preferences"},
+			{"hs doctor [--deep]", "Check local health and native evidence"},
+			{"hs validate [--strict]", "Validate source and translations"},
+			{"hs diff [--full]", "Compare planned outputs without writing"},
+			{"hs detect", "List automatic and manual candidates"},
+			{"hs source show | set [HARNESS] | reset", ""},
+			{"hs --import-from NAME", "Bring authored items into the saved default"},
+			{"hs inventory --help", "Source and restricted destination diagnostics"},
+			{"hs legacy-inspect --source-root DIR --home DIR [--json]", ""},
+			{"hs update [--check]", "Check or rebuild an installed hs"},
+			{"hs version [--json]", ""},
+		}, 23, `Factory Droid (--target droid) and Kiro CLI V3 (--target kiro) require
 explicit selection. Offline file generation only: skills are copied, not
 linked. Unverified restrictions can withhold items or block the whole sync.
 Native defaults, user settings and project overrides remain in control.
 
 For agents that block MCP, hs disables delegation in Antigravity and skips
 the agent in Grok Build. Muse Code syncs agents even when it cannot enforce
-delegation limits. Preview with --dry-run before syncing.`)
+delegation limits. Preview with --dry-run before syncing.
+
+Set NO_COLOR for monochrome terminal reports. Pipe hs skill for raw Markdown.`)
 	}
 	fs.StringVar(&f.importFrom, "import-from", "", "copy independent definitions into the saved default")
 	f.scopeFlags(fs)
@@ -117,6 +118,7 @@ delegation limits. Preview with --dry-run before syncing.`)
 		return 2
 	}
 	if !f.machine {
+		f.cleanup = &cleanupScope{}
 		f.ui = ui
 		f.out = stdout
 	}
@@ -147,14 +149,14 @@ delegation limits. Preview with --dry-run before syncing.`)
 			Assistance *assistance `json:"assistance,omitempty"`
 		}{report, advice})
 	} else {
-		err = printSummary(stdout, report, f.verbose)
+		err = printSummary(stdout, report, f)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		message(plainLog{stderr}, failure, err)
 		return 3
 	}
 	if !f.machine {
-		advice.offer(stdout, f.ui, f.state, report.Source)
+		advice.offer(stdout, f.ui, f.state, report.Source, showsRecovery(report))
 	}
 	if f.ui != nil && len(args) == 0 && report.Status == "synced" && report.Exit == 0 {
 		automaticUpdate(stderr)
@@ -173,6 +175,7 @@ func (f *syncFlags) scopeFlags(fs *flag.FlagSet) {
 }
 
 type syncFlags struct {
+	cleanup                                                *cleanupScope
 	projection                                             *syncer.Projection
 	reviewed                                               *syncer.Projection
 	guard                                                  func(inspection.Request) error
@@ -284,7 +287,7 @@ func (f syncFlags) run() (syncer.Report, error) {
 				return err
 			}
 			pref = choice
-			fmt.Fprintln(f.out, "Default saved. Assistance follows this source unless you set an override.")
+			message(f.out, success, "Default saved. Assistance follows this source unless you set an override.")
 		}
 		return nil
 	}

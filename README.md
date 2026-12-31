@@ -172,7 +172,15 @@ The same planner handles preview, apply and status. Repeating an unchanged sync 
 
 ## Reading the output
 
-`just detect` shows one row per harness. **Automatic** means eligible for automatic selection, not verified support. **Manual only** means you must select the target explicitly. **Not found** applies only to the locations checked. On narrow terminals, the path column is hidden.
+Interactive summaries group repeated Muse Code delegation warnings by the source rule. Each agent with a named helper list keeps its own list. Use `--verbose` for individual warnings.
+
+Terminal headings use double underlines for titles, single underlines for sections and indentation for deeper guide headings. The hierarchy stays visible without color. Side margins shrink on narrow screens.
+
+Interactive terminals highlight the result, warnings and next steps. Set `NO_COLOR` (even to an empty value) for the same layout without color. Redirected output, automation and dumb terminals use plain text. Pipe `hs skill` or `hs skill --full` to get the original Markdown instead of the terminal view. For scripts, use `--json` or `--report` where supported.
+
+Terminal tables use bold headers. On narrow screens, rows stack with labels so you can still read each value without scrolling sideways.
+
+`just detect` shows one row per harness. **Installed** shows whether a named launcher or desktop app was detected in the locations checked. A config folder alone does not count. **Unknown** means a check was inconclusive. The config path stays blank for undetected harnesses and is hidden on narrow terminals. **Automatic** means eligible for automatic selection, not verified support. **Manual only** means you must select the target explicitly.
 
 Sync previews and status group changes by destination. When everything matches, the command succeeds with **Up to date**. Add `--verbose` for per-file plans, full conflict lists and detection evidence. Use `--json` for automation. A preview never writes files.
 

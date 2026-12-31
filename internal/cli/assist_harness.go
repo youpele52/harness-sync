@@ -35,7 +35,11 @@ func assistError(out, stderr io.Writer, machine bool, err error) int {
 		_ = json.NewEncoder(out).Encode(map[string]any{"format_version": 1, "exit_code": code, "error": err.Error()})
 	} else {
 		o := newOutput(stderr)
-		o.line("Assistance: %s", err)
+		if o.rich && code != 130 {
+			o.styled(failure, "ERROR: Assistance: %s", err)
+		} else {
+			o.line("Assistance: %s", err)
+		}
 		_ = o.flush(stderr)
 	}
 	return code
@@ -145,7 +149,7 @@ func harnessCommand(args []string, out, stderr io.Writer, ui prompt.UI) int {
 		err = json.NewEncoder(out).Encode(r)
 	} else {
 		o := newOutput(out)
-		o.line("Harness preferences")
+		o.title(1, bold, "Harness preferences")
 		label := harnessName(r.Harness)
 		if label == "" {
 			label = "Not configured"
@@ -162,7 +166,7 @@ func harnessCommand(args []string, out, stderr io.Writer, ui prompt.UI) int {
 		}
 		o.row("Diagnostic history", historyLabel)
 		if r.Note != "" {
-			o.line("%s", r.Note)
+			o.styled(warning, "%s", r.Note)
 		}
 		err = o.flush(out)
 	}

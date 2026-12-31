@@ -187,14 +187,21 @@ func updateCommand(args []string, out, stderr io.Writer, checkout bool, ui promp
 			w = stderr
 		}
 		o := newOutput(w)
-		o.line("Update   %s", result.Status)
+		style := info
+		switch result.Status {
+		case "blocked":
+			style = failure
+		case "updated", "rebuilt", "up_to_date":
+			style = success
+		}
+		o.heading("Update", result.Status, style)
 		o.line("%s", result.Detail)
 		if err := o.flush(w); err != nil {
 			return 3
 		}
 	}
 	if !*machine {
-		result.Assistance.offer(stderr, ui, "", "")
+		result.Assistance.offer(stderr, ui, "", "", false)
 	}
 	return result.Exit
 }

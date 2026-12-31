@@ -22,10 +22,11 @@ func assistCommand(args []string, out, stderr io.Writer, ui prompt.UI) int {
 	flags := flag.NewFlagSet("assist", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.Usage = func() {
-		printOptions(flags, `Usage: hs assist [show ID | --last | --list | --clear] [options]
-  hs assist                 Review the last failure or copy and open an empty CLI
-  hs assist show ID --json  Retrieve one sanitized local report
-  hs assist --portable      Display a self-contained summary for another host`)
+		printCommandOptions(flags, "Usage: hs assist [show ID | --last | --list | --clear] [options]", []commandExample{
+			{"hs assist", "Review the last failure or copy and open an empty CLI"},
+			{"hs assist show ID --json", "Retrieve one sanitized local report"},
+			{"hs assist --portable", "Display a self-contained summary for another host"},
+		}, 26, "")
 	}
 	flags.BoolVar(&f.list, "list", false, "list recent diagnostic reports")
 	flags.BoolVar(&f.last, "last", false, "select the most recent report (default)")
@@ -39,6 +40,7 @@ func assistCommand(args []string, out, stderr io.Writer, ui prompt.UI) int {
 	flags.StringVar(&f.harness, "harness", "", "choose a troubleshooting harness for this session only")
 	if len(args) > 0 && args[0] == "show" {
 		if len(args) < 2 || !syncer.ValidAssistID(args[1]) {
+			flags.SetOutput(plainLog{stderr})
 			flags.Usage()
 			return 2
 		}
@@ -49,7 +51,10 @@ func assistCommand(args []string, out, stderr io.Writer, ui prompt.UI) int {
 		return code
 	}
 	if err := state.RetiredError(f.harness); err != nil {
-		fmt.Fprintln(stderr, err)
+		if f.json {
+			stderr = plainLog{stderr}
+		}
+		message(stderr, failure, err)
 		return 2
 	}
 	selectors := 0
@@ -99,7 +104,8 @@ func (f assistOptions) run(out io.Writer, ui prompt.UI) error {
 		if f.json {
 			return json.NewEncoder(out).Encode(map[string]any{"format_version": 1, "status": "cleared", "exit_code": 0})
 		}
-		return displayAssist(out, "Diagnostic history cleared. Backups and preferences were not changed.")
+		_, err = message(out, success, "Diagnostic history cleared. Backups and preferences were not changed.")
+		return err
 	}
 	if f.list {
 		if records == nil {
@@ -109,10 +115,16 @@ func (f assistOptions) run(out io.Writer, ui prompt.UI) error {
 			return json.NewEncoder(out).Encode(map[string]any{"format_version": 1, "reports": records, "exit_code": 0})
 		}
 		o := newOutput(out)
-		o.line("Diagnostic history   %s", countLabel(len(records), "report"))
+		o.heading("Diagnostic history", countLabel(len(records), "report"), info)
+		history := o.historyTable("Report ID", tableColumn{"Operation", 10}, tableColumn{"Code", 12})
 		for _, rec := range records {
-			o.section(rec.ID)
-			o.line("  %s  %s  %s", rec.Time.Format("2006-01-02 15:04 UTC"), rec.Operation, rec.Code)
+			created := rec.Time.Format("2006-01-02 15:04 UTC")
+			if o.rich {
+				history.row(rec.ID, created, rec.Operation, rec.Code)
+			} else {
+				o.section(rec.ID)
+				o.line("  %s  %s  %s", created, rec.Operation, rec.Code)
+			}
 		}
 		return o.flush(out)
 	}
@@ -160,16 +172,25 @@ func (f assistOptions) run(out io.Writer, ui prompt.UI) error {
 		return displayAssist(out, text)
 	}
 	o := newOutput(out)
-	o.line("Diagnostic   %s", a.ID)
+	if o.rich {
+		o.heading("Diagnostic", "", info)
+		o.copyable(codeTone, a.ID)
+	} else {
+		o.heading("Diagnostic", a.ID, info)
+	}
 	o.line("%s  %s  %s/%s", a.Version, a.Operation, a.OS, a.Arch)
-	o.line("%s (%s, exit %d)", a.Explanation, a.Effects, a.Exit)
+	o.styled(warning, "%s (%s, exit %d)", a.Explanation, a.Effects, a.Exit)
 	if a.Source != "" {
 		o.line("Source: %s", harnessName(a.Source))
 	}
 	if len(a.Targets) > 0 {
 		o.line("Targets: %s", strings.Join(a.Targets, ", "))
 	}
-	o.line("Next: %s", a.Next)
+	if o.rich {
+		o.nextStep(a, f.dir, false)
+	} else {
+		o.line("Next: %s", a.Next)
+	}
 	if err = o.flush(out); err != nil {
 		return err
 	}

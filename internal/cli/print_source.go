@@ -1,11 +1,26 @@
 package cli
 
 import (
+	"fmt"
 	"io"
 	"strings"
 
 	"harness-sync/internal/mdsource"
 )
+
+func (o *output) inventoryHeading(r preview, inv mdsource.Inventory) {
+	title := harnessName(r.Source) + " inventory"
+	counts := fmt.Sprintf("%s, %d portable  ·  %s", countLabel(len(inv.Skills), "skill"), len(r.Portability.Shared), countLabel(len(inv.Agents), "agent"))
+	if o.rich {
+		o.heading(title, counts, info)
+	} else {
+		o.line("%s", title)
+	}
+	o.line("  %s", o.path(r.Root))
+	if !o.rich {
+		o.line("  %s", counts)
+	}
+}
 
 func printInventory(out io.Writer, r preview, verbose bool) error {
 	o := newOutput(out)
@@ -22,9 +37,7 @@ func printInventory(out io.Writer, r preview, verbose bool) error {
 	case r.PiSource != nil:
 		inv = r.PiSource.Inventory
 	}
-	o.line("%s inventory", harnessName(r.Source))
-	o.line("  %s", o.path(r.Root))
-	o.line("  %s, %d portable  ·  %s", countLabel(len(inv.Skills), "skill"), len(r.Portability.Shared), countLabel(len(inv.Agents), "agent"))
+	o.inventoryHeading(r, inv)
 	if len(inv.Skills) > 0 {
 		o.section("Skills")
 		o.line("  %s", strings.Join(inv.Skills, ", "))
@@ -49,10 +62,16 @@ func printInventory(out io.Writer, r preview, verbose bool) error {
 	}
 	if p := r.TargetInspection; p != nil {
 		o.section("Restricted inspection: " + harnessName(p.Target))
-		o.line("  %s · %s · %s", r.Status, countLabel(len(p.Intents.Operations), "operation"), countLabel(len(p.Intents.Stale), "stale item"))
+		style := info
+		if r.Status == "conflict" || r.Status == "error" {
+			style = failure
+		} else if r.Status == "drift" {
+			style = warning
+		}
+		o.styled(style, "  %s · %s · %s", r.Status, countLabel(len(p.Intents.Operations), "operation"), countLabel(len(p.Intents.Stale), "stale item"))
 		o.conflicts(p.Intents.Conflicts, verbose)
 		if len(p.Skipped) > 0 {
-			o.line("  %s skipped", countLabel(len(p.Skipped), "item"))
+			o.styled(warning, "  %s skipped", countLabel(len(p.Skipped), "item"))
 		}
 		if p.PiAgents != nil {
 			o.line("  Pi agents: %s", p.PiAgents.Status)
@@ -70,7 +89,7 @@ func printInventory(out io.Writer, r preview, verbose bool) error {
 		if verbose {
 			o.line("  %s", p.Agents.Reason)
 			o.line("  %s", p.Settings.Reason)
-			o.line("  %s", p.Warning)
+			o.styled(warning, "  %s", p.Warning)
 			o.list("Setup", p.Agents.SetupGuidance, len(p.Agents.SetupGuidance))
 		}
 	}

@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -49,22 +48,44 @@ func reportSkillStatus(regs skillRegistrationFile, bundle string, opts *skillOpt
 			}
 		}
 	}
-	return emitSkillResult(result, opts.machine, out, stderr)
+	return emitSkillResult(result, "Read-only", opts.machine, out, stderr)
 }
 
-func emitSkillResult(result skillResult, machine bool, out, stderr io.Writer) int {
+func emitSkillResult(result skillResult, phase string, machine bool, out, stderr io.Writer) int {
 	if machine {
 		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")
 		if err := enc.Encode(result); err != nil {
-			return skillFail(stderr, err)
+			return skillFail(plainLog{stderr}, err)
 		}
 		return 0
 	}
 	o := newOutput(out)
-	o.line("Operating skill   %s", result.Version)
+	o.skillReport(result, phase)
+	if err := o.flush(out); err != nil {
+		return skillFail(stderr, err)
+	}
+	return 0
+}
+
+func (o *output) skillReport(result skillResult, phase string) {
+	if o.rich {
+		o.heading("Operating skill "+result.Command, phase, info)
+		o.row("Version", result.Version)
+	} else {
+		o.line("Operating skill   %s", result.Version)
+	}
+	items := o.table(tableColumn{"Harness", 18}, tableColumn{"Status", 14}, tableColumn{"Skill path", 16})
 	for _, item := range result.Items {
-		o.row(harnessName(item.Target), item.Status+"  "+o.path(item.Path))
+		if o.rich {
+			style := info
+			if item.Status != "current" && !hasSkillItemMutation(item.Status) {
+				style = warning
+			}
+			items.styledRow(1, style, harnessName(item.Target), item.Status, o.path(item.Path))
+		} else {
+			o.row(harnessName(item.Target), item.Status+"  "+o.path(item.Path))
+		}
 		if item.Reason != "" {
 			o.line("    %s", item.Reason)
 		}
@@ -72,10 +93,6 @@ func emitSkillResult(result skillResult, machine bool, out, stderr io.Writer) in
 	if len(result.Items) == 0 {
 		o.line("No skill registrations.")
 	}
-	if err := o.flush(out); err != nil {
-		return skillFail(stderr, err)
-	}
-	return 0
 }
 
-func skillFail(out io.Writer, err error) int { fmt.Fprintln(out, err); return 3 }
+func skillFail(out io.Writer, err error) int { message(out, failure, err); return 3 }

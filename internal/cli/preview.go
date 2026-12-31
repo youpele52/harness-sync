@@ -91,13 +91,16 @@ Read-only diagnostics. For a sync preview use hs --dry-run.`)
 	if code, done := parseOptions(flags, args, stdout); done {
 		return code
 	}
+	if *machine {
+		stderr = plainLog{stderr}
+	}
 	if err := state.RetiredError(*renderTarget); err != nil {
-		fmt.Fprintln(stderr, err)
+		message(stderr, failure, err)
 		return 2
 	}
 	targets, targetErr := resolveTargetSpecs(inspectTargets, *targetRoot, targetRoots, *targetSkillRoot)
 	if targetErr != nil {
-		fmt.Fprintln(stderr, targetErr)
+		message(stderr, failure, targetErr)
 		return 2
 	}
 	if *dryRun == *status || (*status && len(inspectTargets) == 0) || (*preparePi && !*previewPiFlag && !inspectTargets.contains("pi")) || (*piRoot != "" && !*previewPiFlag) || (*previewPiFlag && (*renderTarget != "" || len(inspectTargets) != 0)) || (len(inspectTargets) == 0 && *prune) || (len(inspectTargets) != 0 && *renderTarget != "") {
@@ -140,18 +143,18 @@ Read-only diagnostics. For a sync preview use hs --dry-run.`)
 		encoder.SetIndent("", "  ")
 		err = encoder.Encode(r)
 	} else if err != nil && r.PiPreview != nil && r.Canonical != nil {
-		message := err
+		problem := err
 		err = printInventory(stdout, r, *verbose)
 		if err == nil {
-			_, err = fmt.Fprintln(stderr, message)
+			_, err = message(stderr, failure, problem)
 		}
 	} else if err != nil {
-		_, err = fmt.Fprintln(stderr, err)
+		_, err = message(stderr, failure, err)
 	} else {
 		err = printInventory(stdout, r, *verbose)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		message(stderr, failure, err)
 		return 3
 	}
 	return r.ExitCode

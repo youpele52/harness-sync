@@ -14,7 +14,22 @@ var museTarget = PolicyTarget{
 	prepare:    prepareMuse, Frontmatter: museFrontmatter,
 }
 
-const museHelpers = " Your Muse settings still apply. Helpers inherit this agent's tool and MCP limits."
+const (
+	museHelpers             = " Your Muse settings still apply. Helpers inherit this agent's tool and MCP limits."
+	MuseNoDelegationWarning = "Muse Code cannot disable delegation through the agent file, even with no tools." + museHelpers
+	museLimitPrefix         = "Muse Code cannot limit delegation to "
+	museLimitSuffix         = " through the agent file." + museHelpers
+)
+
+// MuseDelegationNames recognizes only the generated named-delegation warning.
+func MuseDelegationNames(detail string) (string, bool) {
+	names, ok := strings.CutPrefix(detail, museLimitPrefix)
+	if !ok {
+		return "", false
+	}
+	names, ok = strings.CutSuffix(names, museLimitSuffix)
+	return names, ok && len(names) > 2 && names[0] == '`' && names[len(names)-1] == '`'
+}
 
 func prepareMuse(description string, p *Policy) string {
 	const maxBytes = 4096
@@ -40,9 +55,9 @@ func prepareMuse(description string, p *Policy) string {
 		}
 		switch {
 		case len(p.Spawns) > 0:
-			p.Warn("Muse Code cannot limit delegation to " + QuoteNames(p.Spawns) + " through the agent file." + museHelpers)
+			p.Warn(museLimitPrefix + QuoteNames(p.Spawns) + museLimitSuffix)
 		case p.Restricted && !slices.Contains(p.Tools, "task"):
-			p.Warn("Muse Code cannot disable delegation through the agent file, even with no tools." + museHelpers)
+			p.Warn(MuseNoDelegationWarning)
 		}
 	}
 	return description

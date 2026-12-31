@@ -37,6 +37,9 @@ func installRelease(args []string, out, stderr io.Writer) int {
 	if err != nil {
 		return skillFail(stderr, err)
 	}
+	if newOutput(out).tty {
+		path = terminalText(path)
+	}
 	fmt.Fprintf(out, "Installed hs %s at %s\n", Version, path)
 	if mode != "1" {
 		fmt.Fprintln(out, "Read the bundled guide: hs skill\nInstall it explicitly: hs skill install")

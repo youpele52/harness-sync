@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"strings"
 
 	"harness-sync/internal/plan"
 	"harness-sync/internal/prompt"
@@ -31,7 +30,12 @@ review:
 			}
 			for {
 				o := newOutput(f.out)
-				o.line("%s: %s", harnessName(c.Target), o.path(c.Destination))
+				if o.rich {
+					o.heading("Conflict", harnessName(c.Target), warning)
+					o.line("  %s", o.path(c.Destination))
+				} else {
+					o.line("%s: %s", harnessName(c.Target), o.path(c.Destination))
+				}
 				o.line("  %s", c.Reason)
 				if err := o.flush(f.out); err != nil {
 					return r, err
@@ -48,9 +52,7 @@ review:
 						text = changeText(p, plan.Intent{Destination: c.Destination, Kind: item.Kind, Value: item.Value})
 					}
 					detail := newOutput(f.out)
-					for _, line := range strings.Split(text, "\n") {
-						detail.line("%s", line)
-					}
+					detail.diffText(text)
 					if err := detail.flush(f.out); err != nil {
 						return r, err
 					}
@@ -70,9 +72,9 @@ review:
 			return r, nil
 		}
 		o := newOutput(f.out)
-		o.line("Source: %s", harnessName(r.Source))
+		o.title(1, bold, "Source: "+harnessName(r.Source))
 		o.changes(r, true)
-		o.notes(r.Warnings, f.verbose)
+		o.reportNotes(r, f)
 		if err := o.flush(f.out); err != nil {
 			return r, err
 		}

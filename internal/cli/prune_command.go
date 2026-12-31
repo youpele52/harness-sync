@@ -6,17 +6,99 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"harness-sync/internal/inspection"
 	"harness-sync/internal/state"
 	"harness-sync/internal/syncer"
 )
 
+// Remember the exact advice generated for this invocation. In particular,
+// never re-run discovery at display time or trust a command in a warning.
+type cleanupScope struct {
+	retired, own string
+	targets      []inspection.Target
+}
+
+const (
+	noCleanup   = "No installed targets selected, so nothing was cleaned."
+	unsafePrune = "hs --prune with the same options as this run; one of them holds characters that are not safe to print"
+)
+
+func (o *output) cleanupAdvice(text string, scope *cleanupScope) (string, string) {
+	if !o.tty {
+		head, command, _ := strings.Cut(text, syncer.CleanUp)
+		return head, command
+	}
+	if scope == nil || !strings.Contains(text, syncer.CleanUp) {
+		return text, ""
+	}
+	// Match from the end: both directories and quoted arguments may
+	// themselves contain the separator.
+	for _, command := range []string{scope.retired, scope.own} {
+		if command == "" || command == unsafePrune {
+			continue
+		}
+		head, ok := strings.CutSuffix(text, command)
+		if !ok {
+			continue
+		}
+		head, ok = strings.CutSuffix(head, syncer.CleanUp)
+		if !ok {
+			continue
+		}
+		if command == scope.retired && retiredAdvice(head) || command == scope.own && scope.targetAdvice(head) {
+			if !printableCommand(command, runtime.GOOS) {
+				return head + syncer.CleanUp + unsafePrune, ""
+			}
+			return head, command
+		}
+	}
+	return text, ""
+}
+
+func retiredAdvice(head string) bool {
+	for _, id := range state.RetiredNames() {
+		if strings.HasPrefix(head, state.RetiredDisplayName(id)+" is no longer supported, but hs still owns ") {
+			return true
+		}
+	}
+	return false
+}
+
+func (scope *cleanupScope) targetAdvice(head string) bool {
+	if len(scope.targets) == 0 {
+		return head == noCleanup
+	}
+	if strings.HasSuffix(head, " until you clean up.") {
+		for _, t := range scope.targets {
+			if strings.HasPrefix(head, t.Name+" still loads ") || strings.HasPrefix(head, t.Name+": agent `") && strings.Contains(head, "; an older copy stays at ") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// A visibly escaped argument no longer names the original directory. Also
+// avoid suggesting commands subject to expansion by Windows shells.
+func printableCommand(command, goos string) bool {
+	// PowerShell recognizes typographic quotes. A quoted share root
+	// ending in a backslash can escape the closing quote in cmd.exe.
+	if goos == "windows" && (strings.ContainsAny(command, "%!$`“”„‟") || strings.Contains(command, `\"`)) {
+		return false
+	}
+	return utf8.ValidString(command) && terminalText(command) == command
+}
+
 // pruneCommand is empty where a plain hs --prune does the job. Otherwise it
 // repeats this run's options, and its folders where no harness is automatic.
 // It returns one command for retired folders and one for this run's own
 // destinations, which the first need not cover.
 func (f syncFlags) pruneCommand(source, saved string, explicit bool, targets []inspection.Target) (retired, own string) {
+	if f.cleanup != nil {
+		defer func() { *f.cleanup = cleanupScope{retired: retired, own: own, targets: targets} }()
+	}
 	// A plain hs --prune would use the saved source, and refuse a different one.
 	plain := ""
 	if command := f.orUnsafe(f.pruneTargets(source, explicit && source != saved, nil)); command != "hs --prune" {
@@ -42,7 +124,7 @@ func (f syncFlags) pruneCommand(source, saved string, explicit bool, targets []i
 
 func (f syncFlags) orUnsafe(command string) string {
 	if command == "" {
-		return "hs --prune with the same options as this run; one of them holds characters that are not safe to print"
+		return unsafePrune
 	}
 	return command
 }
@@ -99,17 +181,19 @@ func (f syncFlags) nothingCleaned(input inspection.Request, saved, dir string, e
 			kept = append(kept, text)
 		}
 	}
-	const text = "No installed targets selected, so nothing was cleaned."
 	if refused := syncer.PruneRefused(input); refused != "" {
 		for _, issue := range input.Issues {
 			kept = append(kept, issue.Path+": "+issue.Reason)
 		}
-		return append(kept, text+refused)
+		return append(kept, noCleanup+refused)
 	}
 	if command := f.ownedTargets(source, saved, dir, explicit); command != "" {
-		return append(kept, text+syncer.CleanUp+command)
+		if f.cleanup != nil {
+			*f.cleanup = cleanupScope{own: command}
+		}
+		return append(kept, noCleanup+syncer.CleanUp+command)
 	}
-	return append(kept, text+" Name each harness you sync to with --target-root-for HARNESS=ABSOLUTE_DIR, not with --target.")
+	return append(kept, noCleanup+" Name each harness you sync to with --target-root-for HARNESS=ABSOLUTE_DIR, not with --target.")
 }
 
 func (f syncFlags) ownedTargets(source, saved, dir string, explicit bool) string {

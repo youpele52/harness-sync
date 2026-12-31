@@ -46,9 +46,12 @@ func TestDetectOfflineOnlyByExplicitSelection(t *testing.T) {
 		if d.State != "unverified" || d.Root != root || d.Capabilities[0].CandidateRoot != filepath.Join(root, "skills") || d.Capabilities[1].CandidateRoot != filepath.Join(root, tc.agents) {
 			t.Fatal(d)
 		}
+		if d.launcherFound {
+			t.Fatalf("config folder alone marked %s installed", tc.id)
+		}
 		mockLauncher(t, home, tc.launcher)
 		d = offlineDetection(t, tc.id, nil)
-		if !strings.Contains(strings.Join(d.Evidence, " "), "PATH candidate:") {
+		if !d.launcherFound || !strings.Contains(strings.Join(d.Evidence, " "), "PATH candidate:") {
 			t.Fatal(d)
 		}
 		var r harnessReport

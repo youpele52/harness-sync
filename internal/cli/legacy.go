@@ -40,9 +40,10 @@ func legacyInspection(args []string, out, stderr io.Writer) int {
 	var err error
 	if *machine {
 		err = json.NewEncoder(out).Encode(report)
+		stderr = plainLog{stderr}
 	} else {
 		o := newOutput(out)
-		o.line("Python sync records   Read-only")
+		o.heading("Python sync records", "Read-only", info)
 		counts := map[string]int{}
 		var issues []string
 		for _, item := range report.Entries {
@@ -51,12 +52,17 @@ func legacyInspection(args []string, out, stderr io.Writer) int {
 				issues = append(issues, fmt.Sprintf("%s  %s: %s", item.Status, o.path(item.Path), item.Reason))
 			}
 		}
+		totals := o.table(tableColumn{"Status", 12}, tableColumn{"Records", 7})
 		for _, item := range []struct{ id, label string }{{"candidate", "Matching"}, {"changed", "Changed"}, {"stale", "Stale"}, {"conflict", "Conflicts"}} {
-			o.row(item.label, fmt.Sprint(counts[item.id]))
+			totals.pair(item.label, fmt.Sprint(counts[item.id]))
 		}
 		if *verbose {
 			for _, item := range report.Entries {
-				o.section(harnessName(item.Harness) + " · " + item.Status)
+				style := bold
+				if item.Status != "candidate" {
+					style = warning
+				}
+				o.block(style, harnessName(item.Harness)+" · "+item.Status)
 				o.line("  %s", item.Path)
 				o.line("  %s", item.Reason)
 				if item.Destination != "" && item.Destination != item.Path {
@@ -75,11 +81,11 @@ func legacyInspection(args []string, out, stderr io.Writer) int {
 		}
 		err = o.flush(out)
 		for _, msg := range report.Errors {
-			fmt.Fprintln(stderr, msg)
+			message(stderr, failure, msg)
 		}
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		message(stderr, failure, err)
 		return 3
 	}
 	return report.ExitCode
