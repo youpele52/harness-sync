@@ -74,6 +74,20 @@ func TestSkillGuideEmbeddedRendering(t *testing.T) {
 	}
 }
 
+func TestSkillGuideWindowsLineEndings(t *testing.T) {
+	const doc = "---\nname: example\ndescription: Test\n---\n# Guide\n\n```sh\nhs diff\n```\n"
+	render := func(s string) string {
+		o := &output{width: 40, rich: true, tty: true}
+		if !renderGuideDocument(o, s) {
+			t.Fatal("guide rejected")
+		}
+		return o.String()
+	}
+	if got := render(strings.ReplaceAll(doc, "\n", "\r\n")); got != render(doc) {
+		t.Fatalf("Windows line endings changed metadata or command layout: %q", got)
+	}
+}
+
 func TestSkillGuideTitleSpacing(t *testing.T) {
 	o := &output{width: 32, tty: true, rich: true, color: true}
 	if !renderGuideDocument(o, "# Guide\n\nBody\n") || o.String() != "\n\x1b[1;7m Guide \x1b[0m\n\nBody\n" {

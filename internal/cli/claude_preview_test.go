@@ -12,15 +12,14 @@ import (
 
 func TestClaudeSourceInventoryAndNoFallback(t *testing.T) {
 	root := t.TempDir()
-	stateDir := filepath.Join(root, "state")
+	stateDir := savedSourceDir(t, root, "claude-code")
 	source := filepath.Join(root, "claude")
-	for _, dir := range []string{stateDir, filepath.Join(source, "skills", "example"), filepath.Join(source, "agents")} {
+	for _, dir := range []string{filepath.Join(source, "skills", "example"), filepath.Join(source, "agents")} {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for name, content := range map[string]string{
-		filepath.Join(stateDir, "preference.json"):             `{"version":1,"source":"claude-code"}`,
 		filepath.Join(source, "skills", "example", "SKILL.md"): "---\nname: example\ndescription: Example\n---\nBody\n",
 		filepath.Join(source, "agents", "review.md"):           "---\nname: review\ndescription: Reviewer\n---\nBody\n",
 	} {

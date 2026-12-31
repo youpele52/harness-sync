@@ -9,17 +9,20 @@ import (
 	"testing"
 )
 
+// Let hs create the state directory and preference with the current user's ACL.
+func savedSourceDir(t *testing.T, root, name string) string {
+	t.Helper()
+	dir := filepath.Join(root, "state")
+	a := answers{t: t}
+	a.run(0, "source", "set", name, "--state-dir", dir, "--json")
+	return dir
+}
+
 func TestSourceShowAndPreviewNeverFallback(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("HOME", root)
 	t.Setenv("USERPROFILE", root)
-	stateDir := filepath.Join(root, "state")
-	if err := os.Mkdir(stateDir, 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(stateDir, "preference.json"), []byte(`{"version":1,"source":"codex"}`), 0600); err != nil {
-		t.Fatal(err)
-	}
+	stateDir := savedSourceDir(t, root, "codex")
 	opencode := filepath.Join(root, "source")
 	for _, dir := range []string{"skills", "agents"} {
 		if err := os.MkdirAll(filepath.Join(opencode, dir), 0700); err != nil {

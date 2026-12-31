@@ -29,6 +29,8 @@ func renderSkillGuide(o *output, digest string, files []guideFile) bool {
 }
 
 func renderGuideDocument(o *output, doc string) bool {
+	// Normalize Windows checkouts only for display, never for the bundle digest or pipes.
+	doc = strings.ReplaceAll(doc, "\r\n", "\n")
 	if rest, ok := strings.CutPrefix(doc, "---\n"); ok {
 		metadata, body, closed := strings.Cut(rest, "\n---\n")
 		if !closed {
