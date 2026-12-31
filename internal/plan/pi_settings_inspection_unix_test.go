@@ -130,3 +130,30 @@ func TestPiUnownedEquivalentIsNotAdopted(t *testing.T) {
 		t.Fatalf("settings %+v conflict %+v: %v", result, conflict, err)
 	}
 }
+
+func TestPiOwnedSettingsAcceptOnlyANewDeviceNumber(t *testing.T) {
+	base := t.TempDir()
+	skills, settings := filepath.Join(base, "source", "skills"), filepath.Join(base, "settings.json")
+	if err := os.WriteFile(settings, []byte(fmt.Sprintf(`{"skills":[%q]}`, skills)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	observed, err := ObserveDestination(root, "settings.json", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for field, want := range map[int]string{1: "unchanged", 3: "conflict"} {
+		parts := strings.Split(observed.Object.Identity, ":")
+		parts[field] += "0"
+		index := 0
+		entry := state.OwnedEntry{Destination: settings, Kind: "settings-entry", Identity: strings.Join(parts, ":"), ContentSHA256: observed.Object.ContentSHA256, EntryIndex: &index, EntryValue: skills}
+		result, _, _, err := inspectPiSettings(root, &state.Manifest{Entries: []state.OwnedEntry{entry}}, skills, []string{"example"})
+		if err != nil || result.Action != want {
+			t.Errorf("field %d: %+v %v", field, result, err)
+		}
+	}
+}

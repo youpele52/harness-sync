@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"harness-sync/internal/securefs"
 	"harness-sync/internal/skillcopy"
 )
 
@@ -28,9 +29,9 @@ func reportSkillStatus(regs skillRegistrationFile, bundle string, opts *skillOpt
 		default:
 			rootIdentity, rootErr := skillObjectIdentity(filepath.Dir(entry.Path))
 			objectIdentity, objectErr := skillObjectIdentity(entry.Path)
-			if rootErr != nil || entry.RootIdentity != "" && rootIdentity != entry.RootIdentity {
+			if rootErr != nil || entry.RootIdentity != "" && !securefs.SameObject(entry.RootIdentity, rootIdentity) {
 				item.Status, item.Reason = "moved", "registered root identity changed"
-			} else if objectErr != nil || entry.Identity != "" && objectIdentity != entry.Identity {
+			} else if objectErr != nil || entry.Identity != "" && !securefs.SameObject(entry.Identity, objectIdentity) {
 				item.Status, item.Reason = "replaced", "registered object identity changed"
 			} else if entry.Bundle != bundle {
 				item.Status = "outdated"

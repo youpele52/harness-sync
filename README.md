@@ -112,6 +112,27 @@ Use `just` directly in the checkout. These recipes run local code; `just update`
 - **Curl:** `hs update --check` compares a verified installation with the latest stable release metadata. `hs update` downloads the matching platform binary from the [official releases](https://github.com/youpele52/harness-sync/releases), verifies its size and SHA-256 against GitHub release metadata, then runs the new binary's [verified installer](#verified-upgrades). Missing checksums, prereleases and downgrades are rejected. `--check` never installs anything.
 - **Other methods:** use the original package manager. Unknown or changed executables are not automatically replaced.
 
+**If a curl installation of v0.1.3 or earlier cannot update after a restart,** use the curl command with `HS_UPGRADE=1` from [verified upgrades](#verified-upgrades). `hs update` then stops with `installed hs, its receipt or state directory changed`, and automatic updates stop without a message, because the old version mistakes a new disk number for a changed file. The curl command runs the check in the new version, so it needs a release newer than v0.1.3.
+
+**If a sync was also interrupted before the restart,** the upgrade is refused until you recover that sync. Use a second copy of `hs` for this. On macOS and Linux:
+
+1. Install the new release into another folder:
+
+   ```sh
+   curl -fsSL https://github.com/youpele52/harness-sync/releases/latest/download/install.sh | HS_INSTALL_DIR="$HOME/hs-recovery" sh
+   ```
+
+2. Preview the recovery with the full path, because `hs` alone still runs the old version:
+
+   ```sh
+   "$HOME/hs-recovery/hs" rollback --recover --dry-run
+   ```
+
+   If you use a custom state directory, add `--state-dir DIR` here and in the next step. Otherwise `hs` checks the default one and may report nothing to recover.
+3. Run the same command without `--dry-run` and confirm.
+4. Upgrade the original installation with the `HS_UPGRADE=1` command from [verified upgrades](#verified-upgrades).
+5. Delete `~/hs-recovery`, including its hidden `.hs-install` folder.
+
 **Automatic updates are on by default for verified curl installations.** After a successful interactive `hs` or `hs sync` with no options that made changes, `hs` checks at most once a day and installs a newer stable release without prompting. It refreshes unchanged registered operating skills, not user-authored definitions. No inventory or local paths are sent. There is no background job. Go builds, previews, no-op syncs, JSON and CI runs do not trigger this. An offline check or a failed upgrade does not change the sync result.
 
 Use `hs update --auto off`, `hs update --auto on` or `hs update --auto status` to control automatic updates. Set `HS_NO_UPDATE_CHECK=1` to suppress them for one process. Manual `hs update` still works when automatic updates are disabled.
@@ -513,7 +534,7 @@ New destinations still need real work. For example, Codex's shared `~/.agents/sk
 
 ## Reliability and recovery
 
-Use one state directory for a set of destinations. `hs source show --json` reports it. `--state-dir DIR` must be used consistently. Cooperating writers lock that state directory. A differing unowned file, changed ownership, unsafe parent, source overlap or pending run stops sync. `--workers N` controls simultaneous targets, from 1 to 8, default 4. Operations within a target run in order.
+Use one state directory for a set of destinations. `hs source show --json` reports it. `--state-dir DIR` must be used consistently. Cooperating writers lock that state directory. A differing unowned file, changed ownership, unsafe parent, source overlap or pending run stops sync. A new disk number alone does not. macOS can assign one after a restart, and Linux is handled the same way. If v0.1.3 or earlier reports `source changed` after a restart, [upgrade first](#updating-hs). `--workers N` controls simultaneous targets, from 1 to 8, default 4. Operations within a target run in order.
 
 Stale managed outputs remain in place, except for old files that a sync [replaces under a new name](#when-names-clash). Review `hs --dry-run --prune` before `hs --prune`. Without `--target`, this also cleans up [old Cursor and Gemini CLI folders](#cursor-and-gemini-cli-are-no-longer-supported). Prune is limited to matching ownership in selected scopes. It is refused if source files were skipped, and cleans only those old folders if the source also holds copies that `hs` wrote. Status never prunes. `--status` exits 3 on drift. Other exits: 0 success, 2 usage, 3 conflict or error, 4 failed Pi bootstrap. `no_targets` is not proof of synchronization.
 

@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 
+	"harness-sync/internal/securefs"
 	"harness-sync/internal/state"
 )
 
@@ -45,7 +46,7 @@ func PreviewSourceTransition(lastApplied, selected string, previous, current []s
 		}
 		if newIdentity == "" {
 			unknown = true
-		} else if newIdentity != oldIdentity {
+		} else if !securefs.SameObject(oldIdentity, newIdentity) {
 			changed = true
 		}
 	}

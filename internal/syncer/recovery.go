@@ -301,7 +301,7 @@ func sameEvidence(a, b plan.ObservedOutput) bool {
 		return true
 	}
 	x, y := a.Object, b.Object
-	return x.Kind == y.Kind && x.Identity == y.Identity && x.Target == y.Target && x.ContentSHA256 == y.ContentSHA256 && x.EntryIndex == y.EntryIndex && x.EntryValue == y.EntryValue
+	return x.Kind == y.Kind && securefs.SameObject(x.Identity, y.Identity) && x.Target == y.Target && x.ContentSHA256 == y.ContentSHA256 && x.EntryIndex == y.EntryIndex && x.EntryValue == y.EntryValue
 }
 
 func recordOperationEvent(b *batch, op plan.Intent, event ReceiptEvent) error {

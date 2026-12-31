@@ -58,3 +58,14 @@ func TestTransitionFromARetiredSourceIsAnOrdinaryChange(t *testing.T) {
 		}
 	}
 }
+
+func TestPreviewSourceTransitionAcceptsOnlyANewDeviceNumber(t *testing.T) {
+	path := t.TempDir()
+	previous := []state.SourceRoot{{Path: path, Identity: "linux:1:2:3:4:5"}}
+	for identity, want := range map[string]string{"linux:8:9:3:4:5": "identity_matches", "linux:8:9:7:4:5": "changed", "linux:1:2:7:4:5": "changed"} {
+		got, err := PreviewSourceTransition("codex", "codex", previous, []state.SourceRoot{{Path: path, Identity: identity}})
+		if err != nil || got.State != want || got.RequiresReviewedPlan != (want == "changed") {
+			t.Errorf("%s: %+v %v", identity, got, err)
+		}
+	}
+}

@@ -4,6 +4,7 @@ See what changed in harness-sync, which features are available in the latest dow
 
 ## What's new?
 
+- **[Keep syncing after a restart](#keep-syncing-after-a-restart):** Restarting your computer no longer makes harness-sync refuse to sync, undo or update.
 - **[Use your skills and subagents in more tools](#sync-with-four-more-harnesses):** Sync with Antigravity, Grok Build, Muse Code (skills only) and Oh My Pi.
 - **[Keep both when names clash](#keep-both-when-names-clash):** If a tool already has an agent or skill with the same name as yours, you keep both. This now works in every supported tool.
 - **[Move on from Gemini CLI and Cursor](#gemini-cli-and-cursor-are-no-longer-supported):** harness-sync no longer syncs with either one. See what to use instead and how to clean up old files.
@@ -11,6 +12,14 @@ See what changed in harness-sync, which features are available in the latest dow
 - **[Check changes before syncing](#check-changes-before-syncing):** Find invalid definitions and compare planned changes with the files already on your computer.
 - **[Resolve conflicts and undo changes](#resolve-conflicts-and-undo-changes):** Review local edits and preview what a rollback would restore.
 - **[Keep your tools in sync](#keep-your-tools-in-sync):** Watch your source for edits and update harness-sync without reinstalling it manually.
+
+## v0.1.4 (31 December, 2026)
+
+### Keep Syncing After a Restart
+
+- **Sync again without extra steps:** After a restart, v0.1.3 and earlier could stop every sync with `source changed`, even though you had changed nothing. Cleanup, undo, recovery, imports, updates and changes to the operating skill could stop too. This happened because macOS can give your disk a new number when it starts, and harness-sync took your files for different ones. It now ignores that number. Linux can do the same and gets the same fix, but we have only seen the problem on macOS.
+- **Keep what you have:** Your settings, history and backups work as they are. harness-sync still refuses to overwrite files that you edited, moved or replaced.
+- **Upgrade with the curl command if you are affected:** `hs update` may stop with `installed hs, its receipt or state directory changed`, and automatic updates may stop without a message, because your old version does the check. Run the [upgrade command with `HS_UPGRADE=1`](../README.md#verified-upgrades) instead. If a sync was interrupted before the restart, [recover it first](../README.md#updating-hs). Upgrade before you try `--switch-source`.
 
 ## v0.1.3 (30 December, 2026)
 

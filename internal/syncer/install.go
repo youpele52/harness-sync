@@ -12,6 +12,7 @@ import (
 
 	"harness-sync/internal/jsoncheck"
 	"harness-sync/internal/plan"
+	"harness-sync/internal/securefs"
 	"harness-sync/internal/state"
 )
 
@@ -57,7 +58,7 @@ func checkInstalled(path, receipt, stateDir, tag string, old, prior plan.Observe
 	} else {
 		data, err := readFile(receipt)
 		var r installReceipt
-		if err != nil || digest(data) != prior.Object.ContentSHA256 || jsoncheck.Validate(data) != nil || json.Unmarshal(data, &r) != nil || r.Path != path || r.Identity != old.Object.Identity || r.SHA256 != old.Object.ContentSHA256 || r.StateDir != stateDir || releaseVersion(r.Version) == "" {
+		if err != nil || digest(data) != prior.Object.ContentSHA256 || jsoncheck.Validate(data) != nil || json.Unmarshal(data, &r) != nil || r.Path != path || !securefs.SameObject(r.Identity, old.Object.Identity) || r.SHA256 != old.Object.ContentSHA256 || r.StateDir != stateDir || releaseVersion(r.Version) == "" {
 			return fmt.Errorf("installed hs, its receipt or state directory changed; refusing upgrade")
 		}
 		previous = r.Version

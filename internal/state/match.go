@@ -1,12 +1,14 @@
 package state
 
+import "harness-sync/internal/securefs"
+
 // MatchesOwned compares a validated record with an independently observed
 // no-follow identity and content. It cannot establish how the observation was
 // collected and must not replace under-lock revalidation. Settings ownership
 // is confined to the exact slot and value: unrelated edits may change the file
 // hash, which still must be separately bound to the reviewed plan.
 func MatchesOwned(record *OwnedEntry, observed OwnedEntry) bool {
-	if record == nil || record.Destination == "" || record.Destination != observed.Destination || record.Kind != observed.Kind || record.Identity == "" || record.Identity != observed.Identity {
+	if record == nil || record.Destination == "" || record.Destination != observed.Destination || record.Kind != observed.Kind || record.Identity == "" || !securefs.SameObject(record.Identity, observed.Identity) {
 		return false
 	}
 	switch record.Kind {

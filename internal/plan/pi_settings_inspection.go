@@ -53,7 +53,7 @@ func inspectPiSettings(root *os.Root, manifest *state.Manifest, sourceSkills str
 	evidence := pi.InspectExtensionData(root.Name(), data, exists)
 	var owned *pi.OwnedSkillEntry
 	if owner != nil {
-		if !exists || before.Kind != "file" || before.Identity == "" || before.Identity != owner.Identity || owner.EntryIndex == nil {
+		if !exists || before.Kind != "file" || before.Identity == "" || !securefs.SameObject(owner.Identity, before.Identity) || owner.EntryIndex == nil {
 			conflict := &IntentConflict{Destination: settingsPath, Reason: "Pi settings file identity or owned entry cannot be verified"}
 			result.Action, result.Reason = "conflict", conflict.Reason
 			return result, evidence, conflict, nil

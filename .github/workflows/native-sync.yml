@@ -22,9 +22,13 @@ jobs:
       - run: go vet ./internal/agentname ./internal/syncer ./internal/skillcopy ./internal/markdown ./internal/mdsource ./internal/opencode ./internal/native ./internal/state ./internal/inspection ./internal/plan ./internal/bootstrap ./internal/cli ./internal/prompt ./internal/handoff ./cmd/hs ./cmd/harness-sync
       - if: runner.os == 'Windows'
         run: go test -count=1 -run '^TestWindows(StateACL|PrivateState)' ./internal/securefs
+      - run: go test -count=1 -run '^TestSame' ./internal/securefs
       - run: go test -count=1 -run '^TestInstalledSync$' ./cmd/hs
       - run: go test -count=1 -run '^Test(Sync|Skill|Rollback|Watch|Doctor|Validate|Diff|Update|GoUpdate|Assist|Harness)' ./internal/cli
       - run: go test -count=1 ./internal/agentname ./internal/skillcopy ./internal/bootstrap ./internal/syncer ./internal/markdown ./internal/mdsource ./internal/opencode ./internal/native ./internal/state ./internal/inspection ./internal/plan ./internal/prompt ./internal/handoff
+      - if: runner.os == 'macOS'
+        name: Show whether the remount test ran or was skipped
+        run: go test -count=1 -v -run '^TestRemounted' ./internal/syncer
       - if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/test-install.ps1

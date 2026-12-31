@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"harness-sync/internal/securefs"
 	"harness-sync/internal/skillcopy"
 	"harness-sync/internal/syncer"
 	harnessskill "harness-sync/skills/harness-sync"
@@ -188,10 +189,10 @@ func verifySkillRegistration(path string, record skillRegistration) error {
 	if err != nil {
 		return err
 	}
-	if record.RootIdentity != "" && rootIdentity != record.RootIdentity {
+	if record.RootIdentity != "" && !securefs.SameObject(record.RootIdentity, rootIdentity) {
 		return fmt.Errorf("registered skill root identity changed; refusing to change %s", path)
 	}
-	if record.Identity != "" && identity != record.Identity {
+	if record.Identity != "" && !securefs.SameObject(record.Identity, identity) {
 		return fmt.Errorf("registered skill object identity changed; refusing to change %s", path)
 	}
 	return nil

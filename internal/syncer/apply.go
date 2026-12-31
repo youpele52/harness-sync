@@ -229,7 +229,7 @@ func (b *batch) verify(want map[string]plan.ObservedOutput) error {
 		}
 		identity, err := securefs.RootIdentity(sr)
 		sr.Close()
-		if err != nil || identity != source.Identity {
+		if err != nil || !securefs.SameObject(source.Identity, identity) {
 			return fmt.Errorf("source root changed: %s", source.Path)
 		}
 	}
