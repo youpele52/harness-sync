@@ -390,7 +390,7 @@ An `omp` launcher on `PATH` makes omp an automatic destination. After upgrading 
 
 Use `grok` instead of `cursor`, and `antigravity` or `muse` instead of `gemini`. Options and settings that name the old harnesses stop with that message. If one was your default source, [follow these steps first](#if-cursor-or-gemini-cli-was-your-default-source).
 
-Gemini CLI itself still works with an enterprise licence or a paid API key. If you still sync to it or to Cursor, stay on `hs` v0.1.2.
+Gemini CLI itself still works with an enterprise licence or a paid API key. If you still sync to it or to Cursor, stay on `hs` v0.1.2. If you installed it with curl, run `hs update --auto off` before your next sync, because v0.1.2 can otherwise update itself.
 
 **Remove what `hs` left behind.** Run `hs --dry-run --prune`, then `hs --prune`. Without `--target`, this also cleans `skills` and `agents` in `~/.cursor` and `~/.gemini`. If `GEMINI_CLI_HOME` is set, `hs` also looks for `.gemini` there. It removes unchanged files that `hs` wrote, after a backup, and `hs rollback` can restore them. Files you changed are kept and listed. Your own files, settings, sign-in and history are never touched, and neither is `~/.gemini/config`.
 
